@@ -301,4 +301,13 @@ export class Quadtree {
   hasStateChanged(previousHash: number): boolean {
     return this.getStateHash() !== previousHash;
   }
+
+  /**
+   * Release internal resources associated with this quadtree
+   */
+  destroy(): void {
+    this.nodeView.destroy();
+    this.nodeCount = 0;
+    this.deepestLevel = 0;
+  }
 }

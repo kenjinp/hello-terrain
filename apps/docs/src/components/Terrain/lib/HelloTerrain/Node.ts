@@ -1,4 +1,4 @@
-import { fnv1a } from './hash';
+import { fnv1a } from "./hash";
 
 export type NeighborIndices = [number, number, number, number]; // [left, right, top, bottom]
 export type ChildIndices = [number, number, number, number]; // [left, right, top, bottom]
@@ -38,10 +38,10 @@ export class NodeView {
 
     // Initialize all buffers
     this.childrenIndicesBuffer = new Uint16Array(
-      CHILDREN_STRIDE * maxNodeCount,
+      CHILDREN_STRIDE * maxNodeCount
     );
     this.neighborsIndicesBuffer = new Uint16Array(
-      NEIGHBORS_STRIDE * maxNodeCount,
+      NEIGHBORS_STRIDE * maxNodeCount
     );
     this.nodeBuffer = new Int32Array(NODE_STRIDE * maxNodeCount);
     this.leafNodeMask = new Uint8Array(maxNodeCount);
@@ -347,5 +347,18 @@ export class NodeView {
    */
   getIncrementalHash(): number {
     return this.incrementalHash >>> 0;
+  }
+
+  /**
+   * Release internal buffers and mark this view as destroyed
+   */
+  destroy(): void {
+    this.childrenIndicesBuffer = new Uint16Array(0);
+    this.neighborsIndicesBuffer = new Uint16Array(0);
+    this.nodeBuffer = new Int32Array(0);
+    this.leafNodeMask = new Uint8Array(0);
+    this.leafNodeCountBuffer = new Uint16Array(0);
+    this.maxNodeCount = 0;
+    this.incrementalHash = 0x811c9dc5;
   }
 }

@@ -1,6 +1,5 @@
 import {
   Fn,
-  type NodeRepresentation,
   type ShaderNodeObject,
   instanceIndex,
   textureStore,
@@ -16,7 +15,7 @@ export class ComputeShader {
       pixelPos: ShaderNodeObject<Node>,
       uvPos: ShaderNodeObject<Node>,
       texelSize: ShaderNodeObject<Node>
-    ) => NodeRepresentation
+    ) => Node
   ) {
     this.textureToShader = new Map<Texture, ShaderNodeObject<ComputeNode>>();
   }
