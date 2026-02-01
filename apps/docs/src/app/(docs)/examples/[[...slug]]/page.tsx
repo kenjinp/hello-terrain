@@ -35,10 +35,13 @@ export default async function Page(props: PageProps<"/examples/[[...slug]]">) {
 
 export async function generateStaticParams() {
   // Limit params to the examples subtree and strip the leading "examples" segment
-  return docsSource
+  const params = docsSource
     .generateParams()
     .filter((p: { slug?: string[] }) => Array.isArray(p.slug) && p.slug[0] === "examples")
     .map((p: { slug: string[] }) => ({ slug: p.slug.slice(1) }));
+
+  // `[[...slug]]` requires an explicit empty slug for `/examples` when `output: "export"`.
+  return [{ slug: [] as string[] }, ...params];
 }
 
 export async function generateMetadata(
