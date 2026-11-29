@@ -1,0 +1,73 @@
+---
+title: Million-Crater Moon
+description: Benchmark — the Moon at real scale with a million craters, found per vertex through the hex spatial hash
+---
+
+import CraterMoonScene from "@/examples/CraterMoonScene"
+
+<div className="h-[600px] rounded overflow-hidden">
+<CraterMoonScene />
+</div>
+
+## Overview
+
+A benchmark for [`@hello-terrain/hex`](/docs/advanced/hex-grid): the Moon at real scale (radius **1,737.4 km**) carrying **one million individually placed craters**, from basins 400 km across down to pits 16 m across. Every crater is a real object with a position and a size — nothing here is repeating noise.
+
+A vertex cannot test a million craters, so the craters are filed in a multi-resolution hexagonal spatial hash. Big craters go in big hex cells, small craters in small ones, and the elevation compute pass asks one question per vertex: *which craters can reach this point?* The answer costs three cell lookups per populated level, however many craters exist.
+
+Use the `view` control to jump from orbit down to one of five dense crater fields. They sit on the awkward parts of the grid on purpose — both poles, an equatorial square cell and an octant seam — and look no different from the one on the open plain.
+
+Turn on `show hex cells` to draw the grid itself. That overlay runs the library **per pixel in the fragment shader**: each fragment maps its position to a cell, tints it by the cell hash and outlines the cell border, with no textures involved.
+
+## How a vertex finds its craters
+
+```ts
+import { buildHexGrid } from "@hello-terrain/hex";
+import { createHexGridNodes } from "@hello-terrain/hex/tsl";
+
+// CPU, once: [x, y, z, reach] per crater. `reach` is the angle (radians)
+// beyond which the crater no longer changes the terrain.
+const grid = buildHexGrid(craters, { maxLevel: 16 });
+const gridNodes = createHexGridNodes(grid);
+
+// GPU, per vertex, inside the elevation function:
+const elevation = ({ worldPosition, tileLevel }) => {
+  const direction = normalize(worldPosition).toVar();
+  const height = float(0).toVar();
+  gridNodes.forEachNear(
+    direction,
+    (crater) => {
+      // crater = vec4(x, y, z, reach); add its profile to `height`
+    },
+    { finestLevel: int(tileLevel).add(levelOffset) },
+  );
+  return height;
+};
+```
+
+Two things keep the cost flat from orbit to the surface:
+
+- **Size-matched cells.** A crater is stored once, at the finest level whose cells are still large enough that the three cells around any point (`hexTriad`) are guaranteed to include every crater reaching that point. No crater is ever duplicated and no neighbour ring is walked.
+- **Level culling.** A tile only reads the grid levels whose craters its mesh can represent. A tile seen from orbit skips the levels holding 10 m craters entirely; craters fade in as they grow from 1.5 to 4 vertices across.
+
+## Overlapping craters
+
+Every crater has an age, and a younger crater overwrites what an older one left inside its rim. A vertex gathers the craters covering it (up to 12, largest first) and resolves them against each other:
+
+- A young crater cutting an older one of similar size removes the old rim and floor where they overlap, leaving a clean bowl beside a truncated neighbour.
+- A large young crater erases the small old craters it lands on.
+- A small young crater does not erase the basin it sits in; it is a pit in that basin's floor.
+- Ejecta thins out past the rim, so it softens what it buries instead of deleting it.
+
+The result does not depend on the order the grid returns the craters in, so neighbouring vertices always agree.
+
+## Things to try
+
+- **`count`, `size exponent`** — re-scatter the craters. The panel in the corner shows the grid that results: levels in use, occupied cells, the largest bucket, and how long scattering and indexing took.
+- **`crater detail bias`** — read more or fewer grid levels than the automatic choice, trading detail for compute time.
+- **`hex level`** with the overlay on — step through the hierarchy. Each level halves the cell spacing; the six square cells stay put at every level.
+
+## Limits
+
+- **float32 precision.** World positions near 1.7e6 m resolve about 0.125 m, so `maxLevel` defaults to 15 (~1.4 m between vertices) and the smallest crater radius to 8 m. Lowering `min radius` towards 3 m works but the smallest craters get only a few vertices each.
+- **The dense fields are deliberate.** A million craters spread evenly over the Moon is one small crater per ~38 km², so half of them are concentrated in the five fields to give the surface views something to show.
