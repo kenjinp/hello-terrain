@@ -3,6 +3,7 @@
 import { ExamplesCanvas, useExamplesCanvas } from "@/components/ExamplesCanvas";
 import {
   ancestorChain,
+  containedCells,
   createHighlightTable,
   createPlaygroundNodes,
   descendantTree,
@@ -28,7 +29,7 @@ import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { useControls, useCreateStore } from "leva";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-type Tool = "neighbours" | "ancestors" | "children";
+type Tool = "neighbours" | "ancestors" | "children" | "inside";
 type Direction = [number, number, number];
 type Cell = { i: number; j: number; level: number };
 
@@ -47,6 +48,11 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
     id: "children",
     label: "Children",
     hint: "The cell's children, their children and so on, each one level finer.",
+  },
+  {
+    id: "inside",
+    label: "Inside",
+    hint: "Finer cells centred in or on this cell. Compare with Children.",
   },
 ];
 
@@ -144,14 +150,14 @@ function Hud({
       style={{ fontFamily: DEBUG_MONO_FONT }}
     >
       <div className={`${surface} p-1.5`}>
-        <div className="flex gap-1">
+        <div className="grid grid-cols-2 gap-1">
           {TOOLS.map((candidate) => (
             <button
               key={candidate.id}
               type="button"
               onClick={() => onTool(candidate.id)}
               aria-pressed={candidate.id === tool}
-              className={`flex-1 rounded px-1.5 py-1 transition-colors ${
+              className={`rounded px-1.5 py-1 transition-colors ${
                 candidate.id === tool
                   ? "bg-white/90 text-black"
                   : "bg-white/5 text-white/70 hover:bg-white/15"
@@ -279,7 +285,7 @@ export default function HexPlaygroundScene() {
     {
       level: { value: 4, min: 0, max: 10, step: 1 },
       radius: { value: 5, min: 1, max: 16, step: 1, label: "neighbour steps" },
-      depth: { value: 3, min: 1, max: 4, step: 1, label: "child levels" },
+      depth: { value: 3, min: 1, max: 4, step: 1, label: "finer levels" },
     },
     { store },
   );
@@ -304,7 +310,8 @@ export default function HexPlaygroundScene() {
     if (!cell) return [];
     if (tool === "neighbours") return neighbourRings(cell.i, cell.j, cell.level, controls.radius);
     if (tool === "ancestors") return ancestorChain(cell.i, cell.j, cell.level, cell.level);
-    return descendantTree(cell.i, cell.j, cell.level, controls.depth);
+    if (tool === "children") return descendantTree(cell.i, cell.j, cell.level, controls.depth);
+    return containedCells(cell.i, cell.j, cell.level, controls.depth);
   }, [cell, tool, controls.radius, controls.depth]);
 
   useEffect(() => {
@@ -330,7 +337,11 @@ export default function HexPlaygroundScene() {
   );
 
   const amount =
-    tool === "neighbours" ? controls.radius : tool === "children" ? controls.depth : controls.level;
+    tool === "neighbours"
+      ? controls.radius
+      : tool === "ancestors"
+        ? controls.level
+        : controls.depth;
 
   return (
     <ExamplesCanvas store={store}>

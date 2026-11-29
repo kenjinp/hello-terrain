@@ -19,6 +19,8 @@ Hover the sphere to inspect a cell, click to pin it, and drag to rotate. Pick a 
 
 **Children** shows the cell's children, their children and so on, each one level finer, following `hexChildren`. Push the depth up and you will see that the descendants of a hexagon do not fill that hexagon: they form a triangle of the same area. See [below](#what-the-children-tool-shows).
 
+**Inside** shows the finer cells that lie in the selected cell by geometry instead of by family tree: every cell of the next few levels whose centre is in the selected cell or on its border. Switch between Children and Inside on a pinned cell to see the difference.
+
 ## The panel
 
 For the selected cell the panel lists, straight from the CPU library:
@@ -42,7 +44,7 @@ The two halves of the library do separate jobs here and only meet in one small t
 **On the CPU**, each time the selection changes:
 
 1. `hexLocate` turns the direction under the pointer into a cell.
-2. The active tool builds a list of cells to highlight, each with a number for the gradient: rings from `hexNeighbors`, the chain from `hexParent`, or the tree from `hexChildren`.
+2. The active tool builds a list of cells to highlight, each with a number for the gradient: rings from `hexNeighbors`, the chain from `hexParent`, the tree from `hexChildren`, or, for Inside, the finer cells whose centre `hexLocate`s back to the selected cell.
 3. Those cells go into a 4,096-slot hash table keyed by `hexHash(i, j, level)`.
 
 **In the fragment shader**, for every pixel:
@@ -64,4 +66,15 @@ Repeating that over several levels pushes the descendants outwards along those t
 - about 70% of a cell's deep descendants lie inside the hexagon it is drawn as;
 - the farthest descendant is about one cell spacing from the centre, against 0.58 for the hexagon's own corners.
 
-So `hexParent` and `hexChildren` give a consistent tree — every cell has one parent, and the children of a level cover the next level exactly once — but a cell's descendants are not the same set as "the fine cells inside this hexagon". When you need the latter, use `hexLocate` at the coarser level instead.
+So `hexParent` and `hexChildren` give a consistent tree — every cell has one parent, and the children of a level cover the next level exactly once — but a cell's descendants are not the same set as "the fine cells inside this hexagon". When you need the latter, use `hexLocate` at the coarser level instead. That is what the Inside tool does.
+
+The two sets trade off differently:
+
+| | Children (`hexChildren`) | Inside (`hexLocate` on centres) |
+|---|---|---|
+| Shape | Triangle, same area as the cell | The cell's own hexagon |
+| Each fine cell belongs to | Exactly one coarse cell | One coarse cell, or two when its centre is on a border |
+| Cells per level | Exactly 4× the level above | About 4×, plus the cells on the border |
+| Good for | Trees, aggregation, anything that must not double-count | "What is in this region" |
+
+Inside still shows fine cells poking over the outline: a cell centred on the border is half out by construction. They shrink with every level, so the deeper you go the closer the fill follows the hexagon.

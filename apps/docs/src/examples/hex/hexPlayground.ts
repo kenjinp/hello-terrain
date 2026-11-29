@@ -1,8 +1,10 @@
 import {
   hexCanonical,
+  hexCenter,
   hexChildren,
   hexHash,
   hexKey,
+  hexLocate,
   hexNeighbors,
   hexParent,
   HEX_MAX_LEVEL,
@@ -38,7 +40,8 @@ import type { Node } from "three/webgpu";
 
 /**
  * The playground highlights a *set of cells*, possibly at several levels:
- * rings of neighbours, a chain of ancestors, or a tree of descendants.
+ * rings of neighbours, a chain of ancestors, a tree of descendants, or the
+ * finer cells inside a cell.
  *
  * The CPU works out the set with the library's integer functions and writes
  * it into a small hash table keyed by `hexHash`. The fragment shader then
@@ -166,6 +169,61 @@ export function descendantTree(i: number, j: number, level: number, depth: numbe
     if (result.length + next.length > HIGHLIGHT_LIMIT) break;
     for (const cell of next) result.push(cell);
     frontier = next;
+  }
+  return result;
+}
+
+/**
+ * A cell and the finer cells that lie inside it: every cell of the next
+ * `depth` levels whose centre `hexLocate`s back to this cell, including the
+ * ones centred exactly on its border. `value` is the
+ * number of levels down.
+ *
+ * This is containment by geometry, as opposed to {@link descendantTree},
+ * which follows the parent/child tree. The two overlap but are not the same
+ * set, because hexagons do not nest.
+ */
+export function containedCells(i: number, j: number, level: number, depth: number): Highlight[] {
+  const start = hexCanonical(i, j, level, [0, 0]);
+  const result: Highlight[] = [{ i: start[0], j: start[1], level, value: 0 }];
+  const neighbours = new Int32Array(12);
+  const centre = [0, 0, 0];
+  const owner = [0, 0];
+  const middle = hexCenter(start[0], start[1], level, [0, 0, 0]);
+  for (let down = 1; down <= depth && level + down <= HEX_MAX_LEVEL; down++) {
+    const fine = level + down;
+    // Flood outwards from the cell sharing our centre, keeping only cells
+    // whose own centre is still inside the selected cell.
+    const first = hexCanonical(start[0] * 2 ** down, start[1] * 2 ** down, fine, [0, 0]);
+    const found: Highlight[] = [{ i: first[0], j: first[1], level: fine, value: down }];
+    const seen = new Set<number>([hexKey(first[0], first[1], fine)]);
+    for (let n = 0; n < found.length; n++) {
+      const count = hexNeighbors(found[n].i, found[n].j, fine, neighbours);
+      for (let k = 0; k < count; k++) {
+        const ni = neighbours[k * 2];
+        const nj = neighbours[k * 2 + 1];
+        const key = hexKey(ni, nj, fine);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        hexCenter(ni, nj, fine, centre);
+        // Fine cells on the border have their centre exactly on it, where
+        // rounding would decide at random. Nudge the centre a hair towards
+        // the selected cell so border cells are consistently counted as in.
+        const nudge = 0.02 / 2 ** down;
+        hexLocate(
+          centre[0] + (middle[0] - centre[0]) * nudge,
+          centre[1] + (middle[1] - centre[1]) * nudge,
+          centre[2] + (middle[2] - centre[2]) * nudge,
+          level,
+          owner,
+        );
+        if (owner[0] === start[0] && owner[1] === start[1]) {
+          found.push({ i: ni, j: nj, level: fine, value: down });
+        }
+      }
+    }
+    if (result.length + found.length > HIGHLIGHT_LIMIT) break;
+    for (const cell of found) result.push(cell);
   }
   return result;
 }
