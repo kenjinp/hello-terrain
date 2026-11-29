@@ -1,0 +1,112 @@
+---
+title: How It Works
+description: The equal-area octahedral map, the integer lattice, and how neighbours and the hierarchy fall out of it
+---
+
+The grid rests on one idea: unfold the sphere into a square in such a way that a hexagonal grid on the sphere becomes the ordinary integer grid in the square. Once a point is in the square, finding its cell is rounding, and everything else is integer arithmetic.
+
+## The equal-area octahedral map
+
+Split the sphere into its eight octants — the eight combinations of signs of `x`, `y` and `z`. Each octant is a triangle with three 90° corners. `octEncode` flattens each one into a right triangle and arranges the eight triangles into the square `[-1, 1]²`.
+
+<MdxImage src="/assets/hex/octahedral-map.svg" alt="The eight octants of the sphere and the same octants unfolded into a square" className="rounded-xl w-full" />
+
+Reading the diagram:
+
+- The **north pole** is the centre of the square, `(0, 0)`.
+- The four **northern octants** are the four triangles around the centre. Together they form a diamond.
+- The **equator** is the edge of that diamond: `|u| + |v| = 1`.
+- The four **southern octants** are the four corner triangles.
+- The **south pole** is all four corners at once.
+- The points `+X`, `−X`, `+Y`, `−Y` on the equator are the midpoints of the square's edges.
+
+The square's outer edge is not a real boundary. Each edge is folded in half about its midpoint and glued to itself: `(1, v)` and `(1, −v)` are the same point on the sphere, and so are `(u, 1)` and `(−u, 1)`. That is how the four corners end up as one south pole.
+
+### The formula
+
+For a unit direction `(x, y, z)`:
+
+```
+r    = sqrt(1 − |z|)                 distance from the pole, 0 to 1
+turn = (2/π) · atan2(|y|, |x|)       fraction of the quarter turn, 0 to 1
+
+|v| = r · turn
+|u| = r − |v|
+
+if z < 0:  (|u|, |v|)  →  (1 − |v|, 1 − |u|)      southern octants go to the corners
+
+u = |u| · sign(x)
+v = |v| · sign(y)
+```
+
+So parallels of latitude become diamonds `|u| + |v| = constant`, and meridians become straight lines, as the white lines in the diagram show.
+
+Two properties matter:
+
+- **Equal area.** `r² = 1 − |z|` is Lambert's equal-area relation, and `turn` is linear in longitude, so any region of the sphere keeps its share of the area in the square. Every cell of a level therefore has the same area.
+- **No trigonometry at run time.** `turn` is not computed with `atan2`. It is an 8-term polynomial in `min(|x|, |y|) / max(|x|, |y|)`, accurate to 2.4e-8, and `octDecode` uses a 5-term polynomial instead of `sin` and `cos`. The reason is agreement, not speed: WGSL only guarantees its built-in `atan`, `sin` and `cos` to about 5e-4 (see [Precision and Trade-offs](/docs/hex/precision#cpu-and-gpu-agreement)), which would move cell borders by hundreds of cells at fine levels. With the same polynomials on both sides, CPU and GPU agree down to float rounding.
+
+## From the square to hex cells
+
+Subdivide each octant triangle into `N × N` small triangles, with `N = 2^level`. In the square, the corners of those small triangles are exactly the points with integer coordinates when you scale by `N`. Each of those points is the centre of one cell:
+
+```
+cell = (i, j)   with   i, j ∈ [−N, N]
+```
+
+<MdxImage src="/assets/hex/cells.svg" alt="Level 2 as hexagons around integer lattice points, and the same cells on the sphere" className="rounded-xl w-full" />
+
+`hexLocate` scales `(u, v)` by `N` and rounds to the nearest lattice point using hexagon rounding, the same cube-coordinate rounding used for flat hex grids. That is the whole lookup.
+
+A few consequences are visible in the diagram:
+
+- **A level has `4N² + 2` cells**: 6 at level 0, 66 at level 2, about 4.4 trillion at level 20.
+- **Six cells are squares.** A hexagon lattice cannot close up on a sphere without a few irregular cells. Here they are the six octahedron vertices — both poles and `±X`, `±Y` — where four triangles meet instead of six. They have four neighbours. They are this grid's counterpart of H3's twelve pentagons.
+- **Hexagons lean a different way in each quadrant.** The lattice in each quadrant of the square is the mirror image of its neighbours, which is what lets cells on an axis join up across it.
+- **Cells on the outer edge have two names**, because the edge is folded. `hexCanonical` picks one; every function returns canonical cells.
+- **The shapes are not regular** on the sphere. See [Precision and Trade-offs](/docs/hex/precision#cell-shape) for why and how much.
+
+## Neighbours, hierarchy and triads
+
+All three are defined on the integer lattice, where the cells are regular.
+
+<MdxImage src="/assets/hex/topology.svg" alt="A cell with its six neighbours, a parent with its four children, and a triad query" className="rounded-xl w-full" />
+
+### Neighbours
+
+A cell's six neighbours are six fixed integer steps, numbered `k = 0` to `5` in order around the cell. For a cell in the interior of a quadrant, `hexNeighbor` is one addition.
+
+When a step crosses an axis or the folded outer edge, it lands in a mirrored copy of the lattice, so the step direction is mirrored too. `hexNeighbor` handles that, which is why a walk along any great circle — including one straight over a pole — only ever moves from a cell to one of its neighbours.
+
+### Parent and children
+
+Each level halves the cell spacing, so every coarse lattice point is also a fine lattice point. That fine cell is the **centre child**, at `(2i, 2j)`.
+
+The fine cells in between sit exactly halfway along an edge of the coarse lattice, equally close to two coarse cells. The rule that assigns them gives every coarse cell three of its six edges, 120° apart. So:
+
+- every cell has **exactly four children** — the centre child and three edge cells — and the six square cells have three;
+- every cell has **exactly one parent**, found with two bit operations;
+- the children of a level partition the next level exactly.
+
+As in every hexagonal hierarchy, containment is approximate: the three edge children straddle the parent's border.
+
+### Triads
+
+Any point lies inside one triangle of the lattice, and the three corners of that triangle are three cell centres. Those three cells are the point's **triad**.
+
+The triad answers "what is near this point?" more cheaply than a cell and its six neighbours: anything stored in a cell, and no larger than a fixed fraction of the cell spacing (`hexTriadReach`), can only touch the point if its cell is one of the three. That turns a 7-cell search into a 3-cell one, and it is what the [spatial hash](/docs/hex/spatial-hash) is built on.
+
+## Why it is fast in a shader
+
+| Operation | Cost |
+|-----------|------|
+| `octEncode` | 2 square roots, 2 divisions, an 8-term polynomial |
+| `hexLocateUV` | 3 `floor`, a few compares and selects |
+| `hexTriadUV` | 2 `floor`, a compare (cheaper than `hexLocateUV`) |
+| `hexNeighbor` | 1 integer add for interior cells |
+| `hexParent` | 2 adds, 2 shifts, a few bit operations |
+| `hexHash` | 5 integer multiplies, a few xor-shifts |
+
+None of them reads memory. A baked lookup table would replace the first two rows with a dependent texture fetch, fix the resolution, and be exact only at texel centres.
+
+Querying several levels at one point is cheaper still: `octEncode` runs once, and each additional level only repeats the rounding.
