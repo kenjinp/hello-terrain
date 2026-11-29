@@ -1,0 +1,98 @@
+---
+title: Precision and Trade-offs
+description: Level sizes, float32 limits, cell distortion, and how the grid differs from H3
+---
+
+## Levels
+
+Each level halves the spacing and quadruples the cell count.
+
+| Level | N | Cells | Spacing (unit sphere) | On Earth | On the Moon |
+|------:|--:|------:|----------------------:|---------:|------------:|
+| 0 | 1 | 6 | 1.55 | 9,910 km | 2,700 km |
+| 2 | 4 | 66 | 0.469 | 2,990 km | 815 km |
+| 4 | 16 | 1,026 | 0.119 | 758 km | 207 km |
+| 6 | 64 | 16,386 | 0.0298 | 190 km | 51.7 km |
+| 8 | 256 | 262,146 | 7.44e-3 | 47.4 km | 12.9 km |
+| 10 | 1,024 | 4,194,306 | 1.86e-3 | 11.8 km | 3.23 km |
+| 12 | 4,096 | 67,108,866 | 4.65e-4 | 2.96 km | 808 m |
+| 14 | 16,384 | 1.07 billion | 1.16e-4 | 741 m | 202 m |
+| 16 | 65,536 | 17.2 billion | 2.91e-5 | 185 m | 50.5 m |
+| 18 | 262,144 | 275 billion | 7.27e-6 | 46.3 m | 12.6 m |
+| 20 | 1,048,576 | 4.40 trillion | 1.82e-6 | 11.6 m | 3.16 m |
+
+*Spacing* is `hexSpacing(level)`: the distance between neighbouring centres of a regular hexagon grid with the same cell area. Real spacing varies around it; see [Cell shape](#cell-shape).
+
+## Float precision
+
+The integer side of the library is exact at every level: neighbours, parents, children, hashes and keys never round.
+
+The only inexact step is turning a direction into a cell, and it is limited by the precision of the direction itself.
+
+**On the CPU** directions are 64-bit floats and every level up to 20 is reliable. The polynomial used by the map limits an encode/decode round trip to about 1e-7 radians, well under a level-20 cell (1.8e-6).
+
+**On the GPU** directions are 32-bit floats, which resolve about 1e-7 of the sphere's radius. Compared with the CPU, in a test of 60,000 points:
+
+| Level | Points in a different cell than the CPU |
+|------:|----------------------------------------|
+| 0–11 | none |
+| 12–16 | fewer than 0.2% |
+| 17 | about 0.5% |
+| 18 | about 0.8% |
+
+A point that disagrees is always within rounding distance of a border and always lands in the *adjacent* cell, so the error is a border that wobbles by a fraction of a cell, not a wrong answer somewhere else.
+
+For [triad queries](/docs/hex/how-it-works#triads) the limit is stricter, because the guarantee has a fixed safety margin that rounding eats into. Stay at or below `HEX_MAX_LEVEL_F32` (16) on the GPU; pass `maxLevel: 16` to `buildHexGrid`.
+
+To use finer levels on the GPU you need a more precise direction than a float32 world position can give — for example one derived from tile-local coordinates.
+
+## CPU and GPU agreement
+
+The two implementations are meant to be interchangeable: file something by cell on the CPU, find it by cell on the GPU.
+
+- **Integer operations are bit-identical.** `hexHash`, `hexNeighbor`, `hexParent` and `hexChild` gave the same results on both sides for every tested cell.
+- **The map uses no built-in trigonometry.** The [WGSL specification](https://www.w3.org/TR/WGSL/#floating-point-accuracy) allows `sin` and `cos` an absolute error of 2⁻¹¹ and `atan` 4096 ULP — about 5e-4 either way — and real implementations differ from one another. The library evaluates its own polynomials instead, with the same coefficients on both sides, so the only difference left is float32 against float64 rounding.
+
+## Cell shape
+
+Cells are regular on the lattice and distorted on the sphere. This is the main trade-off of the design.
+
+An octant of the sphere has 90° corners; the triangle it maps to on the lattice has 60° corners. Because the map preserves area exactly, that mismatch cannot be absorbed as size and comes out as stretching instead.
+
+What that looks like:
+
+- **Stretched hexagons.** The distance between neighbouring centres ranges from 0.74× to 1.38× of `hexSpacing`.
+- **Bent cells on seams.** The map is continuous across octant seams but changes direction there, so a cell that straddles a seam has a kinked edge.
+- **Four-lobed squares.** The six square cells sit where four seams meet.
+
+What it costs:
+
+- **Looser triad guarantee.** `HEX_TRIAD_REACH` is 0.2 of the spacing, against about 0.29 for a perfectly regular hexagon grid. Spatial-hash cells are therefore somewhat larger than a regular grid would need, and each query sees more candidates.
+- **Looks.** If you draw the cells, they do not look like a regular honeycomb.
+
+What it never affects is correctness. Neighbour sets, the hierarchy and hashing are defined on the lattice, where nothing is distorted.
+
+## Compared with H3
+
+| | `@hello-terrain/hex` | H3 |
+|---|---|---|
+| Base shape | Octahedron, 8 faces | Icosahedron, 20 faces |
+| Irregular cells | 6 squares | 12 pentagons |
+| Children per cell | 4 | 7 |
+| Cell id | Two integers and a level | One 64-bit integer |
+| Cell area within a level | Equal | Varies |
+| Cell shape | Visibly distorted | Close to regular |
+| In a shader | Plain arithmetic | Needs 64-bit ids and face tables, so it is usually baked into textures |
+
+The two are **not compatible**: cells here do not correspond to H3 cells, and ids cannot be converted.
+
+Choose this library when the grid has to be evaluated on the GPU, when you want CPU and GPU to agree on cells, or when equal-area cells matter. Choose H3 when you need to exchange cell ids with other systems or need near-regular hexagons.
+
+## Checking it yourself
+
+```bash
+pnpm --filter @hello-terrain/hex test    # CPU tests, including pole and seam cases
+pnpm --filter @hello-terrain/hex bench   # CPU micro-benchmarks
+```
+
+The test suite checks every cell of levels 0–5 for neighbour symmetry and hierarchy consistency, walks great circles through the poles, and brute-forces the triad and spatial-hash guarantees with samples concentrated on poles and seams.

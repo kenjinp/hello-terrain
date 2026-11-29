@@ -53,6 +53,7 @@ The map uses no trigonometric functions — WGSL only guarantees `atan`/`sin`/`c
 ```bash
 pnpm test        # CPU test-suite, including pole and seam cases
 pnpm bench       # CPU micro-benchmarks
+pnpm diagrams    # regenerate the docs diagrams from the library's own math
 ```
 
-Full documentation: http://hello-terrain.kenny.wtf/docs/advanced/hex-grid
+Full documentation: http://hello-terrain.kenny.wtf/docs/hex
