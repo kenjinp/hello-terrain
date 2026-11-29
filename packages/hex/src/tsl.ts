@@ -405,7 +405,7 @@ export function createHexGridNodes(grid: HexGrid, name = "hexGrid"): HexGridNode
   const itemsAttribute = new StorageBufferAttribute(itemData, 4);
   tableAttribute.name = `${name}Table`;
   itemsAttribute.name = `${name}Items`;
-  const table = storage(tableAttribute, "u32", grid.table.length)
+  const table = storage(tableAttribute, "uint", grid.table.length)
     .toReadOnly()
     .setName(`${name}Table`);
   const items = storage(itemsAttribute, "vec4", itemData.length / 4)
@@ -425,9 +425,7 @@ export function createHexGridNodes(grid: HexGrid, name = "hexGrid"): HexGridNode
 
   const lookup = Fn(([cell, level]: [N, N]) => {
     const c = ivec2(cell).toVar();
-    const ui = uint(c.x).toVar();
-    const uj = uint(c.y).toVar();
-    const tagLevel = uint(int(level).add(1)).toVar();
+    const tagLevel = int(level).add(1).toVar();
     const slot = hexHash(c, level).bitAnd(mask).toVar();
     const result = ivec2(0, 0).toVar();
     Loop({ start: int(0), end: maxProbe, type: "int", condition: "<", name: "hexProbe" }, () => {
@@ -437,11 +435,13 @@ export function createHexGridNodes(grid: HexGrid, name = "hexGrid"): HexGridNode
         Break();
       });
       If(
-        tag
-          .shiftRight(uint(24))
+        int(tag.shiftRight(uint(24)))
           .equal(tagLevel)
-          .and(table.element(base).equal(ui))
-          .and(table.element(base.add(1)).equal(uj)),
+          // Compare as signed ints. Negative coordinates are huge as unsigned
+          // values, and an unsigned comparison that goes through float would
+          // round them all to the same number.
+          .and(int(table.element(base)).equal(c.x))
+          .and(int(table.element(base.add(1))).equal(c.y)),
         () => {
           result.assign(ivec2(int(table.element(base.add(3))), int(tag.bitAnd(uint(0xffffff)))));
           Break();
