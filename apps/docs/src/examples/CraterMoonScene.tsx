@@ -5,11 +5,13 @@ import { FpsDebug } from "@/components/FpsDebug";
 import { CameraModeToggle, type CameraMode } from "@/examples/terrain/CameraModeToggle";
 import {
   CRATER_SITES,
+  FILL_MAX_LEVEL,
   MOON_ELEVATION_SCALE,
   MOON_RADIUS,
   createCraterElevation,
   createCraterField,
   createMoonColorNode,
+  fillFirstLevel,
   type CraterField,
 } from "@/examples/terrain/craterMoon";
 import { SurfaceFlyCamera } from "@/examples/terrain/SurfaceFlyCamera";
@@ -37,7 +39,7 @@ const VIEW_OPTIONS = [ORBIT_VIEW, ...CRATER_SITES.map((site) => site.name)];
 /** Altitude the camera drops to when jumping to a crater field, in metres. */
 const SITE_ALTITUDE = 2_500;
 
-function CraterStats({ field }: { field: CraterField }) {
+function CraterStats({ field, minRadius }: { field: CraterField; minRadius: number }) {
   const { showUI } = useExamplesCanvas();
   if (!showUI) return null;
   const { grid } = field;
@@ -46,8 +48,9 @@ function CraterStats({ field }: { field: CraterField }) {
     <div className={DEBUG_PANEL_INLINE}>
       <DebugStatRows
         rows={[
-          { label: "craters", value: grid.count.toLocaleString() },
-          { label: "hex levels", value: `${grid.minLevel} – ${grid.maxLevel}` },
+          { label: "catalogued craters", value: grid.count.toLocaleString() },
+          { label: "catalogue levels", value: `${grid.minLevel} – ${grid.maxLevel}` },
+          { label: "fill levels", value: `${fillFirstLevel(minRadius)} – ${FILL_MAX_LEVEL}` },
           { label: "occupied cells", value: grid.cellCount.toLocaleString() },
           { label: "max per cell", value: grid.maxCellCount },
           { label: "max hash probes", value: grid.maxProbe },
@@ -64,22 +67,27 @@ function CraterStats({ field }: { field: CraterField }) {
 
 /**
  * Benchmark for `@hello-terrain/hex`: the Moon at real scale (radius
- * 1,737.4 km) carrying a million individually placed craters, from basins
- * hundreds of kilometres wide down to pits a few metres across.
+ * 1,737.4 km), cratered at every scale from basins hundreds of kilometres
+ * wide down to pits a few metres across.
  *
- * The craters live in a multi-resolution hex hash grid. The elevation compute
- * pass asks the grid which craters can reach each vertex (three cell lookups
- * per populated level) instead of testing all of them.
+ * A million catalogued craters live in a multi-resolution hex hash grid; the
+ * elevation compute pass asks the grid which of them can reach each vertex
+ * (three cell lookups per populated level). Below the catalogue's smallest
+ * size, craters are generated from the hex cells themselves, so the surface
+ * stays covered all the way down.
  */
 function CraterMoonSceneImpl({
   store,
   cameraMode,
   field,
+  fieldMinRadius,
   onFieldParams,
 }: {
   store: LevaStore;
   cameraMode: CameraMode;
   field: CraterField;
+  /** Smallest radius of the catalogue `field` was built with, in metres. */
+  fieldMinRadius: number;
   onFieldParams: (params: FieldControls) => void;
 }) {
   const controls = useControls(
@@ -88,12 +96,16 @@ function CraterMoonSceneImpl({
       view: { value: ORBIT_VIEW, options: VIEW_OPTIONS },
       craters: folder({
         count: { value: 1_000_000, min: 10_000, max: 2_000_000, step: 10_000 },
-        minRadius: { value: 8, min: 3, max: 100, step: 1, label: "min radius (m)" },
+        minRadius: { value: 850, min: 50, max: 5_000, step: 50, label: "min radius (m)" },
         maxRadiusKm: { value: 200, min: 10, max: 300, step: 10, label: "max radius (km)" },
-        sizeExponent: { value: 0.95, min: 0.6, max: 2, step: 0.05, label: "size exponent" },
-        fieldFraction: { value: 0.5, min: 0, max: 0.9, step: 0.05, label: "in dense fields" },
+        sizeExponent: { value: 2, min: 0.6, max: 2.5, step: 0.05, label: "size exponent" },
+        fieldFraction: { value: 0, min: 0, max: 0.9, step: 0.05, label: "in dense fields" },
         fieldRadiusKm: { value: 15, min: 1, max: 50, step: 1, label: "field radius (km)" },
         seed: { value: 1969, min: 1, max: 9999, step: 1 },
+      }),
+      fill: folder({
+        // Craters below the catalogue's smallest size, generated per hex cell.
+        fillDensity: { value: 2, min: 0, max: 3, step: 0.5, label: "craters per cell" },
       }),
       hexOverlay: folder({
         showHexCells: { value: false, label: "show hex cells" },
@@ -155,8 +167,17 @@ function CraterMoonSceneImpl({
         innerTileSegments: controls.innerTileSegments,
         detailBias: controls.detailBias,
         baseRelief: controls.baseRelief,
+        catalogueMinRadius: fieldMinRadius,
+        fillDensity: controls.fillDensity,
       }),
-    [gridNodes, controls.innerTileSegments, controls.detailBias, controls.baseRelief],
+    [
+      gridNodes,
+      controls.innerTileSegments,
+      controls.detailBias,
+      controls.baseRelief,
+      controls.fillDensity,
+      fieldMinRadius,
+    ],
   );
 
   const overlay = useMemo(() => ({ level: uniform(int(4)), strength: uniform(0) }), []);
@@ -241,10 +262,10 @@ type FieldControls = {
 
 const DEFAULT_FIELD: FieldControls = {
   count: 1_000_000,
-  minRadius: 8,
+  minRadius: 850,
   maxRadiusKm: 200,
-  sizeExponent: 0.95,
-  fieldFraction: 0.5,
+  sizeExponent: 2,
+  fieldFraction: 0,
   fieldRadiusKm: 15,
   seed: 1969,
 };
@@ -266,10 +287,11 @@ export default function CraterMoonScene() {
   // only reruns when a crater control changes. It lives in an effect so it
   // never runs during server rendering, and outside the Canvas so the stats
   // panel can read it.
-  const [field, setField] = useState<CraterField | null>(null);
+  const [field, setField] = useState<{ field: CraterField; minRadius: number } | null>(null);
   useEffect(() => {
-    setField(
-      createCraterField({
+    setField({
+      minRadius: fieldParams.minRadius,
+      field: createCraterField({
         count: fieldParams.count,
         seed: fieldParams.seed,
         minRadius: fieldParams.minRadius,
@@ -278,7 +300,7 @@ export default function CraterMoonScene() {
         fieldFraction: fieldParams.fieldFraction,
         fieldRadius: fieldParams.fieldRadiusKm * 1000,
       }),
-    );
+    });
   }, [fieldParams]);
 
   return (
@@ -287,7 +309,7 @@ export default function CraterMoonScene() {
         <CameraModeToggle mode={cameraMode} onChange={setCameraMode} />
       </div>
       <div className="pointer-events-none absolute z-10 bottom-2 left-2 right-2 md:left-auto md:bottom-4 md:right-4 md:max-w-xs flex flex-col gap-1.5">
-        {field && <CraterStats field={field} />}
+        {field && <CraterStats field={field.field} minRadius={field.minRadius} />}
         <FpsDebug />
       </div>
       <Canvas
@@ -305,7 +327,8 @@ export default function CraterMoonScene() {
           <CraterMoonSceneImpl
             store={store}
             cameraMode={cameraMode}
-            field={field}
+            field={field.field}
+            fieldMinRadius={field.minRadius}
             onFieldParams={updateFieldParams}
           />
         )}
