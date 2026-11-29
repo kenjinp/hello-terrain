@@ -21,7 +21,7 @@ Each level halves the spacing and quadruples the cell count.
 | 18 | 262,144 | 275 billion | 7.27e-6 | 46.3 m | 12.6 m |
 | 20 | 1,048,576 | 4.40 trillion | 1.82e-6 | 11.6 m | 3.16 m |
 
-*Spacing* is `hexSpacing(level)`: the distance between neighbouring centres of a regular hexagon grid with the same cell area. Real spacing varies around it; see [Cell shape](#cell-shape).
+*Spacing* is `hexSpacing(level)`: the distance between neighbouring centres of a regular hexagon grid with the same mean cell area. Real spacing varies around it; see [Cell shape](#cell-shape).
 
 ## Float precision
 
@@ -59,11 +59,13 @@ Cells are regular on the lattice and distorted on the sphere. This is the main t
 
 An octant of the sphere has 90° corners; the triangle it maps to on the lattice has 60° corners. Because the map preserves area exactly, that mismatch cannot be absorbed as size and comes out as stretching instead.
 
+Area itself is exact: every hexagon of a level covers `π / N²` of a unit sphere, and the six squares cover two thirds of that. Hexagons can still *look* different in size, because one may be stretched north–south and its neighbour east–west.
+
 What that looks like:
 
 - **Stretched hexagons.** The distance between neighbouring centres ranges from 0.74× to 1.38× of `hexSpacing`.
 - **Bent cells on seams.** The map is continuous across octant seams but changes direction there, so a cell that straddles a seam has a kinked edge.
-- **Four-lobed squares.** The six square cells sit where four seams meet.
+- **Small, four-lobed squares.** The six square cells sit where four seams meet and are two thirds the area of a hexagon.
 
 What it costs:
 
@@ -80,13 +82,13 @@ What it never affects is correctness. Neighbour sets, the hierarchy and hashing 
 | Irregular cells | 6 squares | 12 pentagons |
 | Children per cell | 4 | 7 |
 | Cell id | Two integers and a level | One 64-bit integer |
-| Cell area within a level | Equal | Varies |
+| Cell area within a level | Hexagons exactly equal; the 6 squares are ⅔ of a hexagon | Varies from cell to cell |
 | Cell shape | Visibly distorted | Close to regular |
 | In a shader | Plain arithmetic | Needs 64-bit ids and face tables, so it is usually baked into textures |
 
 The two are **not compatible**: cells here do not correspond to H3 cells, and ids cannot be converted.
 
-Choose this library when the grid has to be evaluated on the GPU, when you want CPU and GPU to agree on cells, or when equal-area cells matter. Choose H3 when you need to exchange cell ids with other systems or need near-regular hexagons.
+Choose this library when the grid has to be evaluated on the GPU, when you want CPU and GPU to agree on cells, or when you want hexagons of exactly equal area. Choose H3 when you need to exchange cell ids with other systems or need near-regular hexagons.
 
 ## Checking it yourself
 

@@ -689,7 +689,11 @@ function cellsDiagram(): string {
   );
   body.push(text(638, ly + 4, "equator", { anchor: "start", size: 12 }));
   body.push(
-    text(720, ly + 4, "every cell has the same area", { anchor: "start", size: 12, italic: true }),
+    text(712, ly + 4, "hexagons: equal area · squares: ⅔", {
+      anchor: "start",
+      size: 12,
+      italic: true,
+    }),
   );
 
   return svg(

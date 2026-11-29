@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   HEX_TRIAD_REACH,
   hexCanonical,
+  hexCellArea,
   hexCellCount,
   hexCenter,
   hexChildren,
@@ -126,6 +127,41 @@ describe("cells", () => {
     for (let level = 0; level <= 5; level++) {
       expect(allCells(level).length).toBe(hexCellCount(level));
     }
+  });
+
+  it("gives every hexagon the same area and the squares two thirds of it", () => {
+    const random = mulberry32(6);
+    const level = 2;
+    const samples = 3_000_000;
+    const counts = new Map<number, number>();
+    const d = [0, 0, 0];
+    const cell = [0, 0];
+    for (let n = 0; n < samples; n++) {
+      randomDirection(random, d);
+      hexLocate(d[0], d[1], d[2], level, cell);
+      const key = hexKey(cell[0], cell[1], level);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    expect(counts.size).toBe(hexCellCount(level));
+    const out = [0, 0, 0];
+    let squareArea = 0;
+    let hexagonArea = 0;
+    for (const [key, count] of counts) {
+      hexFromKey(key, out);
+      const square = hexIsSingular(out[0], out[1], level);
+      // Share of the sphere this cell received, against what the API promises.
+      const measured = (count / samples) * 4 * Math.PI;
+      expect(measured / hexCellArea(level, 1, square)).toBeGreaterThan(0.97);
+      expect(measured / hexCellArea(level, 1, square)).toBeLessThan(1.03);
+      if (square) squareArea += measured;
+      else hexagonArea += measured;
+    }
+    expect(squareArea / 6 / (hexagonArea / 60)).toBeCloseTo(2 / 3, 2);
+    // Hexagons and squares together cover the sphere exactly.
+    expect((60 * hexCellArea(level) + 6 * hexCellArea(level, 1, true)) / (4 * Math.PI)).toBeCloseTo(
+      1,
+      12,
+    );
   });
 
   it("locates its own centre, including poles and seams", () => {

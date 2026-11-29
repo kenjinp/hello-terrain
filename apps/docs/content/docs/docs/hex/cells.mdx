@@ -107,7 +107,7 @@ Every cell has four children (three for a square cell) and one parent. `hexChild
 
 In TSL, `hexChild` enumerates seven candidate slots: slot 0 is the centre child and is always valid; slots 1–6 are the centre child's neighbours, valid when their parent is this cell. Loop over all seven and use `valid` as a mask.
 
-`hexParent` and `hexLocate` at the coarser level are two different notions of "the coarse cell for this point". The parent follows the hierarchy; locating follows geometry. They agree for most points and differ near cell borders, because hexagons do not nest exactly. Use `hexParent` for tree structure and `hexLocate` when you need the cell a point is actually in.
+`hexParent` and `hexLocate` at the coarser level are two different notions of "the coarse cell for this point". The parent follows the hierarchy; locating follows geometry. They agree for about 70% of a cell's deep descendants and differ for the rest, because hexagons do not nest exactly ([details](/docs/hex/playground#what-the-children-tool-shows)). Use `hexParent` for tree structure and `hexLocate` when you need the cell a point is actually in.
 
 ## Triads
 
@@ -153,9 +153,11 @@ CPU-only helpers; all take an optional sphere radius (default 1).
 ```ts
 hexResolution(level)          // N = 2^level
 hexCellCount(level)           // 4N² + 2
-hexCellArea(level, radius)    // area of one cell
+hexCellArea(level, radius)    // area of a hexagon; pass a third argument `true` for a square cell
 hexSpacing(level, radius)     // nominal distance between neighbouring centres
 ```
+
+Every hexagon of a level has exactly the same area. The six square cells have two thirds of it, so the cell count times the hexagon area is slightly more than the sphere.
 
 See [Precision and Trade-offs](/docs/hex/precision#levels) for a table of sizes.
 

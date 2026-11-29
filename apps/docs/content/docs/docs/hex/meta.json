@@ -1,5 +1,12 @@
 {
   "title": "Hex Grid",
   "description": "Hierarchical hexagonal grid on the sphere for CPU and shaders",
-  "pages": ["index", "how-it-works", "cells", "spatial-hash", "precision"]
+  "pages": [
+    "index",
+    "playground",
+    "how-it-works",
+    "cells",
+    "spatial-hash",
+    "precision"
+  ]
 }

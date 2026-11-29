@@ -21,8 +21,8 @@
  * - Every cell is a hexagon except the 6 octahedron vertices (both poles and
  *   4 points on the equator), which are squares with 4 neighbours — the
  *   analogue of H3's 12 pentagons.
- * - All cells of a level have (almost exactly) the same area because the map
- *   is equal-area.
+ * - All hexagons of a level have exactly the same area because the map is
+ *   equal-area; the six squares have two thirds of it.
  * - The hierarchy is aperture 4: each level halves the spacing and parent
  *   lookup is a couple of bit operations.
  *
@@ -95,9 +95,18 @@ export function hexCellCount(level: number): number {
   return 4 * n * n + 2;
 }
 
-/** Mean cell area on a sphere of the given radius. */
-export function hexCellArea(level: number, radius = 1): number {
-  return (4 * Math.PI * radius * radius) / hexCellCount(level);
+/**
+ * Area of a cell on a sphere of the given radius.
+ *
+ * Every hexagon of a level has exactly the same area, `π r² / N²`. The six
+ * square cells are smaller: four lattice triangles meet at them instead of
+ * six, so they have two thirds of a hexagon's area. Pass `square = true` (or
+ * `hexIsSingular(i, j, level)`) for those.
+ */
+export function hexCellArea(level: number, radius = 1, square = false): number {
+  const n = 2 ** level;
+  const hexagon = (Math.PI * radius * radius) / (n * n);
+  return square ? (hexagon * 2) / 3 : hexagon;
 }
 
 /**
@@ -106,7 +115,8 @@ export function hexCellArea(level: number, radius = 1): number {
  * Real spacing varies with the map distortion: 0.74x–1.38x of this.
  */
 export function hexSpacing(level: number, radius = 1): number {
-  return Math.sqrt((2 * hexCellArea(level, radius)) / Math.sqrt(3));
+  const meanArea = (4 * Math.PI * radius * radius) / hexCellCount(level);
+  return Math.sqrt((2 * meanArea) / Math.sqrt(3));
 }
 
 // ---------------------------------------------------------------------------

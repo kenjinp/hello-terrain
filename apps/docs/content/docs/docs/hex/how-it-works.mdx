@@ -43,7 +43,7 @@ So parallels of latitude become diamonds `|u| + |v| = constant`, and meridians b
 
 Two properties matter:
 
-- **Equal area.** `r² = 1 − |z|` is Lambert's equal-area relation, and `turn` is linear in longitude, so any region of the sphere keeps its share of the area in the square. Every cell of a level therefore has the same area.
+- **Equal area.** `r² = 1 − |z|` is Lambert's equal-area relation, and `turn` is linear in longitude, so any region of the sphere keeps its share of the area in the square. Every hexagon of a level therefore has exactly the same area. The six square cells are the exception: they have two thirds of it (see below).
 - **No trigonometry at run time.** `turn` is not computed with `atan2`. It is an 8-term polynomial in `min(|x|, |y|) / max(|x|, |y|)`, accurate to 2.4e-8, and `octDecode` uses a 5-term polynomial instead of `sin` and `cos`. The reason is agreement, not speed: WGSL only guarantees its built-in `atan`, `sin` and `cos` to about 5e-4 (see [Precision and Trade-offs](/docs/hex/precision#cpu-and-gpu-agreement)), which would move cell borders by hundreds of cells at fine levels. With the same polynomials on both sides, CPU and GPU agree down to float rounding.
 
 ## From the square to hex cells
@@ -61,7 +61,7 @@ cell = (i, j)   with   i, j ∈ [−N, N]
 A few consequences are visible in the diagram:
 
 - **A level has `4N² + 2` cells**: 6 at level 0, 66 at level 2, about 4.4 trillion at level 20.
-- **Six cells are squares.** A hexagon lattice cannot close up on a sphere without a few irregular cells. Here they are the six octahedron vertices — both poles and `±X`, `±Y` — where four triangles meet instead of six. They have four neighbours. They are this grid's counterpart of H3's twelve pentagons.
+- **Six cells are squares.** A hexagon lattice cannot close up on a sphere without a few irregular cells. Here they are the six octahedron vertices — both poles and `±X`, `±Y` — where four triangles meet instead of six. They have four neighbours and, because only four of the usual six triangles surround them, two thirds of a hexagon's area. They are this grid's counterpart of H3's twelve pentagons.
 - **Hexagons lean a different way in each quadrant.** The lattice in each quadrant of the square is the mirror image of its neighbours, which is what lets cells on an axis join up across it.
 - **Cells on the outer edge have two names**, because the edge is folded. `hexCanonical` picks one; every function returns canonical cells.
 - **The shapes are not regular** on the sphere. See [Precision and Trade-offs](/docs/hex/precision#cell-shape) for why and how much.
@@ -88,7 +88,7 @@ The fine cells in between sit exactly halfway along an edge of the coarse lattic
 - every cell has **exactly one parent**, found with two bit operations;
 - the children of a level partition the next level exactly.
 
-As in every hexagonal hierarchy, containment is approximate: the three edge children straddle the parent's border.
+As in every hexagonal hierarchy, containment is approximate: the three edge children straddle the parent's border. Over several levels the effect compounds, and a cell's descendants form a triangle rather than its hexagon; the [Playground](/docs/hex/playground#what-the-children-tool-shows) shows this and gives the numbers.
 
 ### Triads
 
