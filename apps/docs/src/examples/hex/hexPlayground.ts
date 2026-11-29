@@ -194,7 +194,7 @@ export type PlaygroundNodes = {
 export function createPlaygroundNodes(): PlaygroundNodes {
   const gpuTable = new Uint32Array(HIGHLIGHT_CAPACITY * 4);
   const attribute = new StorageBufferAttribute(gpuTable, 1);
-  const table = storage(attribute, "u32", gpuTable.length)
+  const table = storage(attribute, "uint", gpuTable.length)
     .toReadOnly()
     .setName("hexPlaygroundTable");
 
@@ -216,7 +216,7 @@ export function createPlaygroundNodes(): PlaygroundNodes {
   /** Highlight value of a cell, or -1 when it is not in the table. */
   const lookup = Fn(([cell, level]: [Node, Node]) => {
     const c = ivec2(cell).toVar();
-    const tag = uint(int(level).add(1)).toVar();
+    const tag = int(level).add(1).toVar();
     const slot = hexHashNode(c, level).bitAnd(uint(HIGHLIGHT_MASK)).toVar();
     const value = int(-1).toVar();
     Loop({ start: int(0), end: maxProbe, type: "int", condition: "<", name: "probe" }, () => {
@@ -226,10 +226,11 @@ export function createPlaygroundNodes(): PlaygroundNodes {
         Break();
       });
       If(
-        stored
+        int(stored)
           .equal(tag)
-          .and(table.element(base).equal(uint(c.x)))
-          .and(table.element(base.add(1)).equal(uint(c.y))),
+          // Signed comparison: see the note in @hello-terrain/hex's grid lookup.
+          .and(int(table.element(base)).equal(c.x))
+          .and(int(table.element(base.add(1))).equal(c.y)),
         () => {
           value.assign(int(table.element(base.add(3))));
           Break();
