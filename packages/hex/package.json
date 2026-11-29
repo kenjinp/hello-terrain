@@ -1,0 +1,56 @@
+{
+  "name": "@hello-terrain/hex",
+  "description": "Table-free hierarchical hexagonal grid on the sphere, with identical CPU (TypeScript) and GPU (TSL) implementations.",
+  "version": "0.0.0-alpha.1",
+  "homepage": "http://hello-terrain.kenny.wtf",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kenjinp/hello-terrain.git"
+  },
+  "type": "module",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./tsl": {
+      "types": "./dist/tsl.d.ts",
+      "import": "./dist/tsl.mjs",
+      "require": "./dist/tsl.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "unbuild",
+    "release": "pnpm run build && pnpm publish --access=public",
+    "test": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit --composite false",
+    "bench": "npx tsx benchmarks/hex.bench.ts",
+    "lint": "oxlint -c node_modules/@config/oxlint/base.json",
+    "format": "oxfmt -c node_modules/@config/oxfmt/base.json --write ."
+  },
+  "peerDependencies": {
+    "three": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@config/oxfmt": "workspace:*",
+    "@config/oxlint": "workspace:*",
+    "@config/typescript": "workspace:*",
+    "@types/three": "catalog:",
+    "mitata": "^1.0.34",
+    "three": "catalog:",
+    "unbuild": "^3.5.0",
+    "vitest": "^4.0.16"
+  }
+}
