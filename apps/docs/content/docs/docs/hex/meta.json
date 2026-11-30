@@ -4,6 +4,7 @@
   "pages": [
     "index",
     "playground",
+    "flood-fill",
     "how-it-works",
     "cells",
     "spatial-hash",
