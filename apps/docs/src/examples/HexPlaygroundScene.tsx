@@ -8,6 +8,7 @@ import {
   createPlaygroundNodes,
   descendantTree,
   fillHighlightTable,
+  locateJittered,
   neighbourRings,
   type Highlight,
 } from "@/examples/hex/hexPlayground";
@@ -286,6 +287,8 @@ export default function HexPlaygroundScene() {
       level: { value: 4, min: 0, max: 10, step: 1 },
       radius: { value: 5, min: 1, max: 16, step: 1, label: "neighbour steps" },
       depth: { value: 3, min: 1, max: 4, step: 1, label: "finer levels" },
+      // Draw each cell around a randomly nudged centre. Cosmetic only.
+      jitter: { value: 0, min: 0, max: 1, step: 0.05, label: "jitter cells" },
     },
     { store },
   );
@@ -294,11 +297,14 @@ export default function HexPlaygroundScene() {
   const table = useMemo(() => createHighlightTable(), []);
 
   // A pinned cell wins over the hovered one. Both are kept as directions so
-  // they survive a change of level.
-  const direction = pin ?? hover;
-  const located = direction
-    ? hexLocate(direction[0], direction[1], direction[2], controls.level, [0, 0])
-    : null;
+  // they survive a change of level. The hover is located the way the shader
+  // draws cells (jittered or not); a pin is stored as its cell's true centre,
+  // which always lies in that cell however the cells are drawn.
+  const located = pin
+    ? hexLocate(pin[0], pin[1], pin[2], controls.level, [0, 0])
+    : hover
+      ? locateJittered(hover[0], hover[1], hover[2], controls.level, controls.jitter, [0, 0])
+      : null;
   const cellI = located ? located[0] : null;
   const cellJ = located ? located[1] : null;
   const cell = useMemo<Cell | null>(
@@ -319,21 +325,32 @@ export default function HexPlaygroundScene() {
     nodes.upload(table);
     nodes.setSelected(cell);
     nodes.setGridLevel(controls.level);
-  }, [nodes, table, highlights, cell, controls.level]);
+    nodes.setJitter(controls.jitter);
+  }, [nodes, table, highlights, cell, controls.level, controls.jitter]);
 
   const handleHover = useCallback((next: Direction | null) => setHover(next), []);
   const handlePick = useCallback(
     (picked: Direction) => {
       setPin((current) => {
-        if (!current) return picked;
-        // Clicking the pinned cell again releases it; clicking another moves the pin.
         const level = controls.level;
-        const a = hexLocate(current[0], current[1], current[2], level, [0, 0]);
-        const b = hexLocate(picked[0], picked[1], picked[2], level, [0, 0]);
-        return a[0] === b[0] && a[1] === b[1] ? null : picked;
+        const clicked = locateJittered(
+          picked[0],
+          picked[1],
+          picked[2],
+          level,
+          controls.jitter,
+          [0, 0],
+        );
+        // Clicking the pinned cell again releases it; clicking another moves the pin.
+        if (current) {
+          const pinned = hexLocate(current[0], current[1], current[2], level, [0, 0]);
+          if (pinned[0] === clicked[0] && pinned[1] === clicked[1]) return null;
+        }
+        const centre = hexCenter(clicked[0], clicked[1], level, [0, 0, 0]);
+        return [centre[0], centre[1], centre[2]];
       });
     },
-    [controls.level],
+    [controls.level, controls.jitter],
   );
 
   const amount =
