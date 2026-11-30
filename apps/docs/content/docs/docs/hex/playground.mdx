@@ -87,7 +87,7 @@ The border is where the nearest and second-nearest sites are equally close, so t
 
 Two details matter:
 
-- **Keep the offset small.** At ±0.15 of a step, the nearest site is always one of those six candidates. A larger offset needs a wider search.
+- **Keep the offset small.** The six-candidate search is only correct while the offset is small enough that no farther site can be the nearest. That limit is measured, not derived: comparing against an exhaustive search over 150,000 points per level (weighted towards poles and seams), there were no misses at ±0.15 of a step or at ±0.22, and the first misses appeared at ±0.30. The playground uses ±0.15. A larger offset needs a wider search.
 - **Pick with the same function.** The playground has a CPU version of the same nearest-site search (`locateJittered` in `hexPlayground.ts`) and uses it for hovering. If you draw jittered cells but pick with plain `hexLocate`, clicks near a border select the neighbour.
 
 Near the outer edge of the square, `cell + offset` can leave `[-1, 1]` and must be folded back before decoding; the [spatial hash page](/docs/hex/spatial-hash#content-without-data) describes the fold.

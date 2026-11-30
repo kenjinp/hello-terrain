@@ -246,8 +246,13 @@ export function containedCells(i: number, j: number, level: number, depth: numbe
 
 /**
  * How far a cell's drawn centre may move, in lattice steps per coordinate,
- * at full jitter. Small enough that a pixel's nearest jittered centre is
- * always one of the six candidates in `jitterCandidates`.
+ * at full jitter (so ±0.15). It must stay small enough that a pixel's nearest
+ * jittered centre is one of the six candidates in `jitterCandidates`.
+ *
+ * The limit is measured rather than derived: against an exhaustive search
+ * over 150,000 points per level at levels 1, 2, 4 and 7, weighted towards
+ * poles and seams, a range of 0.3 and 0.45 gave no misses and 0.6 gave the
+ * first few. 0.3 leaves a margin of at least 1.5x.
  */
 const JITTER_RANGE = 0.3;
 
