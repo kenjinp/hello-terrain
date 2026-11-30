@@ -10,12 +10,7 @@ import type { CharacterInputState } from "./useKeyboardInput";
 const CHARACTER_RIDE_HEIGHT = 0.57;
 const FOOT_CLEARANCE = 0.03;
 
-export type CharacterMotionState =
-  | "idle"
-  | "walking"
-  | "sprinting"
-  | "jumping"
-  | "falling";
+export type CharacterMotionState = "idle" | "walking" | "sprinting" | "jumping" | "falling";
 
 type UseCharacterControllerParams = {
   inputRef: MutableRefObject<CharacterInputState>;
@@ -110,22 +105,16 @@ export function useCharacterController({
       scratch.flatView.normalize();
     }
 
-    scratch.worldMoveDir.copy(
-      applyVectorMatrixXZ(scratch.flatView, scratch.localInput),
-    );
+    scratch.worldMoveDir.copy(applyVectorMatrixXZ(scratch.flatView, scratch.localInput));
     if (scratch.worldMoveDir.lengthSq() > 1e-6) {
       scratch.worldMoveDir.normalize();
     }
 
-    scratch.targetVelocity
-      .copy(scratch.worldMoveDir)
-      .multiplyScalar(targetSpeed);
+    scratch.targetVelocity.copy(scratch.worldMoveDir).multiplyScalar(targetSpeed);
 
     const horizontalBlend = 1 - Math.exp(-10 * delta);
-    velocityRef.current.x +=
-      (scratch.targetVelocity.x - velocityRef.current.x) * horizontalBlend;
-    velocityRef.current.z +=
-      (scratch.targetVelocity.z - velocityRef.current.z) * horizontalBlend;
+    velocityRef.current.x += (scratch.targetVelocity.x - velocityRef.current.x) * horizontalBlend;
+    velocityRef.current.z += (scratch.targetVelocity.z - velocityRef.current.z) * horizontalBlend;
 
     const jumpPressed = input.jump;
     const jumpJustPressed = jumpPressed && !previousJumpRef.current;

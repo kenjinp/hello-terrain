@@ -2,10 +2,7 @@
 
 import { ExamplesCanvas } from "@/components/ExamplesCanvas";
 import { FpsDebug } from "@/components/FpsDebug";
-import {
-  tileColorsLevaControl,
-  tileInstanceColorNode,
-} from "@/examples/terrain/tileInstanceColor";
+import { tileColorsLevaControl, tileInstanceColorNode } from "@/examples/terrain/tileInstanceColor";
 import { RunTimingBars } from "@/components/RunTimingBars";
 import { TerrainTileDebug } from "@/components/TerrainTileDebug";
 import {

@@ -44,44 +44,48 @@ type TerrainMeshSceneImplProps = {
 };
 
 const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
-  const controls = useControls("TerrainGeometry", {
-    rootSize: {
-      value: 128,
-      min: 2,
-      max: 4092 * 2,
-      step: 2,
-      label: "root size",
+  const controls = useControls(
+    "TerrainGeometry",
+    {
+      rootSize: {
+        value: 128,
+        min: 2,
+        max: 4092 * 2,
+        step: 2,
+        label: "root size",
+      },
+      maxLevel: {
+        value: 12,
+        min: 2,
+        max: 24,
+        step: 2,
+        label: "max level",
+      },
+      innerTileSegments: {
+        value: 14,
+        min: 2,
+        max: 64,
+        step: 2,
+        label: "inner segments",
+      },
+      maxNodes: {
+        value: 1028,
+        min: 128,
+        max: 2048,
+        step: 1,
+        label: "max nodes",
+      },
+      skirtScale: {
+        value: 10,
+        min: 0,
+        max: 1000,
+        step: 1,
+        label: "skirt scale",
+      },
+      tileColors: { ...tileColorsLevaControl, value: true },
     },
-    maxLevel: {
-      value: 12,
-      min: 2,
-      max: 24,
-      step: 2,
-      label: "max level",
-    },
-    innerTileSegments: {
-      value: 14,
-      min: 2,
-      max: 64,
-      step: 2,
-      label: "inner segments",
-    },
-    maxNodes: {
-      value: 1028,
-      min: 128,
-      max: 2048,
-      step: 1,
-      label: "max nodes",
-    },
-    skirtScale: {
-      value: 10,
-      min: 0,
-      max: 1000,
-      step: 1,
-      label: "skirt scale",
-    },
-    tileColors: { ...tileColorsLevaControl, value: true },
-  }, { store });
+    { store },
+  );
 
   const lastCameraRef = useRef<THREE.Vector3>(new THREE.Vector3());
   const meshRef = useRef<TerrainMesh | null>(null);
@@ -118,11 +122,7 @@ const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
         meshRef.current.instanceMatrix.needsUpdate = true;
       }
       const positionNode = g.peek(positionNodeTask);
-      if (
-        materialRef.current &&
-        positionNode &&
-        positionNode !== postionNodeRef.current
-      ) {
+      if (materialRef.current && positionNode && positionNode !== postionNodeRef.current) {
         materialRef.current.positionNode = positionNode;
         materialRef.current.needsUpdate = true;
         postionNodeRef.current = positionNode;

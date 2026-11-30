@@ -1,0 +1,99 @@
+---
+title: Tectonic Planet
+description: Plates, mountains, winds, climate and biomes generated in WebGPU compute shaders on the hex grid
+---
+
+import TectonicPlanetScene from "@/examples/TectonicPlanetScene"
+
+<div className="h-[640px] rounded overflow-hidden">
+<TectonicPlanetScene />
+</div>
+
+## Overview
+
+A planet built the way Andy Gainey's [Procedural Planet Generation](https://experilous.com/1/blog/post/procedural-planet-generation) builds one: break the surface into tectonic plates, give each plate a motion, raise mountains where plates collide, then blow air across the result to get temperature, rainfall and biomes.
+
+The original runs on the CPU over a subdivided icosahedron. Here every stage is a WebGPU compute shader over the [`@hello-terrain/hex`](/docs/hex) grid, and no stage uses a neighbour table: wherever a cell needs its neighbours, the shader calls `hexNeighbor`.
+
+Press **new planet** for another seed. The buttons switch between views of each stage, and the panel below them shows how long each stage took on your GPU.
+
+## The stages
+
+| Stage | What runs | Passes |
+|---|---|---|
+| Plates | Randomised flood fill from one seed per plate | one per step |
+| Boundary stress | Every cell compares its plate's motion with its neighbours' | 1 |
+| Distance to boundary | Flood fill outwards from every boundary cell | one per step |
+| Elevation | Profile from the boundary to the middle of the plate | 1 |
+| Air currents | Sum of 18 whorls | 1 |
+| Heat and moisture | Air carries both from cell to cell | a few hundred |
+| Biomes | Looked up per pixel in the fragment shader | — |
+
+### Plates
+
+Each plate starts as one random cell and grows by the same frontier flood fill as the [Flood Fill](/docs/hex/flood-fill) page, with one change. A frontier cell claims each free neighbour only with some probability, and stays on the frontier while it still has a free neighbour it skipped. Plates then grow unevenly and their borders come out ragged instead of straight. `ragged borders` sets that probability.
+
+Each plate gets, at random:
+
+- a **drift**: a slow turn about an axis through the planet's centre;
+- a **spin**: a slow turn about the plate's own centre;
+- a **kind**, oceanic or continental;
+- a **base elevation**, below sea level for oceanic plates and above it for continental ones.
+
+### Boundary stress
+
+A cell is on a boundary if any neighbour belongs to another plate. For each such neighbour the shader works out how fast both plates move at the shared edge and takes the difference:
+
+- **pressure** is the part of that difference pointing across the boundary. Positive means the plates are closing, negative that they are parting.
+- **shear** is the part pointing along it: the plates grind past each other.
+
+The *stress* view shows pressure in red, parting in blue and shear in green.
+
+What the boundary does to the terrain depends on the stress and on the two plates:
+
+| Boundary | Result |
+|---|---|
+| Closing, both plates the same kind | Both crumple: a mountain range on the boundary |
+| Closing, ocean meets land | The ocean plate dives under: a trench on its side, and a range a little way inland on the other |
+| Parting or shearing | A low ridge |
+| Calm | The average of the two plates |
+
+### Distance to boundary and elevation
+
+Mountains have to fade into the plate behind them, so every cell needs to know how far it is from the nearest boundary and what that boundary is like. The original uses a priority queue. Here it is a second flood fill: the boundary-stress pass seeds it directly on the GPU, one seed per boundary cell, and the fill carries each boundary cell's slot outwards. When it is done, every cell holds its distance in steps and the slot of its nearest boundary cell.
+
+Elevation is then one pass: blend from the boundary's elevation to the plate's base elevation, by how far the cell is from the boundary compared with how far it is from the plate's centre. A plate overriding an ocean plate gets an extra bump near the boundary, which puts the range inland. A little noise on top breaks up the coastlines; `terrain noise` sets how much (the original has none).
+
+### Air currents
+
+Eighteen whorls are scattered in bands: one over each pole, and rings at mid-latitudes and the equator turning in alternating directions. Each is still at its eye and its rim and fastest in between. A cell's wind is the sum of the whorls that reach it.
+
+### Heat and moisture
+
+Each pass, every cell hands its air to its downwind neighbours, split by how well each neighbour lines up with the wind. Slow air mostly stays put. On the way:
+
+- every cell adds the same amount of heat, and the ground keeps a share of the heat passing over it;
+- oceans add moisture, more when warm; land adds none;
+- moisture rains out a little in every cell, faster over high and cold ground.
+
+That last rule is the rain shadow: air climbing a range drops most of its water on the windward side and arrives dry on the other. Temperature combines latitude, altitude and the heat the air delivered, scaled as in the original from −⅔ to 1 with 0 at freezing.
+
+The passes are spread over frames, so you can watch the climate settle in the *temperature* and *moisture* views. `climate passes ×` trades settling time for speed.
+
+### Biomes
+
+Nothing is stored for biomes. The fragment shader finds each pixel's cell and picks a colour from that cell's elevation, temperature and moisture: ice, tundra, boreal forest, steppe, grassland, forest, desert, savanna, rainforest, bare or snowy mountains, and sea or sea ice.
+
+## What differs from the article
+
+- **The grid.** The article distorts its mesh on purpose so the tiles look irregular. This grid is regular. The plates still come out irregular because the fill is randomised.
+- **Parallel passes instead of queues.** The article spreads elevation with a priority queue and moves heat and moisture until they run out. Here those are a flood fill and a fixed number of whole-planet passes.
+- **The numbers.** The article gives few thresholds or amounts. The elevation amounts, climate rates, biome thresholds and colours here are our own choices.
+- **Rifts.** As in the article, parting plates raise a ridge. Real rifts sink.
+
+## Limits
+
+- **Levels up to 9** (1,048,578 cells). The distance fill packs a cell's slot into 21 bits.
+- **Up to 64 plates.**
+- **Memory** is about 100 bytes per cell: 6 MB at level 7, 96 MB at level 9.
+- **Isolated odd cells** can appear where three plates meet, because each boundary cell works out its own stress.

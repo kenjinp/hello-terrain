@@ -31,29 +31,14 @@ import {
 } from "@hello-terrain/three";
 import { Graph, task } from "@hello-terrain/work";
 import { Environment, OrbitControls } from "@react-three/drei";
-import {
-  Canvas,
-  extend,
-  useFrame,
-  useLoader,
-  useThree,
-} from "@react-three/fiber";
+import { Canvas, extend, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useControls, useCreateStore } from "leva";
 
 type LevaStore = ReturnType<typeof useCreateStore>;
 import { useEffect, useMemo, useRef } from "react";
 import { EXRLoader } from "three/examples/jsm/loaders/EXRLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
-import {
-  float,
-  Fn,
-  max,
-  normalMap,
-  positionWorld,
-  texture,
-  vec2,
-  vec3,
-} from "three/tsl";
+import { float, Fn, max, normalMap, positionWorld, texture, vec2, vec3 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
 extend({ TerrainGeometry, TerrainMesh });
@@ -64,54 +49,58 @@ type TerrainMeshSceneImplProps = {
 };
 
 const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
-  const controls = useControls("TerrainGeometry", {
-    rootSize: {
-      value: 1024,
-      min: 2,
-      max: 4092 * 2,
-      step: 2,
-      label: "root size",
+  const controls = useControls(
+    "TerrainGeometry",
+    {
+      rootSize: {
+        value: 1024,
+        min: 2,
+        max: 4092 * 2,
+        step: 2,
+        label: "root size",
+      },
+      maxLevel: {
+        value: 12,
+        min: 2,
+        max: 24,
+        step: 2,
+        label: "max level",
+      },
+      maxNodes: {
+        value: 1028,
+        min: 128,
+        max: 2048,
+        step: 1,
+        label: "max nodes",
+      },
+      skirtScale: {
+        value: 10,
+        min: 0,
+        max: 1000,
+        step: 1,
+        label: "skirt scale",
+      },
+      elevationScale: {
+        value: 1,
+        min: 1,
+        max: 1000,
+        step: 1,
+        label: "elevation scale",
+      },
+      wireframe: {
+        value: false,
+      },
+      tileColors: tileColorsLevaControl,
+      heightmapStrength: {
+        value: 25,
+        min: 0,
+        max: 100,
+        step: 1,
+        label: "heightmap strength",
+      },
     },
-    maxLevel: {
-      value: 12,
-      min: 2,
-      max: 24,
-      step: 2,
-      label: "max level",
-    },
-    maxNodes: {
-      value: 1028,
-      min: 128,
-      max: 2048,
-      step: 1,
-      label: "max nodes",
-    },
-    skirtScale: {
-      value: 10,
-      min: 0,
-      max: 1000,
-      step: 1,
-      label: "skirt scale",
-    },
-    elevationScale: {
-      value: 1,
-      min: 1,
-      max: 1000,
-      step: 1,
-      label: "elevation scale",
-    },
-    wireframe: {
-      value: false,
-    },
-    tileColors: tileColorsLevaControl,
-    heightmapStrength: {
-      value: 25,
-      min: 0,
-      max: 100,
-      step: 1,
-      label: "heightmap strength",
-    },
-  }, { store });
+    { store },
+  );
 
   const { renderer } = useThree();
 
@@ -183,11 +172,7 @@ const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
           const mesh = meshRef.current;
           const material = materialRef.current;
 
-          if (
-            mesh &&
-            leafSet?.count !== undefined &&
-            leafSet.count !== mesh.count
-          ) {
+          if (mesh && leafSet?.count !== undefined && leafSet.count !== mesh.count) {
             mesh.count = leafSet.count;
             mesh.instanceMatrix.needsUpdate = true;
           }
@@ -204,9 +189,7 @@ const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
             bboxMin.set(-halfRoot, 0, -halfRoot);
             bboxMax.set(halfRoot, controls.elevationScale, halfRoot);
             mesh.geometry.boundingBox.set(bboxMin, bboxMax);
-            mesh.geometry.boundingBox.getBoundingSphere(
-              mesh.geometry.boundingSphere,
-            );
+            mesh.geometry.boundingBox.getBoundingSphere(mesh.geometry.boundingSphere);
           }
 
           if (material && positionNode) {
@@ -231,14 +214,10 @@ const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
               const rg = normalSample.rg;
               const xy = textureSpaceToVectorSpace(rg);
               const reconstructedNormal = deriveNormalZ(xy);
-              return normalMap(
-                vectorSpaceToTextureSpace(reconstructedNormal),
-                vec2(1, 1),
-              );
+              return normalMap(vectorSpaceToTextureSpace(reconstructedNormal), vec2(1, 1));
             })();
 
-            materialRef.current.colorNode =
-              materialAppearance.colorNode ?? terrainColorNode;
+            materialRef.current.colorNode = materialAppearance.colorNode ?? terrainColorNode;
             materialRef.current.wireframe = materialAppearance.wireframe;
             if (materialAppearance.color !== undefined) {
               materialRef.current.color.set(materialAppearance.color);
@@ -337,10 +316,7 @@ const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
 
   return (
     <>
-      <Environment
-        files={["https://hello-terrain.kenny.wtf/external/night-glow.exr"]}
-        background
-      />
+      <Environment files={["https://hello-terrain.kenny.wtf/external/night-glow.exr"]} background />
       <terrainMesh
         ref={meshRef}
         innerTileSegments={innerTileSegments.get()}
@@ -350,9 +326,7 @@ const TerrainMeshSceneImpl = ({ g, store }: TerrainMeshSceneImplProps) => {
           wireframe={materialAppearance.wireframe}
           ref={materialRef}
           metalness={0.1}
-          {...(materialAppearance.color !== undefined
-            ? { color: materialAppearance.color }
-            : {})}
+          {...(materialAppearance.color !== undefined ? { color: materialAppearance.color } : {})}
           colorNode={materialAppearance.colorNode}
         />
       </terrainMesh>
