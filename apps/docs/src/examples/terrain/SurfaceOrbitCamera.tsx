@@ -27,9 +27,7 @@ const defaultCenter = new Vector3();
  * the same drag works from orbit down to a metres-high hover, and the camera is
  * clamped above the surface instead of tunnelling through mountains.
  */
-export const SurfaceOrbitCamera: React.FC<
-  React.PropsWithChildren<SurfaceOrbitCameraProps>
-> = ({
+export const SurfaceOrbitCamera: React.FC<React.PropsWithChildren<SurfaceOrbitCameraProps>> = ({
   terrain,
   center = defaultCenter,
   worldRadius,
@@ -54,31 +52,19 @@ export const SurfaceOrbitCamera: React.FC<
   }, [camera, center, defaultCameraPosition, worldRadius]);
 
   const getAltitudeAboveTerrain = React.useCallback(() => {
-    const sample = terrain?.runtime.surfaceQuery?.sampleTerrainByPosition(
-      camera.position,
-    );
+    const sample = terrain?.runtime.surfaceQuery?.sampleTerrainByPosition(camera.position);
     if (sample?.valid) {
-      return Math.max(
-        camera.position.clone().sub(sample.position).dot(sample.normal),
-        0,
-      );
+      return Math.max(camera.position.clone().sub(sample.position).dot(sample.normal), 0);
     }
     return Math.max(camera.position.distanceTo(center) - worldRadius, 0);
   }, [camera, center, terrain, worldRadius]);
 
   const clampAboveTerrain = React.useCallback(() => {
-    const sample = terrain?.runtime.surfaceQuery?.sampleTerrainByPosition(
-      camera.position,
-    );
+    const sample = terrain?.runtime.surfaceQuery?.sampleTerrainByPosition(camera.position);
     if (sample?.valid) {
-      const signedClearance = camera.position
-        .clone()
-        .sub(sample.position)
-        .dot(sample.normal);
+      const signedClearance = camera.position.clone().sub(sample.position).dot(sample.normal);
       if (signedClearance < surfaceClearance) {
-        camera.position
-          .copy(sample.position)
-          .addScaledVector(sample.normal, surfaceClearance);
+        camera.position.copy(sample.position).addScaledVector(sample.normal, surfaceClearance);
       }
     }
 
@@ -86,18 +72,9 @@ export const SurfaceOrbitCamera: React.FC<
     const distance = offset.length();
     const maxDistance = worldRadius * maxDistanceMultiplier;
     if (distance > maxDistance) {
-      camera.position
-        .copy(center)
-        .addScaledVector(offset.divideScalar(distance), maxDistance);
+      camera.position.copy(center).addScaledVector(offset.divideScalar(distance), maxDistance);
     }
-  }, [
-    camera,
-    center,
-    maxDistanceMultiplier,
-    surfaceClearance,
-    terrain,
-    worldRadius,
-  ]);
+  }, [camera, center, maxDistanceMultiplier, surfaceClearance, terrain, worldRadius]);
 
   useFrame(() => {
     if (!orbitControls.current) return;
@@ -106,16 +83,8 @@ export const SurfaceOrbitCamera: React.FC<
     const maxAltitude = worldRadius * maxDistanceMultiplier;
     const speedRatio = MathUtils.clamp(altitude / maxAltitude, 0, 1);
 
-    orbitControls.current.zoomSpeed = MathUtils.lerp(
-      minZoomSpeed,
-      maxZoomSpeed,
-      speedRatio,
-    );
-    orbitControls.current.rotateSpeed = MathUtils.lerp(
-      minRotateSpeed,
-      maxRotateSpeed,
-      speedRatio,
-    );
+    orbitControls.current.zoomSpeed = MathUtils.lerp(minZoomSpeed, maxZoomSpeed, speedRatio);
+    orbitControls.current.rotateSpeed = MathUtils.lerp(minRotateSpeed, maxRotateSpeed, speedRatio);
 
     clampAboveTerrain();
   });

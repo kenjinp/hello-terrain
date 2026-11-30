@@ -22,14 +22,7 @@ import type { TerrainGraph } from "@hello-terrain/three";
 import { Environment } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useControls, useCreateStore } from "leva";
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type LevaStore = ReturnType<typeof useCreateStore>;
 
@@ -40,11 +33,7 @@ function snapToStep(value: number, step: number) {
   return Math.round(value / step) * step;
 }
 
-function CharacterHud({
-  snapshot,
-}: {
-  snapshot: CharacterControllerSnapshot | null;
-}) {
+function CharacterHud({ snapshot }: { snapshot: CharacterControllerSnapshot | null }) {
   return (
     <>
       <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/80">
@@ -54,14 +43,10 @@ function CharacterHud({
         <div className="font-medium">Character Controller</div>
         <div>state: {snapshot?.state ?? "booting"}</div>
         <div>grounded: {snapshot?.isGrounded ? "yes" : "no"}</div>
-        <div>
-          pointer lock: {snapshot?.isPointerLocked ? "locked" : "click canvas"}
-        </div>
+        <div>pointer lock: {snapshot?.isPointerLocked ? "locked" : "click canvas"}</div>
         <div>
           speed:{" "}
-          {snapshot
-            ? Math.hypot(snapshot.velocity.x, snapshot.velocity.z).toFixed(2)
-            : "0.00"}
+          {snapshot ? Math.hypot(snapshot.velocity.x, snapshot.velocity.z).toFixed(2) : "0.00"}
         </div>
         <div>
           position:{" "}
@@ -69,9 +54,7 @@ function CharacterHud({
             ? `${snapshot.position.x.toFixed(1)}, ${snapshot.position.y.toFixed(1)}, ${snapshot.position.z.toFixed(1)}`
             : "0.0, 0.0, 0.0"}
         </div>
-        <div className="mt-1 text-white/70">
-          WASD move, Shift sprint, Space jump
-        </div>
+        <div className="mt-1 text-white/70">WASD move, Shift sprint, Space jump</div>
         <div className="text-white/70">Fullscreen + wheel zooms camera</div>
       </div>
     </>
@@ -280,28 +263,14 @@ function RaycastCharacterControllerSceneImpl({
         stampFieldScale,
         stampFieldWorldSpan,
       }),
-    [
-      controls.noiseScale,
-      stampFieldScale,
-      stampFieldTexture,
-      stampFieldWorldSpan,
-    ],
+    [controls.noiseScale, stampFieldScale, stampFieldTexture, stampFieldWorldSpan],
   );
 
   const getCameraOrigin = useCallback(() => {
     const playerPosition = characterSnapshotRef.current?.position;
-    const nextOriginX = snapToStep(
-      playerPosition?.x ?? 0,
-      QUADTREE_ORIGIN_SNAP,
-    );
-    const nextOriginY = snapToStep(
-      playerPosition?.y ?? 12,
-      QUADTREE_ORIGIN_SNAP,
-    );
-    const nextOriginZ = snapToStep(
-      playerPosition?.z ?? 0,
-      QUADTREE_ORIGIN_SNAP,
-    );
+    const nextOriginX = snapToStep(playerPosition?.x ?? 0, QUADTREE_ORIGIN_SNAP);
+    const nextOriginY = snapToStep(playerPosition?.y ?? 12, QUADTREE_ORIGIN_SNAP);
+    const nextOriginZ = snapToStep(playerPosition?.z ?? 0, QUADTREE_ORIGIN_SNAP);
     return { x: nextOriginX, y: nextOriginY, z: nextOriginZ };
   }, []);
 
@@ -331,10 +300,7 @@ function RaycastCharacterControllerSceneImpl({
       <CharacterController
         initialPosition={[0, 12, 0]}
         cameraRadius={controls.cameraRadius}
-        cameraMinRadius={Math.min(
-          controls.cameraMinRadius,
-          controls.cameraRadius - 0.1,
-        )}
+        cameraMinRadius={Math.min(controls.cameraMinRadius, controls.cameraRadius - 0.1)}
         cameraSensitivityX={controls.sensitivityX}
         cameraSensitivityY={controls.sensitivityY}
         onUpdate={(snapshot) => {
@@ -368,9 +334,7 @@ function RaycastCharacterControllerSceneImpl({
 export default function RaycastCharacterControllerScene() {
   const store = useCreateStore();
   const [debugGraph, setDebugGraph] = useState<TerrainGraph | null>(null);
-  const [snapshot, setSnapshot] = useState<CharacterControllerSnapshot | null>(
-    null,
-  );
+  const [snapshot, setSnapshot] = useState<CharacterControllerSnapshot | null>(null);
 
   return (
     <ExamplesCanvas store={store}>

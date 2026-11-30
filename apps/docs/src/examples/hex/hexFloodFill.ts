@@ -225,7 +225,7 @@ export function createFloodFill(level: number): FloodFill {
   const ownerReadOnly = storage(ownerAttribute, "uint", slotCount).toReadOnly();
   const frontiers = frontierAttributes.map((attribute) => storage(attribute, "uint", capacity));
   const sizes = storage(sizeAttribute, "uint", maxSteps + 2).toAtomic();
-  const step = uniform(uint(0));
+  const step = uniform(0, "uint");
 
   const makeStep = (from: Node, to: Node) =>
     Fn(() => {

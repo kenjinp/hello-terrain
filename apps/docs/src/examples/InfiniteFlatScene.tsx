@@ -35,13 +35,7 @@ import {
   resolveTerrainMaterialAppearance,
   tileColorsLevaControl,
 } from "@/examples/terrain/tileInstanceColor";
-import {
-  float,
-  Fn,
-  positionWorld,
-  vec2,
-  vec3,
-} from "three/tsl";
+import { float, Fn, positionWorld, vec2, vec3 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
 extend({ TerrainGeometry, TerrainMesh });
@@ -59,55 +53,59 @@ const terrainPatternColorNode = Fn(() => {
 })();
 
 const InfiniteFlatSceneImpl = ({ g, store }: InfiniteFlatSceneImplProps) => {
-  const controls = useControls("Infinite Flat Terrain", {
-    rootSize: {
-      value: 128,
-      min: 16,
-      max: 4096,
-      step: 16,
-      label: "root size",
+  const controls = useControls(
+    "Infinite Flat Terrain",
+    {
+      rootSize: {
+        value: 128,
+        min: 16,
+        max: 4096,
+        step: 16,
+        label: "root size",
+      },
+      maxLevel: {
+        value: 12,
+        min: 2,
+        max: 24,
+        step: 2,
+        label: "max level",
+      },
+      maxNodes: {
+        value: 1028,
+        min: 128,
+        max: 2048,
+        step: 1,
+        label: "max nodes",
+      },
+      skirtScale: {
+        value: 10,
+        min: 0,
+        max: 1000,
+        step: 1,
+        label: "skirt scale",
+      },
+      elevationScale: {
+        value: 1,
+        min: 0,
+        max: 1000,
+        step: 1,
+        label: "elevation scale",
+      },
+      rootGridRadius: {
+        value: 1,
+        min: 1,
+        max: 4,
+        step: 1,
+        label: "root grid radius",
+      },
+      wireframe: {
+        value: false,
+        label: "wireframe",
+      },
+      tileColors: tileColorsLevaControl,
     },
-    maxLevel: {
-      value: 12,
-      min: 2,
-      max: 24,
-      step: 2,
-      label: "max level",
-    },
-    maxNodes: {
-      value: 1028,
-      min: 128,
-      max: 2048,
-      step: 1,
-      label: "max nodes",
-    },
-    skirtScale: {
-      value: 10,
-      min: 0,
-      max: 1000,
-      step: 1,
-      label: "skirt scale",
-    },
-    elevationScale: {
-      value: 1,
-      min: 0,
-      max: 1000,
-      step: 1,
-      label: "elevation scale",
-    },
-    rootGridRadius: {
-      value: 1,
-      min: 1,
-      max: 4,
-      step: 1,
-      label: "root grid radius",
-    },
-    wireframe: {
-      value: false,
-      label: "wireframe",
-    },
-    tileColors: tileColorsLevaControl,
-  }, { store });
+    { store },
+  );
 
   const lastCameraRef = useRef<THREE.Vector3>(new THREE.Vector3());
   const meshRef = useRef<TerrainMesh | null>(null);
@@ -122,11 +120,7 @@ const InfiniteFlatSceneImpl = ({ g, store }: InfiniteFlatSceneImplProps) => {
           const mesh = meshRef.current;
           const material = materialRef.current;
 
-          if (
-            mesh &&
-            leafSet?.count !== undefined &&
-            leafSet.count !== mesh.count
-          ) {
+          if (mesh && leafSet?.count !== undefined && leafSet.count !== mesh.count) {
             mesh.count = leafSet.count;
             mesh.instanceMatrix.needsUpdate = true;
           }
