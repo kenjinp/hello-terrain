@@ -246,15 +246,20 @@ export function containedCells(i: number, j: number, level: number, depth: numbe
 
 /**
  * How far a cell's drawn centre may move, in lattice steps per coordinate,
- * at full jitter (so ±0.15). It must stay small enough that a pixel's nearest
+ * at full jitter (so ±0.20). It must stay small enough that a pixel's nearest
  * jittered centre is one of the six candidates in `jitterCandidates`.
  *
- * The limit is measured rather than derived: against an exhaustive search
- * over 150,000 points per level at levels 1, 2, 4 and 7, weighted towards
- * poles and seams, a range of 0.3 and 0.45 gave no misses and 0.6 gave the
- * first few. 0.3 leaves a margin of at least 1.5x.
+ * The limit is measured rather than derived, against an exhaustive search
+ * over points weighted towards poles and seams:
+ *
+ * - ±0.20: no misses in 6 million points (levels 7, 10 and 12);
+ * - ±0.225: 3 misses in 6 million, all at levels 10 and 12;
+ * - ±0.25: a few per 400,000 at level 10.
+ *
+ * A miss is one sliver of pixels drawn as the neighbouring cell, so 0.4 is
+ * the largest range that showed none.
  */
-const JITTER_RANGE = 0.3;
+const JITTER_RANGE = 0.4;
 
 /**
  * Jittered centre of a cell as a unit direction: the lattice point nudged by
