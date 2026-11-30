@@ -72,12 +72,12 @@ The whole thing is one sphere mesh with one material; the source is `apps/docs/s
 Each cell gets a *site*: its lattice point moved by a small offset taken from `hexHash`, so the offset is stable and identical on the CPU and the GPU.
 
 ```ts
-// Up to ±0.15 of a lattice step in each coordinate at full jitter.
+// Up to ±0.20 of a lattice step in each coordinate at full jitter.
 const hash = hexHash(cell, level);
 const offset = vec2(float(hash.bitAnd(uint(0xffff))), float(hash.shiftRight(uint(16))))
   .div(65536)
   .sub(0.5)
-  .mul(0.3 * amount);
+  .mul(0.4 * amount);
 const site = octDecode(vec2(cell).add(offset).div(float(hexResolution(level))));
 ```
 
@@ -87,7 +87,7 @@ The border is where the nearest and second-nearest sites are equally close, so t
 
 Two details matter:
 
-- **Keep the offset small.** The six-candidate search is only correct while the offset is small enough that no farther site can be the nearest. That limit is measured, not derived: comparing against an exhaustive search over 150,000 points per level (weighted towards poles and seams), there were no misses at ±0.15 of a step or at ±0.22, and the first misses appeared at ±0.30. The playground uses ±0.15. A larger offset needs a wider search.
+- **Keep the offset small.** The six-candidate search is only correct while the offset is small enough that no farther site can be the nearest. That limit is measured, not derived. Against an exhaustive search on points weighted towards poles and seams, ±0.20 of a step gave no misses in 6 million points, ±0.225 gave 3 in 6 million, and ±0.25 a few per 400,000. The playground uses ±0.20. A miss is a sliver of pixels drawn as the neighbouring cell; a larger offset needs a wider search.
 - **Pick with the same function.** The playground has a CPU version of the same nearest-site search (`locateJittered` in `hexPlayground.ts`) and uses it for hovering. If you draw jittered cells but pick with plain `hexLocate`, clicks near a border select the neighbour.
 
 Near the outer edge of the square, `cell + offset` can leave `[-1, 1]` and must be folded back before decoding; the [spatial hash page](/docs/hex/spatial-hash#content-without-data) describes the fold.
