@@ -3,6 +3,7 @@
 import { ExamplesCanvas, useExamplesCanvas } from "@/components/ExamplesCanvas";
 import {
   DEFAULT_PARAMS,
+  PLATE_SIM_FEATURES,
   PLATE_SIM_VIEWS,
   createPlateSim,
   type PlateSimParams,
@@ -26,6 +27,8 @@ const VIEW_NOTES: Record<PlateSimView, string> = {
   age: "sea floor age: red is new, blue is old, bands every 20 million years",
   elevation: "height above and below sea level",
   stress: "where the crust is being squeezed by a plate pushing in",
+  features: "what tectonics is doing to each place",
+  land: "everything above sea level; all sea one blue",
 };
 
 function Hud({
@@ -78,6 +81,22 @@ function Hud({
         </div>
         <p className="mt-1 leading-4 text-white/55">{VIEW_NOTES[view]}</p>
       </div>
+      {view === "features" && (
+        <div className={`${surface} pointer-events-none select-none px-2 py-1.5 leading-4`}>
+          {PLATE_SIM_FEATURES.map((feature) => (
+            <div key={feature.name} className="flex items-start gap-2 py-0.5">
+              <span
+                className="mt-0.5 h-3 w-3 shrink-0 rounded-sm border border-white/20"
+                style={{ background: feature.color }}
+              />
+              <span>
+                <span className="text-white/90">{feature.name}</span>
+                <span className="block text-white/45">{feature.note}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       {report && (
         <div className={`${surface} pointer-events-none select-none px-2 py-1.5 tabular-nums`}>
           <Row label="time">{Math.round(report.time).toLocaleString("en-US")} million years</Row>

@@ -110,6 +110,20 @@ export const PLATE_SIM_VIEWS = [
   "age",
   "elevation",
   "stress",
+  "features",
+  "land",
+] as const;
+
+/** Colours of the features view, for drawing a legend. */
+export const PLATE_SIM_FEATURES = [
+  { name: "spreading ridge", color: "#ff3b1f", note: "sea floor less than 6 million years old" },
+  { name: "subduction front", color: "#b04cff", note: "where sea floor is going under right now" },
+  { name: "continental arc", color: "#ff9d2e", note: "sea floor sinking under a continent" },
+  { name: "island arc", color: "#ffe14a", note: "sea floor sinking under sea floor" },
+  { name: "collision belt", color: "#ffffff", note: "continent pressed into continent" },
+  { name: "hotspot", color: "#22e3d0", note: "fixed plume under the plates" },
+  { name: "volcanic islands", color: "#2f9e8f", note: "built by a hotspot or an arc" },
+  { name: "other plate boundary", color: "#8a8f98", note: "plates sliding past, or quiet" },
 ] as const;
 export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
 
@@ -258,6 +272,16 @@ export function createPlateSim(level: number): PlateSim {
   const restWrite = restAttributes.map((a) => storage(a, "vec4", slotCount));
   const crustRead = crustAttributes.map((a) => storage(a, "vec4", slotCount).toReadOnly());
   const crustWrite = crustAttributes.map((a) => storage(a, "vec4", slotCount));
+  // What is squeezing each parcel: 0 nothing, 1 continent on continent,
+  // 2 sea floor under continent, 3 sea floor under sea floor; plus 0.5 while
+  // the parcel sits right on the overlap. Only the features view reads it.
+  const tagData = new Float32Array(slotCount);
+  const tagAttributes = [
+    new StorageBufferAttribute(tagData, 1),
+    new StorageBufferAttribute(new Float32Array(slotCount), 1),
+  ];
+  const tagRead = tagAttributes.map((a) => storage(a, "float", slotCount).toReadOnly());
+  const tagWrite = tagAttributes.map((a) => storage(a, "float", slotCount));
   const plateInfo = storage(plateAttribute, "vec4", PLATE_SIM_MAX_PLATES * 2).toReadOnly();
   const counters = storage(counterAttribute, "uint", PLATE_SIM_MAX_PLATES * 3).toAtomic();
 
@@ -310,6 +334,7 @@ export function createPlateSim(level: number): PlateSim {
     const found = float(0).toVar();
     const bestRest = vec4(0).toVar();
     const bestCrust = vec4(0).toVar();
+    const bestTag = float(0).toVar();
     const bestAt = vec3(0).toVar();
     const bestGap = float(1e9).toVar();
     const bestLift = float(0).toVar();
@@ -356,6 +381,7 @@ export function createPlateSim(level: number): PlateSim {
             found.assign(1);
             bestRest.assign(rest);
             bestCrust.assign(crust);
+            bestTag.assign(floor(tagRead[0].element(theirSlot)));
             bestAt.assign(at);
             bestGap.assign(gap);
             bestLift.assign(lift);
@@ -426,6 +452,13 @@ export function createPlateSim(level: number): PlateSim {
         const before = bestCrust.y.sub(upperKind).div(STRESS_SCALE);
         bestCrust.y.assign(upperKind.add(max(before, squeeze).mul(STRESS_SCALE)));
         const push = squeeze;
+        const upperContinent = floor(bestCrust.y.add(0.25)).equal(1);
+        const lowerContinent = floor(underCrust.y.add(0.25)).equal(1);
+        If(squeeze.greaterThan(0.02), () => {
+          bestTag.assign(
+            select(upperContinent, select(lowerContinent, float(1.5), float(2.5)), float(3.5)),
+          );
+        });
         If(lowerLand.and(upperLand).and(push.greaterThan(0)), () => {
           atomicAdd(counters.element(uint(bestRest.w.sub(1)).mul(uint(3))), uint(1));
           atomicAdd(counters.element(uint(underPlate.sub(1)).mul(uint(3))), uint(1));
@@ -433,17 +466,20 @@ export function createPlateSim(level: number): PlateSim {
       });
       restWrite[1].element(slot).assign(bestRest);
       crustWrite[1].element(slot).assign(bestCrust);
+      tagWrite[1].element(slot).assign(bestTag);
     })
       .ElseIf(strangers.lessThan(0.5).and(nearestGap.lessThan(1e8)), () => {
         // A pinhole inside one plate, from rounding: patch it with the crust
         // next to it. Nothing has parted here.
         restWrite[1].element(slot).assign(freshRest);
         crustWrite[1].element(slot).assign(nearestCrust);
+        tagWrite[1].element(slot).assign(0);
       })
       .Else(() => {
         // The plates have parted: new sea floor, hot and high.
         restWrite[1].element(slot).assign(freshRest);
         crustWrite[1].element(slot).assign(vec4(RIDGE_HEIGHT, 0, 1, 0));
+        tagWrite[1].element(slot).assign(0);
       });
   }).setName(`plateSimMove${level}`);
 
@@ -466,6 +502,8 @@ export function createPlateSim(level: number): PlateSim {
     const count = float(0).toVar();
     const spread = float(0).toVar();
     const continents = float(0).toVar();
+    const spreadTag = float(0).toVar();
+    const tag = tagRead[1].element(slot).toVar();
     for (let k = 0; k < 6; k++) {
       const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
       If(neighbour.z.equal(1), () => {
@@ -487,12 +525,24 @@ export function createPlateSim(level: number): PlateSim {
             .sub(theirKind)
             .div(STRESS_SCALE)
             .mul(select(land.mul(theirLand).greaterThan(0.5), landCarry, SEA_CARRY));
-          spread.assign(max(spread, carried));
+          If(carried.greaterThan(spread), () => {
+            spread.assign(carried);
+            spreadTag.assign(floor(tagRead[1].element(theirSlot)));
+          });
         });
       });
     }
     // Squeeze relaxes in about ten million years once nothing feeds it.
-    stress.assign(clamp(max(stress.mul(exp(years.div(-10))), spread), 0, 1));
+    const lingering = stress.mul(exp(years.div(-10))).toVar();
+    // Squeeze that arrived from next door brings its cause along with it.
+    If(spread.greaterThan(lingering).and(tag.fract().lessThan(0.25)), () => {
+      tag.assign(spreadTag);
+    });
+    stress.assign(clamp(max(lingering, spread), 0, 1));
+    If(stress.lessThan(0.03), () => {
+      tag.assign(0);
+    });
+    tagWrite[0].element(slot).assign(tag);
 
     // Mantle plumes stay put while the plates slide over them.
     const plume = float(0).toVar();
@@ -620,12 +670,19 @@ export function createPlateSim(level: number): PlateSim {
     const cells = jitterNodes.jitteredCells(direction);
     const nearestWeight = float(-1).toVar();
     const nearestSlot = uint(0).toVar();
+    const secondWeight = float(-1).toVar();
+    const secondSlot = uint(0).toVar();
     const total = float(1e-20).toVar();
     const blended = vec4(0).toVar();
     for (const candidate of cells) {
       If(candidate.weight.greaterThan(nearestWeight), () => {
+        secondWeight.assign(nearestWeight);
+        secondSlot.assign(nearestSlot);
         nearestWeight.assign(candidate.weight);
         nearestSlot.assign(candidate.slot);
+      }).ElseIf(candidate.weight.greaterThan(secondWeight), () => {
+        secondWeight.assign(candidate.weight);
+        secondSlot.assign(candidate.slot);
       });
       total.addAssign(candidate.weight);
       blended.addAssign(crustRead[0].element(candidate.slot).mul(candidate.weight));
@@ -701,12 +758,60 @@ export function createPlateSim(level: number): PlateSim {
       clamp(squeezed, 0, 1),
     );
 
+    // Features: what tectonics is doing to each place.
+    const hex = (css: string) => rgb(Number.parseInt(css.slice(1), 16));
+    const [
+      ridgeColor,
+      frontColor,
+      continentalArc,
+      islandArc,
+      collision,
+      hotspotColor,
+      islandColor,
+      boundaryColor,
+    ] = PLATE_SIM_FEATURES.map((feature) => hex(feature.color));
+    const tag = tagRead[0].element(shown).toVar();
+    const cause = floor(tag);
+    const crustKind = floor(kind.add(0.25));
+    const strength = clamp(squeezed.mul(1.6).add(0.25), 0, 1);
+    const features = select(land, rgb(0x3d3c39), rgb(0x12151b)).toVar();
+    // A line wherever the two nearest cells belong to different plates.
+    const edge = restRead[0]
+      .element(secondSlot)
+      .w.notEqual(restRead[0].element(nearestSlot).w)
+      .and(secondWeight.greaterThan(nearestWeight.mul(0.6)));
+    features.assign(select(edge, boundaryColor, features));
+    features.assign(select(crustKind.equal(2), islandColor, features));
+    features.assign(select(cause.equal(1), mix(features, collision, strength), features));
+    features.assign(select(cause.equal(2), mix(features, continentalArc, strength), features));
+    features.assign(select(cause.equal(3), mix(features, islandArc, strength), features));
+    features.assign(
+      select(tag.fract().greaterThan(0.25).and(cause.greaterThan(1.5)), frontColor, features),
+    );
+    features.assign(select(land.not().and(age.lessThan(6)), ridgeColor, features));
+    const overPlume = float(0).toVar();
+    for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
+      const hotspot = hotspots.element(uint(h));
+      overPlume.assign(
+        max(
+          overPlume,
+          select(dot(direction, hotspot.xyz).greaterThan(hotspotReach), hotspot.w, float(0)),
+        ),
+      );
+    }
+    features.assign(select(overPlume.greaterThan(0.5), hotspotColor, features));
+
+    // Land: everything above sea level as land, everything else one blue.
+    const landMask = select(land, ground, rgb(0x2f6fb3));
+
     const color = bare.toVar();
     color.assign(select(view.equal(1), terrain, color));
     color.assign(select(view.equal(2), plates, color));
     color.assign(select(view.equal(3), ages, color));
     color.assign(select(view.equal(4), heights, color));
     color.assign(select(view.equal(5), stressView, color));
+    color.assign(select(view.equal(6), features, color));
+    color.assign(select(view.equal(7), landMask, color));
     const light = normalize(vec3(0.5, -0.6, 0.65));
     return color.mul(max(direction.dot(light), float(0)).mul(0.4).add(0.65));
   })();
@@ -838,13 +943,15 @@ export function createPlateSim(level: number): PlateSim {
     nextTurn = 30 + random() * 40;
     restAttributes[0].needsUpdate = true;
     crustAttributes[0].needsUpdate = true;
+    tagData.fill(0);
+    tagAttributes[0].needsUpdate = true;
     counterAttribute.needsUpdate = true;
     uploadPlates();
   };
 
   return {
     level,
-    bytes: slotCount * 16 * 4,
+    bytes: slotCount * 16 * 4 + slotCount * 4 * 2,
     colorNode,
     setView(name) {
       view.value = PLATE_SIM_VIEWS.indexOf(name);
