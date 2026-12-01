@@ -30,13 +30,20 @@ Fly to where you want to be, then switch to walk. Press **new planet** for anoth
 
 ## From the simulation to a height
 
-Every vertex of the terrain asks the simulation four things about its position: the plate elevation, the distance to the nearest plate boundary, and that boundary's pressure and shear. The answers are blended between the three cells around the vertex, so there are no steps at cell edges.
+Every vertex of the terrain asks the simulation four things about its position: the plate elevation, the distance to the nearest plate boundary, and that boundary's pressure and shear. The answers are blended between the six cells around the vertex, so there are no steps at cell edges.
 
 ```ts
-const surface = tectonics.sampleSurface(direction); // (elevation, cells to boundary, pressure, shear)
+const surface = tectonics.sampleCells(direction).surface(); // (elevation, cells to boundary, pressure, shear)
 ```
 
-Before looking anything up, the position is bent by some low-frequency noise. Without that, coastlines and plate borders would follow the straight edges of the hex cells.
+### Hiding the cells
+
+A regular grid shows through anything blended from it: features line up in rows, and coastlines run along cell edges. Two things prevent that.
+
+- **Jittered centres.** The blend does not measure distance to the true cell centres. Each centre is first nudged by up to a fifth of a cell, in a direction taken from `hexHash` of the cell, exactly as in the [Playground](/docs/hex/playground)'s jittered view. A cell's weight falls off with distance from its nudged centre, so the regions of influence are irregular polygons, not hexagons.
+- **A bent lookup.** Before looking anything up, the position itself is displaced by low-frequency noise, so borders wander by about a cell.
+
+The simulation views on this page (`view` control) draw the same jittered cells.
 
 ### Mountains where the crust is under stress
 
