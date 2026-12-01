@@ -34,7 +34,7 @@ Time is in millions of years. `million years / s` sets how fast it runs, and the
 | land | Everything above sea level as land, and all sea one flat blue |
 | plates | One colour per plate |
 | age | Sea floor age in 20-million-year bands |
-| elevation | Height above and below sea level |
+| elevation | Height above and below sea level, on the NOAA-style ramp from geomancer |
 | stress | How hard each place is being squeezed |
 | features | What tectonics is doing to each place (below) |
 
@@ -115,7 +115,11 @@ Where plates overlap, the upper plate is being squeezed. How hard is the speed a
 | Continent | Mountains, rising more slowly as they near their limit |
 | Sea floor above a sinking plate | Volcanoes. Where they clear the sea they become islands: an island arc |
 
-Neither comes out as a uniform wall. Each parcel has a "grain", a noise value looked up at its rest position, which makes some places rise more than others. Because it is tied to the rest position it travels with the plate. On sea floor it leaves gaps, so an arc is a chain of islands.
+Continents start low and nearly flat, so every range on the map is one the plates built.
+
+Neither result comes out as a uniform wall. Squeezed continent folds into ridges that run along the boundary doing the pushing. Each parcel records the direction its squeeze came from, in its plate's own frame, and the pattern that decides how much each place rises is stretched to match: it changes quickly in the direction of the push and slowly across it. A hard squeeze also builds far more than a faint one, so ranges stand near the boundary and fade inland.
+
+Sea floor uses a plain noise "grain" instead, looked up at the parcel's rest position so that it travels with the plate. It leaves gaps, so an arc is a chain of islands.
 
 ### Islands are not continents
 

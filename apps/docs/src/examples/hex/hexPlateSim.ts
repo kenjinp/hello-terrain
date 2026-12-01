@@ -38,6 +38,7 @@ import {
 import { StorageBufferAttribute, Vector3 } from "three/webgpu";
 import type { Node, WebGPURenderer } from "three/webgpu";
 import { createHexJitter } from "./hexJitter";
+import { noaaRampColor } from "./noaaRamp";
 
 /**
  * Plate tectonics that keeps running: plates turn, crust rides on them,
@@ -75,6 +76,13 @@ const STRESS_SCALE = 0.45;
 const SHELF_TOP = -0.04;
 /** How much faster than erosion wears mountains it fills enclosed water. */
 const SEDIMENT_FILL = 6;
+/** Metres per unit of elevation, above and below sea level, for the NOAA ramp. */
+const LAND_METRES = 6500;
+/** Elevation of untouched continent, which the ramp shows as low plains. */
+const PLAINS = 0.08;
+const SEA_METRES = 8000;
+/** How many times finer the fold pattern is along the push than across it. */
+const FOLD_STRETCH = 5;
 /** How high a volcanic island builds (continents sit at about 0.1 and up). */
 const ISLAND_HEIGHT = 0.09;
 
@@ -96,7 +104,7 @@ export type PlateSimParams = {
 };
 
 export const DEFAULT_PARAMS: PlateSimParams = {
-  mountainRate: 0.03,
+  mountainRate: 0.05,
   crumpleDepthKm: 900,
   arcRate: 0.06,
   erosionRate: 0.004,
@@ -286,14 +294,15 @@ export function createPlateSim(level: number): PlateSim {
   const crustWrite = crustAttributes.map((a) => storage(a, "vec4", slotCount));
   // What is squeezing each parcel: 0 nothing, 1 continent on continent,
   // 2 sea floor under continent, 3 sea floor under sea floor; plus 0.5 while
-  // the parcel sits right on the overlap. Only the features view reads it.
-  const tagData = new Float32Array(slotCount);
+  // the parcel sits right on the overlap. With it, in y, z and w: the
+  // direction the squeeze came from, as a vector in the plate's rest frame.
+  const tagData = new Float32Array(slotCount * 4);
   const tagAttributes = [
-    new StorageBufferAttribute(tagData, 1),
-    new StorageBufferAttribute(new Float32Array(slotCount), 1),
+    new StorageBufferAttribute(tagData, 4),
+    new StorageBufferAttribute(new Float32Array(slotCount * 4), 4),
   ];
-  const tagRead = tagAttributes.map((a) => storage(a, "float", slotCount).toReadOnly());
-  const tagWrite = tagAttributes.map((a) => storage(a, "float", slotCount));
+  const tagRead = tagAttributes.map((a) => storage(a, "vec4", slotCount).toReadOnly());
+  const tagWrite = tagAttributes.map((a) => storage(a, "vec4", slotCount));
   const plateInfo = storage(plateAttribute, "vec4", PLATE_SIM_MAX_PLATES * 2).toReadOnly();
   const counters = storage(counterAttribute, "uint", PLATE_SIM_MAX_PLATES * 3).toAtomic();
 
@@ -307,6 +316,8 @@ export function createPlateSim(level: number): PlateSim {
   // Crustal grain about 500 km across, whatever the level.
   const grainFrequency = (PLANET_RADIUS_KM / 500) * 1.0;
   const SEA_CARRY = Math.exp(-cellKm / 250);
+  // Ridges about 350 km apart, or four cells if cells are too coarse for that.
+  const foldFrequency = PLANET_RADIUS_KM / Math.max(350, 4 * cellKm);
   // Depth gained per cell going out across the shelf: from the shelf top down
   // to the deep sea floor over the shelf's width.
   const shelfStep = (widthKm: number) =>
@@ -351,7 +362,7 @@ export function createPlateSim(level: number): PlateSim {
     const found = float(0).toVar();
     const bestRest = vec4(0).toVar();
     const bestCrust = vec4(0).toVar();
-    const bestTag = float(0).toVar();
+    const bestTag = vec4(0).toVar();
     const bestAt = vec3(0).toVar();
     const bestGap = float(1e9).toVar();
     const bestLift = float(0).toVar();
@@ -400,7 +411,8 @@ export function createPlateSim(level: number): PlateSim {
             found.assign(1);
             bestRest.assign(rest);
             bestCrust.assign(crust);
-            bestTag.assign(floor(tagRead[0].element(theirSlot)));
+            const theirTag = tagRead[0].element(theirSlot);
+            bestTag.assign(vec4(floor(theirTag.x), theirTag.yzw));
             bestAt.assign(at);
             bestGap.assign(gap);
             bestLift.assign(lift);
@@ -474,8 +486,17 @@ export function createPlateSim(level: number): PlateSim {
         const upperContinent = floor(bestCrust.y.add(0.25)).equal(1);
         const lowerContinent = floor(underCrust.y.add(0.25)).equal(1);
         If(squeeze.greaterThan(0.02), () => {
+          // Remember which way the push came from, in the plate's own frame
+          // so that it turns with the plate.
+          const pushFrom = turnBack(
+            plateInfo.element(plateRow(bestRest.w)),
+            facing.div(max(length(facing), 1e-6)),
+          );
           bestTag.assign(
-            select(upperContinent, select(lowerContinent, float(1.5), float(2.5)), float(3.5)),
+            vec4(
+              select(upperContinent, select(lowerContinent, float(1.5), float(2.5)), float(3.5)),
+              pushFrom,
+            ),
           );
         });
         If(lowerLand.and(upperLand).and(push.greaterThan(0)), () => {
@@ -536,7 +557,9 @@ export function createPlateSim(level: number): PlateSim {
             const docked = floor(bestCrust.y.add(0.25));
             const before = bestCrust.y.sub(docked).div(STRESS_SCALE);
             bestCrust.y.assign(docked.add(max(before, clamp(closing, 0, 1)).mul(STRESS_SCALE)));
-            bestTag.assign(1.5);
+            bestTag.assign(
+              vec4(1.5, turnBack(otherRotation, facing.div(max(length(facing), 1e-6)))),
+            );
           });
         });
       });
@@ -549,13 +572,13 @@ export function createPlateSim(level: number): PlateSim {
         // next to it. Nothing has parted here.
         restWrite[1].element(slot).assign(freshRest);
         crustWrite[1].element(slot).assign(nearestCrust);
-        tagWrite[1].element(slot).assign(0);
+        tagWrite[1].element(slot).assign(vec4(0));
       })
       .Else(() => {
         // The plates have parted: new sea floor, hot and high.
         restWrite[1].element(slot).assign(freshRest);
         crustWrite[1].element(slot).assign(vec4(RIDGE_HEIGHT, 0, 1, 0));
-        tagWrite[1].element(slot).assign(0);
+        tagWrite[1].element(slot).assign(vec4(0));
       });
   }).setName(`plateSimMove${level}`);
 
@@ -579,7 +602,7 @@ export function createPlateSim(level: number): PlateSim {
     const spread = float(0).toVar();
     const highest = float(-10).toVar();
     const continents = float(0).toVar();
-    const spreadTag = float(0).toVar();
+    const spreadTag = vec4(0).toVar();
     const tag = tagRead[1].element(slot).toVar();
     for (let k = 0; k < 6; k++) {
       const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
@@ -605,7 +628,8 @@ export function createPlateSim(level: number): PlateSim {
             .mul(select(land.mul(theirLand).greaterThan(0.5), landCarry, SEA_CARRY));
           If(carried.greaterThan(spread), () => {
             spread.assign(carried);
-            spreadTag.assign(floor(tagRead[1].element(theirSlot)));
+            const theirTag = tagRead[1].element(theirSlot);
+            spreadTag.assign(vec4(floor(theirTag.x), theirTag.yzw));
           });
         });
       });
@@ -613,12 +637,12 @@ export function createPlateSim(level: number): PlateSim {
     // Squeeze relaxes in about ten million years once nothing feeds it.
     const lingering = stress.mul(exp(years.div(-10))).toVar();
     // Squeeze that arrived from next door brings its cause along with it.
-    If(spread.greaterThan(lingering).and(tag.fract().lessThan(0.25)), () => {
+    If(spread.greaterThan(lingering).and(tag.x.fract().lessThan(0.25)), () => {
       tag.assign(spreadTag);
     });
     stress.assign(clamp(max(lingering, spread), 0, 1));
     If(stress.lessThan(0.03), () => {
-      tag.assign(0);
+      tag.x.assign(0);
     });
     tagWrite[0].element(slot).assign(tag);
 
@@ -634,14 +658,32 @@ export function createPlateSim(level: number): PlateSim {
     // Rock is not uniform: the same squeeze raises some places more than
     // others. The pattern belongs to the crust, so it travels with the plate.
     const grain = mx_noise_float(rest.xyz.mul(grainFrequency)).toVar();
+    // Mountains fold into ridges that run along the boundary pushing on
+    // them. So the pattern for squeezed continent is stretched: it changes
+    // quickly in the direction of the push and slowly across it.
+    const pushFrom = tag.yzw.toVar();
+    const pushed = length(pushFrom).greaterThan(0.5);
+    const folded = rest.xyz
+      .mul(foldFrequency / FOLD_STRETCH)
+      .add(pushFrom.mul(dot(rest.xyz, pushFrom)).mul(foldFrequency * (1 - 1 / FOLD_STRETCH)));
+    const fold = float(1).sub(mx_noise_float(folded).mul(2.2).abs().min(1));
+    // Sharp crests, broad valleys; plain grain where no push is recorded.
+    const relief = select(
+      pushed,
+      fold.mul(fold).mul(1.9).add(0.05),
+      grain.mul(1.6).add(0.7).max(0.1),
+    );
 
     If(kind.equal(1), () => {
       // Continent. Crumpling: the squeeze thickens the crust, less as it
       // nears its limit.
+      // Squared: a hard squeeze builds far more than a faint one, so ranges
+      // stand near the boundary and fade inland instead of lifting everything.
       const rise = stress
+        .mul(stress)
         .mul(mountainRate)
         .mul(years)
-        .mul(grain.mul(1.6).add(0.7).max(0.1))
+        .mul(relief)
         .mul(max(float(1).sub(elevation), 0));
       elevation.addAssign(rise);
       elevation.addAssign(
@@ -845,10 +887,15 @@ export function createPlateSim(level: number): PlateSim {
     );
     const ages = select(land, rgb(0x5c5a56), ageRamp.mul(band));
 
-    const heights = select(
-      land,
-      mix(rgb(0x2f6b3a), rgb(0xf4efe6), clamp(elevation.mul(1.3), 0, 1)),
-      mix(rgb(0x4f93d6), rgb(0x06163a), clamp(elevation.negate().mul(1.2), 0, 1)),
+    // Elevation on geomancer's NOAA ramp. The simulation's units become
+    // metres: untouched continent sits a couple of hundred metres up, the
+    // highest ranges near 6 km, the deepest sea floor near 7 km down.
+    const heights = noaaRampColor(
+      select(
+        land,
+        max(elevation.sub(PLAINS), 0.002).mul(LAND_METRES),
+        min(elevation, -0.0001).mul(SEA_METRES),
+      ),
     );
 
     const kind = crustRead[0].element(shown).y;
@@ -872,7 +919,7 @@ export function createPlateSim(level: number): PlateSim {
       transformColor,
       boundaryColor,
     ] = PLATE_SIM_FEATURES.map((feature) => hex(feature.color));
-    const tag = tagRead[0].element(shown).toVar();
+    const tag = tagRead[0].element(shown).x.toVar();
     const cause = floor(tag);
     const crustKind = floor(kind.add(0.25));
     const strength = clamp(squeezed.mul(1.6).add(0.25), 0, 1);
@@ -998,7 +1045,9 @@ export function createPlateSim(level: number): PlateSim {
         ...newSpin(),
       });
     }
-    // Continents: the highest part of a noise field, however much is asked for.
+    // Continents: the highest part of a noise field, however much is asked
+    // for. The field only decides where they are: they start low and nearly
+    // flat, so every range seen later is one the plates built.
     const center = [0, 0, 0];
     const cell = [0, 0];
     const heights = new Float32Array(slotCount);
@@ -1043,7 +1092,7 @@ export function createPlateSim(level: number): PlateSim {
       restData.set([center[0], center[1], center[2], best + 1], slot * 4);
       crustData.set(
         land
-          ? [0.12 + Math.min(0.25, (heights[slot] - shore) * 1.2) + detail * 0.04, 1, 0, 500]
+          ? [0.12 + detail * 0.02, 1, 0, 500]
           : [RIDGE_HEIGHT - 0.5, 0, 0, 80 + (detail + 0.5) * 80],
         slot * 4,
       );
@@ -1071,7 +1120,7 @@ export function createPlateSim(level: number): PlateSim {
 
   return {
     level,
-    bytes: slotCount * 16 * 4 + slotCount * 4 * 2,
+    bytes: slotCount * 16 * 6,
     colorNode,
     setView(name) {
       view.value = PLATE_SIM_VIEWS.indexOf(name);
