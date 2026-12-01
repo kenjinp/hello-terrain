@@ -1,0 +1,222 @@
+"use client";
+
+import { ExamplesCanvas, useExamplesCanvas } from "@/components/ExamplesCanvas";
+import {
+  PLATE_SIM_VIEWS,
+  createPlateSim,
+  type PlateSimStatus,
+  type PlateSimView,
+} from "@/examples/hex/hexPlateSim";
+import { DEBUG_MONO_FONT } from "@/lib/debug-overlay";
+import { hexCellCount } from "@hello-terrain/hex";
+import { OrbitControls } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import { button, useControls, useCreateStore } from "leva";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { WebGPURenderer } from "three/webgpu";
+
+type Report = PlateSimStatus & { level: number; stepsPerSecond: number };
+
+const VIEW_NOTES: Record<PlateSimView, string> = {
+  crust: "bare crust: new rock glows red and darkens as it cools",
+  terrain: "land, sea and snow",
+  plates: "one colour per plate, darker where it is sea floor",
+  age: "sea floor age: red is new, blue is old, bands every 20 million years",
+  elevation: "height above and below sea level",
+};
+
+function Hud({
+  view,
+  onView,
+  report,
+}: {
+  view: PlateSimView;
+  onView: (view: PlateSimView) => void;
+  report: Report | null;
+}) {
+  const { showUI } = useExamplesCanvas();
+  if (!showUI) return null;
+  const surface = "bg-black/55 border border-white/10 backdrop-blur-sm rounded-md";
+  return (
+    <div
+      className="absolute z-10 top-12 left-2 md:top-16 md:left-4 flex w-64 flex-col gap-1.5 text-[11px] leading-5"
+      style={{ fontFamily: DEBUG_MONO_FONT }}
+    >
+      <div className={`${surface} p-1.5`}>
+        <div className="grid grid-cols-3 gap-1">
+          {PLATE_SIM_VIEWS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onView(name)}
+              className={`rounded px-1.5 py-1 capitalize transition-colors ${
+                view === name
+                  ? "bg-white/90 text-black"
+                  : "bg-white/10 text-white/85 hover:bg-white/20"
+              }`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 leading-4 text-white/55">{VIEW_NOTES[view]}</p>
+      </div>
+      {report && (
+        <div className={`${surface} pointer-events-none select-none px-2 py-1.5 tabular-nums`}>
+          <Row label="time">{Math.round(report.time).toLocaleString("en-US")} million years</Row>
+          <Row label="plates">{report.plates}</Row>
+          <Row label="continent">{(report.land * 100).toFixed(0)}% of the surface</Row>
+          <Row label="cells">
+            {hexCellCount(report.level).toLocaleString("en-US")} (level {report.level})
+          </Row>
+          <Row label="steps / second">{Math.round(report.stepsPerSecond)}</Row>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="shrink-0 text-white/50">{label}</span>
+      <span className="text-right text-white/90">{children}</span>
+    </div>
+  );
+}
+
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+function Planet({
+  level,
+  plates,
+  land,
+  seed,
+  speed,
+  paused,
+  view,
+  jitter,
+  onReport,
+}: {
+  level: number;
+  plates: number;
+  land: number;
+  seed: number;
+  speed: number;
+  paused: boolean;
+  view: PlateSimView;
+  jitter: boolean;
+  onReport: (report: Report | null) => void;
+}) {
+  const renderer = useThree((state) => state.renderer) as unknown as WebGPURenderer;
+  const sim = useMemo(() => createPlateSim(level), [level]);
+  useEffect(() => () => sim.dispose(), [sim]);
+
+  useEffect(() => {
+    sim.setView(view);
+    sim.setJitter(jitter);
+  }, [sim, view, jitter]);
+
+  // Read every frame by the loop below, so changing them does not restart it.
+  const live = useRef({ speed, paused });
+  live.current = { speed, paused };
+
+  useEffect(() => {
+    let cancelled = false;
+    sim.reset({ plates, land, seed });
+
+    const run = async () => {
+      let last = performance.now();
+      let frame = 0;
+      let stepsBefore = 0;
+      let reportedAt = last;
+      for (;;) {
+        await nextFrame();
+        if (cancelled) return;
+        const now = performance.now();
+        // A tab left in the background must not come back and leap ahead.
+        const seconds = Math.min((now - last) / 1000, 0.1);
+        last = now;
+        if (!live.current.paused) sim.advance(renderer, seconds * live.current.speed);
+        frame++;
+        // Plate bookkeeping needs numbers back from the GPU; a few times a second is plenty.
+        if (frame % 12 === 0) {
+          await sim.reorganise(renderer);
+          if (cancelled) return;
+        }
+        if (now - reportedAt > 250) {
+          const status = sim.status();
+          onReport({
+            ...status,
+            level,
+            stepsPerSecond: ((status.steps - stepsBefore) * 1000) / (now - reportedAt),
+          });
+          stepsBefore = status.steps;
+          reportedAt = now;
+        }
+      }
+    };
+    run().catch((error) => console.error("plate simulation failed", error));
+    return () => {
+      cancelled = true;
+    };
+  }, [sim, renderer, level, plates, land, seed, onReport]);
+
+  return (
+    <mesh key={level}>
+      <sphereGeometry args={[1, 160, 80]} />
+      <meshBasicNodeMaterial colorNode={sim.colorNode} />
+    </mesh>
+  );
+}
+
+/**
+ * Plate tectonics running live on the hex grid: sea floor spreading at
+ * ridges, subduction, continents colliding, welding and rifting apart.
+ * See `hexPlateSim.ts`.
+ */
+export default function PlateTectonicsScene() {
+  const store = useCreateStore();
+  const [view, setView] = useState<PlateSimView>("crust");
+  const [report, setReport] = useState<Report | null>(null);
+  const [seed, setSeed] = useState(9);
+
+  const controls = useControls(
+    "Plate Tectonics",
+    {
+      "new planet": button(() => setSeed((value) => value + 1)),
+      paused: { value: false },
+      speed: { value: 6, min: 0.5, max: 60, step: 0.5, label: "million years / s" },
+      level: { value: 7, min: 5, max: 9, step: 1 },
+      plates: { value: 10, min: 2, max: 32, step: 1 },
+      land: { value: 0.3, min: 0.05, max: 0.7, step: 0.05, label: "starting continent" },
+      jitter: { value: true, label: "jitter cells" },
+    },
+    { store },
+  );
+
+  return (
+    <ExamplesCanvas store={store}>
+      <Hud view={view} onView={setView} report={report} />
+      <Canvas
+        className="touch-none relative left-0 top-0 h-full w-full"
+        renderer={{ alpha: true, antialias: true }}
+        camera={{ position: [2.5, -1.9, 1.5], up: [0, 0, 1], fov: 40, near: 0.01, far: 100 }}
+        dpr={[1, 2]}
+      >
+        <Planet
+          level={controls.level}
+          plates={controls.plates}
+          land={controls.land}
+          seed={seed}
+          speed={controls.speed}
+          paused={controls.paused}
+          view={view}
+          jitter={controls.jitter}
+          onReport={setReport}
+        />
+        <OrbitControls makeDefault enablePan={false} minDistance={1.1} maxDistance={8} />
+      </Canvas>
+    </ExamplesCanvas>
+  );
+}

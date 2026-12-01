@@ -1,0 +1,83 @@
+---
+title: Plate Tectonics
+description: A live plate tectonics simulation on the hex grid, with sea floor spreading, subduction, colliding continents and rifting
+---
+
+import PlateTectonicsScene from "@/examples/PlateTectonicsScene"
+
+<div className="h-[640px] rounded overflow-hidden">
+<PlateTectonicsScene />
+</div>
+
+## Overview
+
+The [Tectonic Planet](/examples/tectonic-planet) example takes one snapshot of some plates and works out what terrain they would have made. This one lets the plates run. Every frame they turn a little, and the crust on them is carried along:
+
+- where two plates **part**, the gap fills with new sea floor;
+- where two plates **meet**, one rides over the other, and the one underneath is lost;
+- **sea floor going under** builds a volcanic range on the plate above;
+- **continents that run into each other** pile up, then weld and move on as one;
+- now and then a large plate **rifts in two**, and a new ocean opens along the tear.
+
+The default *crust* view shows bare rock. New crust glows red and darkens as it cools, so spreading ridges are bright seams with dark, old sea floor on either side. The *age* view shows the same thing as a map: bands every 20 million years, running parallel to the ridge that made them.
+
+Time is in millions of years. `million years / s` sets how fast it runs.
+
+## How crust moves on a fixed grid
+
+The hex grid does not move. Crust does, so each step has to work out what has arrived in every cell.
+
+Each cell holds one **parcel** of crust. Besides its elevation, age and kind, a parcel remembers its **rest position**: where on its plate it sits, as a direction on the sphere in the plate's own frame. The plate's rotation turns rest positions into where things are now.
+
+```ts
+const now = turn(plateRotation, parcel.restPosition);
+```
+
+A step is one compute pass over all cells. A cell looks at the parcel it holds and the six beside it, turns each one's rest position by its plate's current rotation, and asks which have arrived within reach of its own centre:
+
+| What it finds | What happened | Result |
+|---|---|---|
+| Nothing, with two plates in sight | The plates have parted here | New sea floor: hot, high, age zero |
+| One plate's parcels | Ordinary drift | The nearest one moves in |
+| Parcels of two plates | The plates overlap | The more buoyant stays; the other is subducted |
+
+Neighbours come from `hexNeighbor`, and cell centres from `hexCenter`, so there are no lookup tables: the whole state is two small buffers per cell.
+
+### Why rest positions
+
+The obvious way to move things on a grid is to shift each cell's contents a little every step. But plates move a small fraction of a cell per step, and a fraction of a cell rounds to nothing, or to a whole cell. Either the crust never moves, or rounding errors pile up until coastlines dissolve.
+
+A parcel that carries its exact rest position cannot drift. Wherever it is stored, its true position is always its plate's rotation applied to that rest position. It simply hops to the next cell when its true position crosses over. After a billion years a plate's interior is still its original crust, each parcel within a cell of where it belongs.
+
+### Which plate goes under
+
+Continental crust is light and always stays on top of sea floor. Between two plates of the same kind, one is the upper plate along the whole boundary. That is decided per plate, not per cell: decided per cell, the two plates would interleave and shred each other.
+
+How hard the lower plate is being pushed under is the speed at which the two plates close, measured across the boundary. That sets how fast the upper plate rises:
+
+| Under | Over | Rises |
+|---|---|---|
+| Continent | Continent | Fast: the crust has nowhere to go |
+| Sea floor | Continent | A coastal range |
+| Sea floor | Sea floor | An island arc, which becomes new continent once it clears the sea |
+
+### Ageing
+
+A second pass ages every parcel. Sea floor cools and sinks towards its old-age depth, which is why oceans are deepest far from their ridges. Mountains slump into the land beside them and wear down. Heat fades.
+
+## The plates themselves
+
+Plates are few, so they live on the CPU: a rotation and a spin each, uploaded every step. A few times a second the simulation reads back three numbers per plate (its area, its continental area, and how many of its cells are continent pressed on continent) and lets the plates react:
+
+- **Welding.** Plates whose continents are colliding take the same spin and travel together from then on.
+- **Rifting.** Every 50 to 140 million years the largest plate splits along a wobbly line through its middle, and the halves head off in new directions. The new plate starts with its parent's rotation, so its crust keeps the rest positions it already has.
+- **Changing course.** Every so often one plate picks a new heading.
+- **Retiring.** A plate that has been swallowed whole frees its slot.
+
+## What this is not
+
+- **Not a physical model.** Plates are rigid and their motion is chosen at random, not driven by slab pull or mantle flow. The rules above are bookkeeping that produces the right kinds of features.
+- **Continents are not conserved exactly.** A continent overridden by another is lost before the weld takes hold, and island arcs add some back. In test runs continental area drifted from 30% to roughly 20–25% over 400 million years.
+- **Mountains are modest.** Uplift and erosion rates are our own guesses and ranges come out lower than the ridges and trenches would suggest.
+- **No climate.** The *terrain* view colours land by height and latitude only.
+- **Not yet connected to [Tectonic Earth](/examples/tectonic-earth)**, which still builds its terrain from the one-shot simulation.
