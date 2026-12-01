@@ -71,6 +71,10 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
 const PLANET_RADIUS_KM = 6371;
 /** Squeeze (0..1) is stored in the same number as land (0 or 1), scaled by this. */
 const STRESS_SCALE = 0.45;
+/** A stretched continent breaks, and sea floor forms, once it is thinner than this. */
+const RIFT_FLOOR = 0.04;
+/** Extra height lost by continent stretched at full speed. */
+const RIFT_THINNING = 0.1;
 /** How high a volcanic island builds (continents sit at about 0.1 and up). */
 const ISLAND_HEIGHT = 0.09;
 
@@ -349,25 +353,35 @@ export function createPlateSim(level: number): PlateSim {
     const underPlate = float(0).toVar();
     // For telling a parted boundary from a pinhole inside one plate.
     const strangers = float(0).toVar();
+    const strangerPlate = float(0).toVar();
+    const nearestSeaGap = float(1e9).toVar();
+    const nearestSea = vec4(0).toVar();
     const nearestGap = float(1e9).toVar();
     const nearestCrust = vec4(0).toVar();
 
     // Every parcel in sight, kept for working out which way a boundary faces.
-    const seen: { at: Node; plate: Node }[] = [];
+    const seen: { at: Node; plate: Node; land: Node }[] = [];
     const consider = (theirSlot: Node) => {
       const rest = restRead[0].element(theirSlot).toVar();
       const seenAt = vec3(0).toVar();
       const seenPlate = float(0).toVar();
-      seen.push({ at: seenAt, plate: seenPlate });
+      const seenLand = float(0).toVar();
+      seen.push({ at: seenAt, plate: seenPlate, land: seenLand });
       If(rest.w.greaterThan(0.5), () => {
         const crust = crustRead[0].element(theirSlot).toVar();
         const at = turn(plateInfo.element(plateRow(rest.w)), rest.xyz).toVar();
         seenAt.assign(at);
         seenPlate.assign(rest.w);
+        seenLand.assign(select(crust.y.greaterThan(0.5), float(1), float(0)));
         const offset = at.sub(center).toVar();
         const gap = dot(offset, offset).toVar();
         If(rest.w.notEqual(home), () => {
           strangers.assign(1);
+          strangerPlate.assign(rest.w);
+        });
+        If(crust.y.lessThan(0.5).and(gap.lessThan(nearestSeaGap)), () => {
+          nearestSeaGap.assign(gap);
+          nearestSea.assign(crust);
         });
         If(gap.lessThan(nearestGap), () => {
           nearestGap.assign(gap);
@@ -469,6 +483,63 @@ export function createPlateSim(level: number): PlateSim {
           atomicAdd(counters.element(uint(underPlate.sub(1)).mul(uint(3))), uint(1));
         });
       });
+      // Docking. Land that runs into a bigger body of land on another plate
+      // does not plough through it: it sticks, and from then on belongs to
+      // that plate. This is how islands and slivers of continent end up
+      // plastered along a continent's edge instead of cutting a channel
+      // through it.
+      If(bestCrust.y.greaterThan(0.5), () => {
+        const otherPlate = float(0).toVar();
+        for (const parcel of seen) {
+          If(parcel.land.greaterThan(0.5).and(parcel.plate.notEqual(bestRest.w)), () => {
+            otherPlate.assign(parcel.plate);
+          });
+        }
+        If(otherPlate.greaterThan(0.5), () => {
+          const mine = float(0).toVar();
+          const theirs = float(0).toVar();
+          const facing = vec3(0).toVar();
+          for (const parcel of seen) {
+            const isMine = parcel.plate.equal(bestRest.w);
+            const isTheirs = parcel.plate.equal(otherPlate);
+            mine.addAssign(select(isMine, parcel.land, float(0)));
+            theirs.addAssign(select(isTheirs, parcel.land, float(0)));
+            facing.addAssign(
+              parcel.at
+                .sub(center)
+                .mul(select(isMine, float(1), select(isTheirs, float(-1), float(0)))),
+            );
+          }
+          const mySpin = plateInfo.element(plateRow(bestRest.w).add(uint(1))).xyz;
+          const otherSpin = plateInfo.element(plateRow(otherPlate).add(uint(1))).xyz;
+          const closing = dot(
+            cross(otherSpin.sub(mySpin), center),
+            facing.div(max(length(facing), 1e-6)),
+          )
+            .div(PLATE_SIM_MAX_RATE)
+            .toVar();
+          const rankOf = (plate: Node) =>
+            float(uint(plate).mul(uint(2654435761)).shiftRight(uint(20)));
+          const outnumbered = theirs
+            .greaterThan(mine)
+            .or(theirs.equal(mine).and(rankOf(otherPlate).greaterThan(rankOf(bestRest.w))));
+          If(closing.greaterThan(0.05).and(theirs.greaterThan(1.5)).and(outnumbered), () => {
+            const otherRotation = plateInfo.element(plateRow(otherPlate));
+            // A real landmass arriving counts towards welding the two plates;
+            // an island or a sliver does not stop a plate.
+            If(mine.greaterThan(2.5), () => {
+              atomicAdd(counters.element(uint(bestRest.w.sub(1)).mul(uint(3))), uint(1));
+              atomicAdd(counters.element(uint(otherPlate.sub(1)).mul(uint(3))), uint(1));
+            });
+            bestRest.assign(vec4(turnBack(otherRotation, bestAt), otherPlate));
+            // The join is squeezed like any other collision.
+            const docked = floor(bestCrust.y.add(0.25));
+            const before = bestCrust.y.sub(docked).div(STRESS_SCALE);
+            bestCrust.y.assign(docked.add(max(before, clamp(closing, 0, 1)).mul(STRESS_SCALE)));
+            bestTag.assign(1.5);
+          });
+        });
+      });
       restWrite[1].element(slot).assign(bestRest);
       crustWrite[1].element(slot).assign(bestCrust);
       tagWrite[1].element(slot).assign(bestTag);
@@ -481,10 +552,58 @@ export function createPlateSim(level: number): PlateSim {
         tagWrite[1].element(slot).assign(0);
       })
       .Else(() => {
-        // The plates have parted: new sea floor, hot and high.
+        // A gap between two plates. Are they really parting, and how fast?
+        const towardStranger = vec3(0).toVar();
+        for (const parcel of seen) {
+          const side = select(
+            parcel.plate.equal(strangerPlate),
+            float(1),
+            select(parcel.plate.equal(home), float(-1), float(0)),
+          );
+          towardStranger.addAssign(parcel.at.sub(center).mul(side));
+        }
+        const homeSpin = plateInfo.element(plateRow(max(home, 1)).add(uint(1))).xyz;
+        const strangerSpin = plateInfo.element(plateRow(max(strangerPlate, 1)).add(uint(1))).xyz;
+        const opening = clamp(
+          dot(
+            cross(strangerSpin.sub(homeSpin), center),
+            towardStranger.div(max(length(towardStranger), 1e-6)),
+          ).div(PLATE_SIM_MAX_RATE),
+          0,
+          1,
+        ).toVar();
+        // With any sea floor in sight the gap is at a coast or in an ocean, and
+        // closing it with land would make continents grow along every
+        // sliding margin. Only a gap walled in by land is closed with land.
+        const seaInSight = nearestSeaGap.lessThan(1e8);
+        const filler = select(seaInSight, nearestSea, nearestCrust).toVar();
+        const besideContinent = seaInSight.not().and(floor(nearestCrust.y.add(0.25)).equal(1));
         restWrite[1].element(slot).assign(freshRest);
-        crustWrite[1].element(slot).assign(vec4(RIDGE_HEIGHT, 0, 1, 0));
         tagWrite[1].element(slot).assign(0);
+        If(opening.lessThan(0.04), () => {
+          // Not parting: plates sliding past or sitting still leave gaps a
+          // cell wide just from their ragged edges. Close it with the crust
+          // next door, or abutting continents would have a moat between them.
+          crustWrite[1].element(slot).assign(filler);
+        })
+          .ElseIf(besideContinent.and(nearestCrust.x.greaterThan(RIFT_FLOOR)), () => {
+            // A continent being pulled apart stretches and thins before it
+            // breaks: a rift valley first, and sea only once it has thinned out.
+            crustWrite[1]
+              .element(slot)
+              .assign(
+                vec4(
+                  min(nearestCrust.x.sub(opening.mul(RIFT_THINNING)), RIFT_FLOOR * 0.75),
+                  nearestCrust.y,
+                  max(nearestCrust.z, 0.35),
+                  nearestCrust.w,
+                ),
+              );
+          })
+          .Else(() => {
+            // The plates have parted: new sea floor, hot and high.
+            crustWrite[1].element(slot).assign(vec4(RIDGE_HEIGHT, 0, 1, 0));
+          });
       });
   }).setName(`plateSimMove${level}`);
 
@@ -578,8 +697,9 @@ export function createPlateSim(level: number): PlateSim {
           .mul(0.4)
           .mul(max(float(1).sub(elevation.div(0.6)), 0)),
       );
-      // Mountains slump into the land beside them and wear down.
-      If(count.greaterThan(0), () => {
+      // Mountains slump into the land beside them and wear down. Low ground is
+      // left alone, so a rift valley stays thin until it breaks.
+      If(count.greaterThan(0).and(elevation.greaterThan(0.1)), () => {
         elevation.addAssign(
           around
             .div(count)
@@ -638,6 +758,11 @@ export function createPlateSim(level: number): PlateSim {
         // What has built up above the waves is an island.
         If(elevation.greaterThan(0.02), () => {
           kind.assign(2);
+        });
+        // A single cell of sea shut in by continent silts up and joins it.
+        If(continents.greaterThan(4.5), () => {
+          kind.assign(1);
+          elevation.assign(0.06);
         });
       });
     heat.assign(max(heat, plume.mul(0.8)));
@@ -1045,7 +1170,7 @@ export function createPlateSim(level: number): PlateSim {
           largestArea = area;
           largest = p;
         }
-        if (crashes / Math.sqrt(area) > 0.02) crashing.push({ plate, area });
+        if (crashes / Math.sqrt(area) > 0.05) crashing.push({ plate, area });
       }
       // Continents that have run into each other weld: from now on the plates
       // involved move as one, at the pace of the largest. A later rift can
