@@ -32,10 +32,14 @@ function Hud({
   view,
   onView,
   report,
+  paused,
+  onPaused,
 }: {
   view: PlateSimView;
   onView: (view: PlateSimView) => void;
   report: Report | null;
+  paused: boolean;
+  onPaused: (paused: boolean) => void;
 }) {
   const { showUI } = useExamplesCanvas();
   if (!showUI) return null;
@@ -45,6 +49,16 @@ function Hud({
       className="absolute z-10 top-12 left-2 md:top-16 md:left-4 flex w-64 flex-col gap-1.5 text-[11px] leading-5"
       style={{ fontFamily: DEBUG_MONO_FONT }}
     >
+      <button
+        type="button"
+        onClick={() => onPaused(!paused)}
+        className={`${surface} px-2 py-1.5 text-left text-[12px] transition-colors ${
+          paused ? "text-amber-200 hover:bg-black/70" : "text-white/90 hover:bg-black/70"
+        }`}
+      >
+        {paused ? "▶ Start" : "❚❚ Stop"}
+        <span className="float-right text-white/45">{paused ? "paused" : "running"}</span>
+      </button>
       <div className={`${surface} p-1.5`}>
         <div className="grid grid-cols-3 gap-1">
           {PLATE_SIM_VIEWS.map((name) => (
@@ -190,12 +204,12 @@ export default function PlateTectonicsScene() {
   const [view, setView] = useState<PlateSimView>("crust");
   const [report, setReport] = useState<Report | null>(null);
   const [seed, setSeed] = useState(9);
+  const [paused, setPaused] = useState(false);
 
   const controls = useControls(
     "Plate Tectonics",
     {
       "new planet": button(() => setSeed((value) => value + 1)),
-      paused: { value: false },
       speed: { value: 6, min: 0.5, max: 60, step: 0.5, label: "million years / s" },
       level: { value: 7, min: 5, max: 9, step: 1 },
       plates: { value: 10, min: 2, max: 32, step: 1 },
@@ -245,7 +259,7 @@ export default function PlateTectonicsScene() {
 
   return (
     <ExamplesCanvas store={store}>
-      <Hud view={view} onView={setView} report={report} />
+      <Hud view={view} onView={setView} report={report} paused={paused} onPaused={setPaused} />
       <Canvas
         className="touch-none relative left-0 top-0 h-full w-full"
         renderer={{ alpha: true, antialias: true }}
@@ -258,7 +272,7 @@ export default function PlateTectonicsScene() {
           land={controls.land}
           seed={seed}
           speed={controls.speed}
-          paused={controls.paused}
+          paused={paused}
           view={view}
           jitter={controls.jitter}
           params={{
