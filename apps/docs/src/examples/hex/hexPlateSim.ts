@@ -16,6 +16,7 @@ import {
   dot,
   exp,
   float,
+  floor,
   instanceIndex,
   int,
   ivec2,
@@ -70,6 +71,8 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
 const PLANET_RADIUS_KM = 6371;
 /** Squeeze (0..1) is stored in the same number as land (0 or 1), scaled by this. */
 const STRESS_SCALE = 0.45;
+/** How high a volcanic island builds (continents sit at about 0.1 and up). */
+const ISLAND_HEIGHT = 0.09;
 
 export type PlateSimParams = {
   /** Height gained per million years by fully squeezed continent. */
@@ -87,7 +90,7 @@ export type PlateSimParams = {
 };
 
 export const DEFAULT_PARAMS: PlateSimParams = {
-  mountainRate: 0.06,
+  mountainRate: 0.03,
   crumpleDepthKm: 900,
   arcRate: 0.06,
   erosionRate: 0.004,
@@ -346,7 +349,9 @@ export function createPlateSim(level: number): PlateSim {
           // along the whole boundary (decided per plate, not per cell, or
           // the two would interleave and shred each other).
           const rank = float(uint(rest.w).mul(uint(2654435761)).shiftRight(uint(20)));
-          const lift = select(crust.y.greaterThan(0.5), float(8192), float(0)).add(rank).toVar();
+          const lift = select(floor(crust.y.add(0.25)).equal(1), float(8192), float(0))
+            .add(rank)
+            .toVar();
           const take = () => {
             found.assign(1);
             bestRest.assign(rest);
@@ -417,7 +422,7 @@ export function createPlateSim(level: number): PlateSim {
         const squeeze = clamp(closing.div(PLATE_SIM_MAX_RATE), 0, 1)
           .mul(select(lowerLand, float(1), float(0.7)))
           .toVar();
-        const upperKind = select(upperLand, float(1), float(0));
+        const upperKind = floor(bestCrust.y.add(0.25));
         const before = bestCrust.y.sub(upperKind).div(STRESS_SCALE);
         bestCrust.y.assign(upperKind.add(max(before, squeeze).mul(STRESS_SCALE)));
         const push = squeeze;
@@ -449,8 +454,10 @@ export function createPlateSim(level: number): PlateSim {
     const rest = restRead[1].element(slot).toVar();
     const crust = crustRead[1].element(slot).toVar();
     const elevation = crust.x.toVar();
-    const land = select(crust.y.greaterThan(0.5), float(1), float(0)).toVar();
-    const stress = crust.y.sub(land).div(STRESS_SCALE).toVar();
+    // 0 = sea floor, 1 = continent, 2 = volcanic land (islands built on sea floor).
+    const kind = floor(crust.y.add(0.25)).toVar();
+    const land = select(kind.greaterThan(0.5), float(1), float(0)).toVar();
+    const stress = crust.y.sub(kind).div(STRESS_SCALE).toVar();
     const age = crust.w.add(years).toVar();
     // Heat fades over some tens of millions of years.
     const heat = crust.z.mul(exp(years.div(-HEAT_FADE_YEARS))).toVar();
@@ -458,12 +465,17 @@ export function createPlateSim(level: number): PlateSim {
     const around = float(0).toVar();
     const count = float(0).toVar();
     const spread = float(0).toVar();
+    const continents = float(0).toVar();
     for (let k = 0; k < 6; k++) {
       const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
       If(neighbour.z.equal(1), () => {
         const theirSlot = slotOfCell(neighbour).toVar();
         const theirs = crustRead[1].element(theirSlot).toVar();
-        const theirLand = select(theirs.y.greaterThan(0.5), float(1), float(0)).toVar();
+        const theirKind = floor(theirs.y.add(0.25)).toVar();
+        const theirLand = select(theirKind.greaterThan(0.5), float(1), float(0)).toVar();
+        If(theirKind.equal(1), () => {
+          continents.addAssign(1);
+        });
         If(theirLand.greaterThan(0.5), () => {
           around.addAssign(theirs.x);
           count.addAssign(1);
@@ -472,7 +484,7 @@ export function createPlateSim(level: number): PlateSim {
         // little each cell: far through continent, a short way through sea floor.
         If(restRead[1].element(theirSlot).w.equal(rest.w), () => {
           const carried = theirs.y
-            .sub(theirLand)
+            .sub(theirKind)
             .div(STRESS_SCALE)
             .mul(select(land.mul(theirLand).greaterThan(0.5), landCarry, SEA_CARRY));
           spread.assign(max(spread, carried));
@@ -495,20 +507,21 @@ export function createPlateSim(level: number): PlateSim {
     // others. The pattern belongs to the crust, so it travels with the plate.
     const grain = mx_noise_float(rest.xyz.mul(grainFrequency)).toVar();
 
-    If(land.greaterThan(0.5), () => {
-      // Crumpling: the squeeze thickens the crust, less as it nears its limit.
+    If(kind.equal(1), () => {
+      // Continent. Crumpling: the squeeze thickens the crust, less as it
+      // nears its limit.
       const rise = stress
         .mul(mountainRate)
         .mul(years)
         .mul(grain.mul(1.6).add(0.7).max(0.1))
-        .mul(max(float(1).sub(elevation.div(1.1)), 0));
+        .mul(max(float(1).sub(elevation), 0));
       elevation.addAssign(rise);
       elevation.addAssign(
         plume
           .mul(hotspotRate)
           .mul(years)
           .mul(0.4)
-          .mul(max(float(1).sub(elevation.div(0.7)), 0)),
+          .mul(max(float(1).sub(elevation.div(0.6)), 0)),
       );
       // Mountains slump into the land beside them and wear down.
       If(count.greaterThan(0), () => {
@@ -520,48 +533,67 @@ export function createPlateSim(level: number): PlateSim {
         );
       });
       elevation.subAssign(max(elevation.sub(0.1), 0).mul(min(years.mul(erosionRate), 0.5)));
-      // A speck of land with nothing holding it up wears away and drowns:
-      // this is how a hotspot leaves a chain of islands that sink with age.
-      If(count.lessThan(1.5).and(stress.lessThan(0.05)).and(plume.lessThan(0.05)), () => {
-        elevation.subAssign(years.mul(erosionRate));
-        If(elevation.lessThan(0), () => {
-          land.assign(0);
+      heat.assign(min(heat.add(rise.mul(1.5)), max(heat, 0.5)));
+    })
+      .ElseIf(kind.equal(2), () => {
+        // Volcanic land: islands standing on sea floor. They keep building
+        // while something feeds them, up to a modest height...
+        const feeding = stress
+          .mul(arcRate)
+          .mul(smoothstep(-0.05, 0.3, grain))
+          .add(plume.mul(hotspotRate));
+        const eruption = feeding.mul(years).mul(max(float(1).sub(elevation.div(ISLAND_HEIGHT)), 0));
+        elevation.addAssign(eruption);
+        heat.assign(min(heat.add(eruption.mul(6)), max(heat, 0.9)));
+        // ...and once it stops they wear down and sink back under the sea.
+        // That is what turns a hotspot's trail into a chain of islands
+        // instead of an ever-growing stripe of land.
+        If(stress.lessThan(0.05).and(plume.lessThan(0.05)), () => {
+          elevation.subAssign(years.mul(erosionRate).mul(2));
+          If(elevation.lessThan(0), () => {
+            kind.assign(0);
+          });
+        });
+        // Caught in a collision beside a continent, an island arc is welded on
+        // and is continent from then on.
+        If(continents.greaterThan(2.5).and(stress.greaterThan(0.3)), () => {
+          kind.assign(1);
+          elevation.assign(max(elevation, 0.1));
+        });
+      })
+      .Else(() => {
+        // Sea floor cools, shrinks and sinks as it ages, unless something is
+        // building on it.
+        const settled = float(RIDGE_HEIGHT).sub(float(0.55).mul(float(1).sub(exp(age.div(-70)))));
+        const building = clamp(stress.mul(3).add(plume.mul(3)), 0, 1);
+        elevation.addAssign(
+          settled
+            .sub(elevation)
+            .mul(min(years.mul(0.06), 1))
+            .mul(building.oneMinus()),
+        );
+        // Volcanoes above the sinking plate: an arc of islands, not a wall.
+        const volcano = stress
+          .mul(arcRate)
+          .mul(years)
+          .mul(smoothstep(-0.05, 0.3, grain));
+        const eruption = volcano.add(plume.mul(hotspotRate).mul(years));
+        elevation.addAssign(eruption);
+        heat.assign(min(heat.add(eruption.mul(6)), max(heat, 0.9)));
+        // What has built up above the waves is an island.
+        If(elevation.greaterThan(0.02), () => {
+          kind.assign(2);
         });
       });
-      heat.assign(min(heat.add(rise.mul(1.5)), max(heat, 0.5)));
-    }).Else(() => {
-      // Sea floor cools, shrinks and sinks as it ages, unless something is
-      // building on it.
-      const settled = float(RIDGE_HEIGHT).sub(float(0.55).mul(float(1).sub(exp(age.div(-70)))));
-      const building = clamp(stress.mul(3).add(plume.mul(3)), 0, 1);
-      elevation.addAssign(
-        settled
-          .sub(elevation)
-          .mul(min(years.mul(0.06), 1))
-          .mul(building.oneMinus()),
-      );
-      // Volcanoes above the sinking plate: an arc of islands, not a wall.
-      const volcano = stress
-        .mul(arcRate)
-        .mul(years)
-        .mul(smoothstep(-0.05, 0.3, grain));
-      const eruption = volcano.add(plume.mul(hotspotRate).mul(years));
-      elevation.addAssign(eruption);
-      heat.assign(min(heat.add(eruption.mul(6)), max(heat, 0.9)));
-      // What has built up above the waves is land from now on.
-      If(elevation.greaterThan(0.02), () => {
-        land.assign(1);
-      });
-    });
     heat.assign(max(heat, plume.mul(0.8)));
 
     restWrite[0].element(slot).assign(rest);
     crustWrite[0]
       .element(slot)
-      .assign(vec4(elevation, land.add(stress.mul(STRESS_SCALE)), heat, age));
+      .assign(vec4(elevation, kind.add(stress.mul(STRESS_SCALE)), heat, age));
     const row = uint(rest.w.sub(1)).mul(uint(3));
     atomicAdd(counters.element(row.add(uint(1))), uint(1));
-    If(land.greaterThan(0.5), () => {
+    If(kind.equal(1), () => {
       atomicAdd(counters.element(row.add(uint(2))), uint(1));
     });
   }).setName(`plateSimAge${level}`);
@@ -620,12 +652,14 @@ export function createPlateSim(level: number): PlateSim {
     const basalt = mix(rgb(0x23262d), rgb(0x0e1014), smoothstep(0, 120, age));
     const bare = select(land, rock, basalt).add(glow);
 
-    const snowLine = float(0.55).sub(direction.z.mul(direction.z).mul(0.5));
-    const green = mix(rgb(0x4f8a45), rgb(0xb9a56b), smoothstep(0.1, 0.4, elevation));
+    // Lowlands green, uplands brown, high ground bare rock, and snow only on
+    // the highest ranges (lower towards the poles).
+    const snowLine = float(0.8).sub(direction.z.mul(direction.z).mul(0.7));
+    const green = mix(rgb(0x4f8a45), rgb(0xb9a56b), smoothstep(0.12, 0.35, elevation));
     const ground = mix(
-      mix(green, rgb(0x7b7268), smoothstep(0.3, 0.55, elevation)),
+      mix(green, rgb(0x7b7268), smoothstep(0.35, 0.65, elevation)),
       rgb(0xf2f5f8),
-      smoothstep(-0.05, 0.05, elevation.sub(snowLine)),
+      smoothstep(-0.04, 0.04, elevation.sub(snowLine)),
     );
     const sea = mix(rgb(0x3f8fc9), rgb(0x0a2452), smoothstep(0.2, 0.85, elevation.negate()));
     const terrain = select(land, ground, sea.add(glow.mul(0.6)));
@@ -660,7 +694,7 @@ export function createPlateSim(level: number): PlateSim {
     );
 
     const kind = crustRead[0].element(shown).y;
-    const squeezed = kind.sub(select(land, float(1), float(0))).div(STRESS_SCALE);
+    const squeezed = kind.sub(floor(kind.add(0.25))).div(STRESS_SCALE);
     const stressView = mix(
       select(land, rgb(0x3a3936), rgb(0x15171c)),
       rgb(0xff5a2a),
