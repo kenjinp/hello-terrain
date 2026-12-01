@@ -110,6 +110,7 @@ function Planet({
   climate,
   seed,
   view,
+  jitter,
   onReport,
 }: {
   level: number;
@@ -120,6 +121,7 @@ function Planet({
   climate: number;
   seed: number;
   view: TectonicsView;
+  jitter: boolean;
   onReport: (report: Report | null) => void;
 }) {
   const renderer = useThree((state) => state.renderer) as unknown as WebGPURenderer;
@@ -129,7 +131,8 @@ function Planet({
 
   useEffect(() => {
     tectonics.setView(view);
-  }, [tectonics, view]);
+    tectonics.setJitter(jitter);
+  }, [tectonics, view, jitter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,6 +202,7 @@ export default function TectonicPlanetScene() {
       roughness: { value: 0.5, min: 0, max: 1, step: 0.05, label: "ragged borders" },
       detail: { value: 0.5, min: 0, max: 1, step: 0.05, label: "terrain noise" },
       climate: { value: 1, min: 0.25, max: 3, step: 0.25, label: "climate passes ×" },
+      jitter: { value: true, label: "jitter cells" },
     },
     { store },
   );
@@ -221,6 +225,7 @@ export default function TectonicPlanetScene() {
           climate={controls.climate}
           seed={seed}
           view={view}
+          jitter={controls.jitter}
           onReport={setReport}
         />
         <OrbitControls makeDefault enablePan={false} minDistance={1.1} maxDistance={8} />

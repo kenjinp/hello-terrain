@@ -218,7 +218,8 @@ export function createTectonicEarthElevation(params: TectonicEarthParams): Eleva
   return ({ worldPosition, tileLevel }) => {
     const direction = toSimulation(normalize(worldPosition)).toVar();
     const surface = params.tectonics
-      .sampleSurface(warpDirection(direction, params.tectonics, params.seed))
+      .sampleCells(warpDirection(direction, params.tectonics, params.seed))
+      .surface()
       .toVar();
     // Angle between neighbouring vertices of this tile: octaves finer than a
     // few vertices are left out, so distant tiles do not alias.
@@ -254,7 +255,8 @@ export function createTectonicEarthColor(params: TectonicEarthColorParams) {
   return Fn(() => {
     const direction = toSimulation(normalize(positionWorld)).toVar();
     const warped = warpDirection(direction, tectonics, params.seed).toVar();
-    const surface = tectonics.sampleSurface(warped).toVar();
+    const cells = tectonics.sampleCells(warped);
+    const surface = cells.surface().toVar();
     // Near the camera the mesh has the real height. Far away its vertices are
     // hundreds of kilometres apart, which would turn coastlines into
     // staircases, so there the broad octaves are evaluated per pixel instead.
@@ -266,7 +268,7 @@ export function createTectonicEarthColor(params: TectonicEarthColorParams) {
     const farHeight = reliefHeight(params, direction, surface, null, FAR_OCTAVES);
     const distance = positionWorld.sub(cameraPosition).length();
     const height = mix(nearHeight, farHeight, smoothstep(60_000, 400_000, distance)).toVar();
-    const climate = tectonics.sampleClimate(warped).toVar();
+    const climate = cells.climate().toVar();
     const moisture = climate.z;
     const kilometres = max(height, 0).div(1000);
     // The simulation cooled its own, smoother, heights; swap in the real one.

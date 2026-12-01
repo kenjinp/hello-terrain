@@ -88,7 +88,7 @@ Nothing is stored for biomes. The fragment shader finds each pixel's cell and pi
 
 ## What differs from the article
 
-- **The grid.** The article distorts its mesh on purpose so the tiles look irregular. This grid is regular. The plates still come out irregular because the fill is randomised.
+- **The grid.** The article distorts its mesh on purpose so the tiles look irregular. This grid is regular, and the simulation runs on the regular cells. With `jitter cells` on (the default) each cell is *drawn* around a centre nudged by its hash, as in the [Playground](/docs/hex/playground), so the picture is irregular too. Turn it off to see the true hexagons.
 - **Parallel passes instead of queues.** The article spreads elevation with a priority queue and moves heat and moisture until they run out. Here those are a flood fill and a fixed number of whole-planet passes.
 - **The numbers.** The article gives few thresholds or amounts. The elevation amounts, climate rates, biome thresholds and colours here are our own choices.
 - **Rifts.** As in the article, parting plates raise a ridge. Real rifts sink.
