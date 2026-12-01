@@ -243,6 +243,9 @@ export function createTectonics(level: number): Tectonics {
   const whorlAttribute = new StorageBufferAttribute(whorlData, 4);
   // Per boundary cell: (elevation, overriding-plate peak, pressure, shear).
   const edgeAttribute = new StorageBufferAttribute(new Float32Array(slotCount * 4), 4);
+  // Scratch copies of the two buffers above and below, for the smoothing passes.
+  const edgeScratchAttribute = new StorageBufferAttribute(new Float32Array(slotCount * 4), 4);
+  const surfaceScratchAttribute = new StorageBufferAttribute(new Float32Array(slotCount * 4), 4);
   // Per cell: (elevation, distance to boundary, pressure, shear).
   const surfaceAttribute = new StorageBufferAttribute(new Float32Array(slotCount * 4), 4);
   // Per cell: (wind tangent vector, sum of its downwind weights).
@@ -262,6 +265,10 @@ export function createTectonics(level: number): Tectonics {
   const whorls = storage(whorlAttribute, "vec4", WHORL_COUNT * 2).toReadOnly();
   const edgeWrite = storage(edgeAttribute, "vec4", slotCount);
   const edgeRead = storage(edgeAttribute, "vec4", slotCount).toReadOnly();
+  const edgeScratchWrite = storage(edgeScratchAttribute, "vec4", slotCount);
+  const edgeScratchRead = storage(edgeScratchAttribute, "vec4", slotCount).toReadOnly();
+  const surfaceScratchWrite = storage(surfaceScratchAttribute, "vec4", slotCount);
+  const surfaceScratchRead = storage(surfaceScratchAttribute, "vec4", slotCount).toReadOnly();
   const surfaceWrite = storage(surfaceAttribute, "vec4", slotCount);
   const surfaceRead = storage(surfaceAttribute, "vec4", slotCount).toReadOnly();
   const windWrite = storage(windAttribute, "vec4", slotCount);
@@ -504,6 +511,85 @@ export function createTectonics(level: number): Tectonics {
     surfaceWrite.element(slot).assign(vec4(elevation, toBoundary, edge.z, edge.w));
   }).setName(`tectonicElevation${level}`);
 
+  // --- Smoothing -----------------------------------------------------------
+
+  /**
+   * One pass of smoothing along the boundaries. A ragged border changes
+   * direction from cell to cell, so the raw pressure and shear flicker along
+   * it. Each boundary cell is averaged with the boundary cells next to it.
+   * Pressure and shear are shared by both sides, so they are averaged across
+   * the border too; elevation belongs to one plate and is kept within it.
+   */
+  const makeEdgeSmooth = (from: Node, to: Node) =>
+    forEachCell((slot, cell) => {
+      If(nearRead.element(slot).notEqual(uint(0)), () => {
+        const me = plateRead.element(slot).bitAnd(plateMask).toVar();
+        const own = from.element(slot).toVar();
+        const stress = own.zw.mul(2).toVar();
+        const stressWeight = float(2).toVar();
+        const shape = own.xy.mul(2).toVar();
+        const shapeWeight = float(2).toVar();
+        for (let k = 0; k < 6; k++) {
+          const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
+          If(neighbour.z.equal(1), () => {
+            const target = slotOfCell(neighbour).toVar();
+            If(nearRead.element(target).notEqual(uint(0)), () => {
+              const theirs = from.element(target).toVar();
+              stress.addAssign(theirs.zw);
+              stressWeight.addAssign(1);
+              If(plateRead.element(target).bitAnd(plateMask).equal(me), () => {
+                shape.addAssign(theirs.xy);
+                shapeWeight.addAssign(1);
+              });
+            });
+          });
+        }
+        to.element(slot).assign(vec4(shape.div(shapeWeight), stress.div(stressWeight)));
+      });
+    }).setName(`tectonicEdgeSmooth${level}`);
+
+  const edgeSmoothSteps = [
+    makeEdgeSmooth(edgeRead, edgeScratchWrite),
+    makeEdgeSmooth(edgeScratchRead, edgeWrite),
+  ];
+
+  /**
+   * One pass of smoothing through the plates. Each cell took its stress from
+   * its nearest boundary cell, which leaves a seam wherever the nearest cell
+   * changes. Stress spreads across plates; elevation stays within its plate.
+   */
+  const makeSurfaceSmooth = (from: Node, to: Node) =>
+    forEachCell((slot, cell) => {
+      const me = plateRead.element(slot).bitAnd(plateMask).toVar();
+      const own = from.element(slot).toVar();
+      const stress = own.zw.mul(2).toVar();
+      const stressWeight = float(2).toVar();
+      const height = own.x.mul(2).toVar();
+      const heightWeight = float(2).toVar();
+      for (let k = 0; k < 6; k++) {
+        const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
+        If(neighbour.z.equal(1), () => {
+          const target = slotOfCell(neighbour).toVar();
+          const theirs = from.element(target).toVar();
+          stress.addAssign(theirs.zw);
+          stressWeight.addAssign(1);
+          If(plateRead.element(target).bitAnd(plateMask).equal(me), () => {
+            height.addAssign(theirs.x);
+            heightWeight.addAssign(1);
+          });
+        });
+      }
+      to.element(slot).assign(vec4(height.div(heightWeight), own.y, stress.div(stressWeight)));
+    }).setName(`tectonicSurfaceSmooth${level}`);
+
+  const surfaceSmoothSteps = [
+    makeSurfaceSmooth(surfaceRead, surfaceScratchWrite),
+    makeSurfaceSmooth(surfaceScratchRead, surfaceWrite),
+  ];
+  // Pairs of passes, so results land back in the buffers everything reads.
+  const edgeSmoothPairs = Math.max(2, level - 3);
+  const surfaceSmoothPairs = Math.max(2, Math.round(n / 16));
+
   // --- Stage 5: air currents ------------------------------------------------
 
   const windPass = forEachCell((slot, cell) => {
@@ -657,7 +743,8 @@ export function createTectonics(level: number): Tectonics {
       const plates = plateColor.mul(select(oceanic.greaterThan(0.5), float(0.55), float(1)));
 
       // Stress along the boundaries: red closing, blue opening, green sliding.
-      const onBoundary = surface.y.lessThan(0.5);
+      // Brightest on the boundary, fading over about a tenth of the radius.
+      const reach = exp(surface.y.mul(-cellAngle / 0.1));
       const stressColor = vec3(
         clamp(surface.z, 0, 1),
         clamp(surface.w, 0, 1),
@@ -665,7 +752,8 @@ export function createTectonics(level: number): Tectonics {
       )
         .mul(0.85)
         .add(0.15);
-      const stress = select(onBoundary, stressColor, plates.mul(0.3));
+      const strength = clamp(max(abs(surface.z), surface.w).mul(1.5), 0, 1).mul(reach);
+      const stress = mix(plates.mul(0.3), stressColor, strength);
 
       const height = select(
         land,
@@ -932,7 +1020,7 @@ export function createTectonics(level: number): Tectonics {
     bytes:
       slotCount * 4 * 2 +
       capacity * 4 * 2 +
-      slotCount * 16 * 5 +
+      slotCount * 16 * 7 +
       (plateMaxSteps + NEAR_MAX_STEPS) * 4,
     colorNode,
     createColorNode,
@@ -965,6 +1053,10 @@ export function createTectonics(level: number): Tectonics {
       );
       await stage("boundary stress", async () => {
         renderer.compute(boundaryPass as never);
+        for (let p = 0; p < edgeSmoothPairs; p++) {
+          renderer.compute(edgeSmoothSteps[0] as never);
+          renderer.compute(edgeSmoothSteps[1] as never);
+        }
         await settle();
       });
       await stage("distance to boundary", () =>
@@ -972,6 +1064,10 @@ export function createTectonics(level: number): Tectonics {
       );
       await stage("elevation", async () => {
         renderer.compute(elevationPass as never);
+        for (let p = 0; p < surfaceSmoothPairs; p++) {
+          renderer.compute(surfaceSmoothSteps[0] as never);
+          renderer.compute(surfaceSmoothSteps[1] as never);
+        }
         await settle();
       });
       await stage("air currents", async () => {
@@ -1000,7 +1096,9 @@ export function createTectonics(level: number): Tectonics {
         ...plateSteps,
         ...nearSteps,
         boundaryPass,
+        ...edgeSmoothSteps,
         elevationPass,
+        ...surfaceSmoothSteps,
         windPass,
         ...climateSteps,
       ])
