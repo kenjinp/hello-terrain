@@ -25,6 +25,36 @@ The default *crust* view shows bare rock. New crust glows red and darkens as it 
 
 Time is in millions of years. `million years / s` sets how fast it runs, and the **Stop** / **Start** button above the views pauses and resumes it. Views and sliders still work while it is stopped.
 
+## Views
+
+| View | Shows |
+|---|---|
+| crust | Bare rock; new crust glows red and darkens as it cools |
+| terrain | Land, sea by depth, snow |
+| land | Everything above sea level as land, and all sea one flat blue |
+| plates | One colour per plate |
+| age | Sea floor age in 20-million-year bands |
+| elevation | Height above and below sea level |
+| stress | How hard each place is being squeezed |
+| features | What tectonics is doing to each place (below) |
+
+### Features
+
+The *features* view labels each place by what is happening to it. A legend appears under the view buttons.
+
+| Colour | Feature | How it is recognised |
+|---|---|---|
+| Red | Spreading ridge | Sea floor less than 6 million years old |
+| Purple | Subduction front | The upper plate's cells that have sea floor going under them right now |
+| Orange | Continental arc | Continent squeezed by sea floor sinking beneath it (an Andes) |
+| Yellow | Island arc | Sea floor squeezed by sea floor sinking beneath it (a Japan or Marianas) |
+| White | Collision belt | Continent squeezed by another continent (a Himalaya) |
+| Cyan | Hotspot | A fixed plume, drawn where it is whatever is above it |
+| Teal | Volcanic islands | Land built on sea floor by a hotspot or an arc |
+| Grey line | Other plate boundary | Two plates side by side with none of the above: sliding past, or quiet |
+
+The arc and collision colours fade with distance from the boundary, following the squeeze. Each parcel records what kind of meeting its squeeze came from, and that label spreads inland with the squeeze.
+
 ## How crust moves on a fixed grid
 
 The hex grid does not move. Crust does, so each step has to work out what has arrived in every cell.
