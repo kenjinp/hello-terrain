@@ -9,7 +9,7 @@ import {
   type PlateSimParams,
   type PlateSimStatus,
   type PlateSimView,
-} from "@/examples/hex/hexPlateSim";
+} from "@/examples/hex/plateSim";
 import { DEBUG_MONO_FONT } from "@/lib/debug-overlay";
 import { hexCellCount } from "@hello-terrain/hex";
 import { OrbitControls } from "@react-three/drei";
@@ -241,7 +241,7 @@ function Planet({
 /**
  * Plate tectonics running live on the hex grid: sea floor spreading at
  * ridges, subduction, continents colliding, welding and rifting apart.
- * See `hexPlateSim.ts`.
+ * See `hex/plateSim/`.
  */
 export default function PlateTectonicsScene() {
   const store = useCreateStore();

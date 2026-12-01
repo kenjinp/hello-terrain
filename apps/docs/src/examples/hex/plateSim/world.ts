@@ -1,0 +1,159 @@
+import { hexCellCount } from "@hello-terrain/hex";
+import { hexCanonical, hexCellsEqual, hexNeighbor } from "@hello-terrain/hex/tsl";
+import { Fn, If, instanceIndex, int, ivec2, storage, uint, uniform } from "three/tsl";
+import { StorageBufferAttribute, Vector3 } from "three/webgpu";
+import type { Node } from "three/webgpu";
+import { createHexJitter } from "../hexJitter";
+import {
+  PLANET_RADIUS_KM,
+  PLATE_SIM_MAX_HOTSPOTS,
+  PLATE_SIM_MAX_PLATES,
+  PLATE_SIM_MAX_RATE,
+  SHELF_TOP,
+} from "./constants";
+import { DEFAULT_PARAMS } from "./types";
+
+/**
+ * Everything the simulation's parts share: the grid, the buffers that hold
+ * the state, the shader's view of those buffers, and the numbers that can be
+ * changed while it runs. The systems and behaviours are functions of this.
+ *
+ * State per cell, held twice because a step reads one copy and writes the
+ * other (`[0]` is the settled state, `[1]` the state between the two passes):
+ *
+ * - `rest`:  (rest position on the plate, plate number + 1)
+ * - `crust`: (elevation, kind + squeeze, heat, age) — see `crust.ts`
+ * - `tag`:   (cause of the squeeze, direction it came from) — see `crust.ts`
+ */
+export function createWorld(level: number) {
+  const n = 2 ** level;
+  const width = 2 * n + 1;
+  const slotCount = width * width;
+  const cellCount = hexCellCount(level);
+  const jitterNodes = createHexJitter(level);
+  const { cellAngle, slotOfCell } = jitterNodes;
+  const cellKm = cellAngle * PLANET_RADIUS_KM;
+
+  const pair = () => {
+    const data = new Float32Array(slotCount * 4);
+    const attributes = [
+      new StorageBufferAttribute(data, 4),
+      new StorageBufferAttribute(new Float32Array(slotCount * 4), 4),
+    ];
+    return {
+      /** CPU copy of `[0]`, written by `reset`. */
+      data,
+      attributes,
+      read: attributes.map((a) => storage(a, "vec4", slotCount).toReadOnly()),
+      write: attributes.map((a) => storage(a, "vec4", slotCount)),
+    };
+  };
+  const rest = pair();
+  const crust = pair();
+  const tag = pair();
+
+  // Per plate: rotation quaternion, then angular velocity.
+  const plateData = new Float32Array(PLATE_SIM_MAX_PLATES * 8);
+  const plateAttribute = new StorageBufferAttribute(plateData, 4);
+  const plateInfo = storage(plateAttribute, "vec4", PLATE_SIM_MAX_PLATES * 2).toReadOnly();
+  // Running totals per plate: continent-on-continent meetings, cells, continental cells.
+  const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * 3);
+  const counterAttribute = new StorageBufferAttribute(counterData, 1);
+  const counters = storage(counterAttribute, "uint", PLATE_SIM_MAX_PLATES * 3).toAtomic();
+  // Fixed points in space where the mantle wells up: (direction, strength).
+  const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
+  const hotspotAttribute = new StorageBufferAttribute(hotspotData, 4);
+  const hotspots = storage(hotspotAttribute, "vec4", PLATE_SIM_MAX_HOTSPOTS).toReadOnly();
+
+  // Depth gained per cell going out across the shelf: from the shelf top down
+  // to the deep sea floor over the shelf's width.
+  const shelfStep = (widthKm: number) =>
+    widthKm <= 0 ? 10 : ((0.6 + SHELF_TOP) * cellKm) / widthKm;
+  // Share of the squeeze that survives crossing one cell of continent.
+  const landCarryFor = (depthKm: number) => Math.exp(-cellKm / Math.max(depthKm, 1));
+
+  const cellOfSlot = (slot: Node) =>
+    ivec2(int(slot.mod(uint(width))).sub(n), int(slot.div(uint(width))).sub(n));
+  const plateRow = (plate: Node) => uint(plate.sub(1)).mul(uint(2));
+
+  return {
+    level,
+    n,
+    width,
+    slotCount,
+    cellCount,
+    cellAngle,
+    cellKm,
+    jitterNodes,
+    slotOfCell,
+    // A parcel can stand in for a cell centre up to this far away. Generous on
+    // purpose: too small and rounding would open pinholes inside a plate.
+    reach: cellAngle,
+    // A step never moves crust further than this, so that the parcel a cell
+    // needs is always in the cell itself or one of its six neighbours.
+    maxStepYears: (0.3 * cellAngle) / PLATE_SIM_MAX_RATE,
+    // A plume's footprint: about 150 km across, or one cell if cells are larger.
+    hotspotReach: Math.cos(Math.max(cellAngle * 0.75, 75 / PLANET_RADIUS_KM)),
+    // Crustal grain about 500 km across, whatever the level.
+    grainFrequency: PLANET_RADIUS_KM / 500,
+    // Ridges about 350 km apart, or four cells if cells are too coarse for that.
+    foldFrequency: PLANET_RADIUS_KM / Math.max(350, 4 * cellKm),
+    // Share of the squeeze that survives crossing one cell of sea floor.
+    seaCarry: Math.exp(-cellKm / 250),
+    shelfStep,
+    landCarryFor,
+
+    rest,
+    crust,
+    tag,
+    plates: { data: plateData, attribute: plateAttribute },
+    counters: { data: counterData, attribute: counterAttribute, node: counters },
+    hotspots: { data: hotspotData, attribute: hotspotAttribute, node: hotspots },
+
+    uniforms: {
+      /** Length of the step being taken, in million years. */
+      years: uniform(0),
+      mountainRate: uniform(DEFAULT_PARAMS.mountainRate),
+      arcRate: uniform(DEFAULT_PARAMS.arcRate),
+      erosionRate: uniform(DEFAULT_PARAMS.erosionRate),
+      hotspotRate: uniform(DEFAULT_PARAMS.hotspotRate),
+      shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.shelfWidthKm)),
+      landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
+      view: uniform(0, "int"),
+      jitter: uniform(1),
+      splitFrom: uniform(0),
+      splitTo: uniform(0),
+      splitNormal: uniform(new Vector3(0, 0, 1)),
+      splitOffset: uniform(0),
+    },
+
+    /** A plate's rotation quaternion, by plate number + 1. */
+    plateRotation: (plate: Node) => plateInfo.element(plateRow(plate)),
+    /** A plate's angular velocity, by plate number + 1. */
+    plateSpin: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).xyz,
+    /** Where a plate's running totals start in the counters. */
+    counterRow: (plate: Node) => uint(plate.sub(1)).mul(uint(3)),
+
+    /** A compute pass that runs `body` once for every real cell of the grid. */
+    forEachCell: (body: (slot: Node, cell: Node) => void) =>
+      Fn(() => {
+        const slot = uint(instanceIndex).toVar();
+        const cell = cellOfSlot(slot).toVar();
+        If(hexCellsEqual(hexCanonical(cell, int(level)), cell), () => {
+          body(slot, cell);
+        });
+      })().compute(slotCount),
+
+    /** Run `visit` for each of a cell's neighbours (six, or four beside a square cell). */
+    forEachNeighbour: (cell: Node, visit: (slot: Node) => void) => {
+      for (let k = 0; k < 6; k++) {
+        const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
+        If(neighbour.z.equal(1), () => {
+          visit(slotOfCell(neighbour));
+        });
+      }
+    },
+  };
+}
+
+export type World = ReturnType<typeof createWorld>;
