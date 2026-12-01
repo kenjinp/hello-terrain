@@ -22,7 +22,7 @@ const JITTER_RANGE = 0.4;
 /** How quickly a cell's weight falls off with distance when blending. */
 const BLEND_SHARPNESS = 4;
 
-export type JitteredCell = { slot: Node; weight: Node };
+export type JitteredCell = { slot: Node; weight: Node; site: Node };
 
 /**
  * Shader helpers for reading per-cell buffers without the hex lattice
@@ -99,13 +99,14 @@ export function createHexJitter(level: number) {
     ];
     return candidates.map((candidate) => {
       const cell = candidate.toVar();
-      const toSite = jitteredCenter(cell).sub(direction).toVar();
+      const site = jitteredCenter(cell).toVar();
+      const toSite = site.sub(direction).toVar();
       // A Gaussian about half a cell wide: the nearest centre dominates, and a
       // cell too far away to be among the six would weigh next to nothing.
       const weight = exp(
         dot(toSite, toSite).mul(-BLEND_SHARPNESS / (cellAngle * cellAngle)),
       ).toVar();
-      return { slot: slotOfCell(cell).toVar(), weight };
+      return { slot: slotOfCell(cell).toVar(), weight, site };
     });
   };
 

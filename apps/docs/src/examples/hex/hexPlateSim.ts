@@ -123,7 +123,12 @@ export const PLATE_SIM_FEATURES = [
   { name: "collision belt", color: "#ffffff", note: "continent pressed into continent" },
   { name: "hotspot", color: "#22e3d0", note: "fixed plume under the plates" },
   { name: "volcanic islands", color: "#2f9e8f", note: "built by a hotspot or an arc" },
-  { name: "other plate boundary", color: "#8a8f98", note: "plates sliding past, or quiet" },
+  { name: "transform boundary", color: "#4ddb6a", note: "plates sliding past each other" },
+  {
+    name: "other plate boundary",
+    color: "#8a8f98",
+    note: "plates barely moving against each other",
+  },
 ] as const;
 export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
 
@@ -672,17 +677,22 @@ export function createPlateSim(level: number): PlateSim {
     const nearestSlot = uint(0).toVar();
     const secondWeight = float(-1).toVar();
     const secondSlot = uint(0).toVar();
+    const nearestSite = vec3(0).toVar();
+    const secondSite = vec3(0).toVar();
     const total = float(1e-20).toVar();
     const blended = vec4(0).toVar();
     for (const candidate of cells) {
       If(candidate.weight.greaterThan(nearestWeight), () => {
         secondWeight.assign(nearestWeight);
         secondSlot.assign(nearestSlot);
+        secondSite.assign(nearestSite);
         nearestWeight.assign(candidate.weight);
         nearestSlot.assign(candidate.slot);
+        nearestSite.assign(candidate.site);
       }).ElseIf(candidate.weight.greaterThan(secondWeight), () => {
         secondWeight.assign(candidate.weight);
         secondSlot.assign(candidate.slot);
+        secondSite.assign(candidate.site);
       });
       total.addAssign(candidate.weight);
       blended.addAssign(crustRead[0].element(candidate.slot).mul(candidate.weight));
@@ -768,6 +778,7 @@ export function createPlateSim(level: number): PlateSim {
       collision,
       hotspotColor,
       islandColor,
+      transformColor,
       boundaryColor,
     ] = PLATE_SIM_FEATURES.map((feature) => hex(feature.color));
     const tag = tagRead[0].element(shown).toVar();
@@ -776,11 +787,29 @@ export function createPlateSim(level: number): PlateSim {
     const strength = clamp(squeezed.mul(1.6).add(0.25), 0, 1);
     const features = select(land, rgb(0x3d3c39), rgb(0x12151b)).toVar();
     // A line wherever the two nearest cells belong to different plates.
-    const edge = restRead[0]
-      .element(secondSlot)
-      .w.notEqual(restRead[0].element(nearestSlot).w)
-      .and(secondWeight.greaterThan(nearestWeight.mul(0.6)));
-    features.assign(select(edge, boundaryColor, features));
+    const plateHere = restRead[0].element(nearestSlot).w.toVar();
+    const plateThere = restRead[0].element(secondSlot).w.toVar();
+    const edge = plateThere
+      .notEqual(plateHere)
+      .and(secondWeight.greaterThan(nearestWeight.mul(0.45)));
+    // How the two plates move against each other at this point: across the
+    // boundary (closing or parting) or along it (sliding past).
+    const slip = cross(
+      plateInfo
+        .element(plateRow(max(plateHere, 1)).add(uint(1)))
+        .xyz.sub(plateInfo.element(plateRow(max(plateThere, 1)).add(uint(1))).xyz),
+      direction,
+    ).toVar();
+    const acrossEdge = secondSite.sub(nearestSite).toVar();
+    const across = dot(slip, acrossEdge.div(max(length(acrossEdge), 1e-6)))
+      .abs()
+      .toVar();
+    const along = length(slip).mul(length(slip)).sub(across.mul(across)).max(0).sqrt();
+    // A transform: clearly moving, and mostly sideways.
+    const sliding = length(slip)
+      .greaterThan(PLATE_SIM_MAX_RATE * 0.12)
+      .and(along.greaterThan(across.mul(1.5)));
+    features.assign(select(edge, select(sliding, transformColor, boundaryColor), features));
     features.assign(select(crustKind.equal(2), islandColor, features));
     features.assign(select(cause.equal(1), mix(features, collision, strength), features));
     features.assign(select(cause.equal(2), mix(features, continentalArc, strength), features));
