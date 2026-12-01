@@ -70,26 +70,21 @@ A step is one compute pass over all cells. A cell looks at the parcel it holds a
 
 | What it finds | What happened | Result |
 |---|---|---|
-| Nothing, with two plates in sight | A gap between the plates | New sea floor if they are really parting (see below) |
+| Nothing, with two plates in sight | The plates have parted here | New sea floor: hot, high, age zero |
 | One plate's parcels | Ordinary drift | The nearest one moves in |
 | Parcels of two plates | The plates overlap | The more buoyant stays; the other is subducted |
 
 Neighbours come from `hexNeighbor`, and cell centres from `hexCenter`, so there are no lookup tables: the whole state is two small buffers per cell.
 
-### Gaps that are not rifts
+### Sediment: narrow seas fill, coasts grow shelves
 
-A gap between two plates does not always mean they are parting. Plates that slide past each other, or sit still side by side, have ragged edges, and those leave gaps a cell wide. Filling every gap with sea floor puts a one-cell moat between continents that are touching.
+Plates that slide past each other, or sit still side by side, have ragged edges, and those open gaps a cell wide. Every gap becomes sea floor, so two continents that are touching can end up with a one-cell sea between them. What removes it is the same thing that removes it on a real planet: it fills with sediment.
 
-So a gap cell first measures how fast the two plates are actually moving apart across it:
+- **Enclosed water fills up.** A cell of sea with continent on four or more of its six sides catches sediment and rises, faster the more shut in it is. Once it clears sea level it is continent. At the default erosion rate a one-cell seam takes a few tens of millions of years to close.
+- **A rift that keeps opening wins.** Its middle is soon more than a cell from either shore, has no land beside it, and stays sea. So slow or stalled rifts heal into land, and active ones become oceans.
+- **Quiet coasts grow a shelf.** Sea floor beside a continent is built up to just below sea level, the next cell out a step deeper, and so on until it meets the ordinary sea floor. `shelf width (km)` sets how far that takes. No shelf forms where a plate is going under: the squeeze marks an active margin, and those drop straight into deep water.
 
-| Parting? | What is around | Result |
-|---|---|---|
-| No | Any sea floor in sight | Closed with the nearest sea floor |
-| No | Only land | Closed with the land next door |
-| Yes | Only continent, not yet thinned | The continent stretches into a low rift valley |
-| Yes | Otherwise | New sea floor |
-
-A continent therefore stretches by a cell before it breaks, and sea appears only where plates are really pulling apart. A lone cell of sea shut in by continent on five sides or more silts up and joins it.
+Both follow the `erosion` slider: more erosion means more sediment, so seams close sooner and shelves build faster.
 
 ### Docking
 
@@ -141,7 +136,8 @@ The `geology` folder changes these while the simulation runs:
 | mountain building | How fast squeezed continent rises |
 | crumple depth (km) | How far inland the squeeze reaches before fading by about two thirds |
 | island arcs | How fast volcanoes build above a sinking plate |
-| erosion | How fast mountains wear down, and lone islands drown |
+| erosion | How fast mountains wear down, islands drown, enclosed seas fill and shelves build |
+| shelf width (km) | How far a shelf reaches from a quiet coast; 0 for none |
 | hotspots | How many are active, 0 to 12 |
 | hotspot strength | How fast a hotspot builds |
 
@@ -161,7 +157,7 @@ Plates are few, so they live on the CPU: a rotation and a spin each, uploaded ev
 ## What this is not
 
 - **Not a physical model.** Plates are rigid and their motion is chosen at random, not driven by slab pull or mantle flow. The rules above are bookkeeping that produces the right kinds of features.
-- **Continents are not conserved exactly.** Rift valleys, silted-up inlets and welded island arcs add continent, and a continent overridden before it docks loses some. In the latest test run continental area grew from 30% to about 40% over 450 million years.
+- **Continents are not conserved exactly.** Silted-up seas and welded island arcs add continent, and a continent overridden before it docks loses some. In the latest test run continental area went from 30% to 26% over 450 million years.
 - **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.
 - **Hotspots are fixed forever.** They do not drift, flare up or die.
 - **No climate.** The *terrain* view colours land by height and latitude only.

@@ -71,10 +71,10 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
 const PLANET_RADIUS_KM = 6371;
 /** Squeeze (0..1) is stored in the same number as land (0 or 1), scaled by this. */
 const STRESS_SCALE = 0.45;
-/** A stretched continent breaks, and sea floor forms, once it is thinner than this. */
-const RIFT_FLOOR = 0.04;
-/** Extra height lost by continent stretched at full speed. */
-const RIFT_THINNING = 0.1;
+/** Depth of the shallow end of a continental shelf (sea level is 0). */
+const SHELF_TOP = -0.04;
+/** How much faster than erosion wears mountains it fills enclosed water. */
+const SEDIMENT_FILL = 6;
 /** How high a volcanic island builds (continents sit at about 0.1 and up). */
 const ISLAND_HEIGHT = 0.09;
 
@@ -87,6 +87,8 @@ export type PlateSimParams = {
   arcRate: number;
   /** Share of a mountain's height above the plains lost per million years. */
   erosionRate: number;
+  /** Width of the shallow shelf sediment builds off a quiet coast, in km. 0 for none. */
+  shelfWidthKm: number;
   /** Number of hotspots, 0 to 12. */
   hotspots: number;
   /** Height gained per million years by sea floor over a hotspot. */
@@ -98,6 +100,7 @@ export const DEFAULT_PARAMS: PlateSimParams = {
   crumpleDepthKm: 900,
   arcRate: 0.06,
   erosionRate: 0.004,
+  shelfWidthKm: 300,
   hotspots: 5,
   hotspotRate: 0.12,
 };
@@ -304,11 +307,16 @@ export function createPlateSim(level: number): PlateSim {
   // Crustal grain about 500 km across, whatever the level.
   const grainFrequency = (PLANET_RADIUS_KM / 500) * 1.0;
   const SEA_CARRY = Math.exp(-cellKm / 250);
+  // Depth gained per cell going out across the shelf: from the shelf top down
+  // to the deep sea floor over the shelf's width.
+  const shelfStep = (widthKm: number) =>
+    widthKm <= 0 ? 10 : ((0.6 + SHELF_TOP) * cellKm) / widthKm;
 
   const mountainRate = uniform(DEFAULT_PARAMS.mountainRate);
   const arcRate = uniform(DEFAULT_PARAMS.arcRate);
   const erosionRate = uniform(DEFAULT_PARAMS.erosionRate);
   const hotspotRate = uniform(DEFAULT_PARAMS.hotspotRate);
+  const shelfDrop = uniform(shelfStep(DEFAULT_PARAMS.shelfWidthKm));
   const landCarry = uniform(Math.exp(-cellKm / DEFAULT_PARAMS.crumpleDepthKm));
   const years = uniform(0);
   const view = uniform(0, "int");
@@ -353,9 +361,6 @@ export function createPlateSim(level: number): PlateSim {
     const underPlate = float(0).toVar();
     // For telling a parted boundary from a pinhole inside one plate.
     const strangers = float(0).toVar();
-    const strangerPlate = float(0).toVar();
-    const nearestSeaGap = float(1e9).toVar();
-    const nearestSea = vec4(0).toVar();
     const nearestGap = float(1e9).toVar();
     const nearestCrust = vec4(0).toVar();
 
@@ -377,11 +382,6 @@ export function createPlateSim(level: number): PlateSim {
         const gap = dot(offset, offset).toVar();
         If(rest.w.notEqual(home), () => {
           strangers.assign(1);
-          strangerPlate.assign(rest.w);
-        });
-        If(crust.y.lessThan(0.5).and(gap.lessThan(nearestSeaGap)), () => {
-          nearestSeaGap.assign(gap);
-          nearestSea.assign(crust);
         });
         If(gap.lessThan(nearestGap), () => {
           nearestGap.assign(gap);
@@ -552,58 +552,10 @@ export function createPlateSim(level: number): PlateSim {
         tagWrite[1].element(slot).assign(0);
       })
       .Else(() => {
-        // A gap between two plates. Are they really parting, and how fast?
-        const towardStranger = vec3(0).toVar();
-        for (const parcel of seen) {
-          const side = select(
-            parcel.plate.equal(strangerPlate),
-            float(1),
-            select(parcel.plate.equal(home), float(-1), float(0)),
-          );
-          towardStranger.addAssign(parcel.at.sub(center).mul(side));
-        }
-        const homeSpin = plateInfo.element(plateRow(max(home, 1)).add(uint(1))).xyz;
-        const strangerSpin = plateInfo.element(plateRow(max(strangerPlate, 1)).add(uint(1))).xyz;
-        const opening = clamp(
-          dot(
-            cross(strangerSpin.sub(homeSpin), center),
-            towardStranger.div(max(length(towardStranger), 1e-6)),
-          ).div(PLATE_SIM_MAX_RATE),
-          0,
-          1,
-        ).toVar();
-        // With any sea floor in sight the gap is at a coast or in an ocean, and
-        // closing it with land would make continents grow along every
-        // sliding margin. Only a gap walled in by land is closed with land.
-        const seaInSight = nearestSeaGap.lessThan(1e8);
-        const filler = select(seaInSight, nearestSea, nearestCrust).toVar();
-        const besideContinent = seaInSight.not().and(floor(nearestCrust.y.add(0.25)).equal(1));
+        // The plates have parted: new sea floor, hot and high.
         restWrite[1].element(slot).assign(freshRest);
+        crustWrite[1].element(slot).assign(vec4(RIDGE_HEIGHT, 0, 1, 0));
         tagWrite[1].element(slot).assign(0);
-        If(opening.lessThan(0.04), () => {
-          // Not parting: plates sliding past or sitting still leave gaps a
-          // cell wide just from their ragged edges. Close it with the crust
-          // next door, or abutting continents would have a moat between them.
-          crustWrite[1].element(slot).assign(filler);
-        })
-          .ElseIf(besideContinent.and(nearestCrust.x.greaterThan(RIFT_FLOOR)), () => {
-            // A continent being pulled apart stretches and thins before it
-            // breaks: a rift valley first, and sea only once it has thinned out.
-            crustWrite[1]
-              .element(slot)
-              .assign(
-                vec4(
-                  min(nearestCrust.x.sub(opening.mul(RIFT_THINNING)), RIFT_FLOOR * 0.75),
-                  nearestCrust.y,
-                  max(nearestCrust.z, 0.35),
-                  nearestCrust.w,
-                ),
-              );
-          })
-          .Else(() => {
-            // The plates have parted: new sea floor, hot and high.
-            crustWrite[1].element(slot).assign(vec4(RIDGE_HEIGHT, 0, 1, 0));
-          });
       });
   }).setName(`plateSimMove${level}`);
 
@@ -625,6 +577,7 @@ export function createPlateSim(level: number): PlateSim {
     const around = float(0).toVar();
     const count = float(0).toVar();
     const spread = float(0).toVar();
+    const highest = float(-10).toVar();
     const continents = float(0).toVar();
     const spreadTag = float(0).toVar();
     const tag = tagRead[1].element(slot).toVar();
@@ -633,6 +586,7 @@ export function createPlateSim(level: number): PlateSim {
       If(neighbour.z.equal(1), () => {
         const theirSlot = slotOfCell(neighbour).toVar();
         const theirs = crustRead[1].element(theirSlot).toVar();
+        highest.assign(max(highest, min(theirs.x, SHELF_TOP)));
         const theirKind = floor(theirs.y.add(0.25)).toVar();
         const theirLand = select(theirKind.greaterThan(0.5), float(1), float(0)).toVar();
         If(theirKind.equal(1), () => {
@@ -697,9 +651,8 @@ export function createPlateSim(level: number): PlateSim {
           .mul(0.4)
           .mul(max(float(1).sub(elevation.div(0.6)), 0)),
       );
-      // Mountains slump into the land beside them and wear down. Low ground is
-      // left alone, so a rift valley stays thin until it breaks.
-      If(count.greaterThan(0).and(elevation.greaterThan(0.1)), () => {
+      // Mountains slump into the land beside them and wear down.
+      If(count.greaterThan(0), () => {
         elevation.addAssign(
           around
             .div(count)
@@ -740,13 +693,26 @@ export function createPlateSim(level: number): PlateSim {
         // Sea floor cools, shrinks and sinks as it ages, unless something is
         // building on it.
         const settled = float(RIDGE_HEIGHT).sub(float(0.55).mul(float(1).sub(exp(age.div(-70)))));
-        const building = clamp(stress.mul(3).add(plume.mul(3)), 0, 1);
+        // Sediment washed off the land builds a shelf: shallow beside the
+        // coast, each cell further out a step deeper, until it meets the
+        // ordinary sea floor. Not where a plate is going under: a trench
+        // swallows what reaches it.
+        const apron = highest.sub(shelfDrop);
+        const shelved = apron.greaterThan(settled).and(stress.lessThan(0.1));
+        // Water nearly shut in by continent (a narrow rift, an inlet) catches
+        // far more: it fills right up, and in time becomes land. A rift that
+        // keeps opening outruns this and becomes a sea.
+        const enclosed = max(continents.sub(3), 0).div(3).toVar();
+        const building = clamp(stress.mul(3).add(plume.mul(3)).add(enclosed.mul(3)), 0, 1);
+        const target = select(shelved, apron, settled);
+        const pace = select(shelved, erosionRate.mul(10), float(0.06));
         elevation.addAssign(
-          settled
+          target
             .sub(elevation)
-            .mul(min(years.mul(0.06), 1))
+            .mul(min(years.mul(pace), 1))
             .mul(building.oneMinus()),
         );
+        elevation.addAssign(enclosed.mul(erosionRate).mul(SEDIMENT_FILL).mul(years));
         // Volcanoes above the sinking plate: an arc of islands, not a wall.
         const volcano = stress
           .mul(arcRate)
@@ -755,14 +721,10 @@ export function createPlateSim(level: number): PlateSim {
         const eruption = volcano.add(plume.mul(hotspotRate).mul(years));
         elevation.addAssign(eruption);
         heat.assign(min(heat.add(eruption.mul(6)), max(heat, 0.9)));
-        // What has built up above the waves is an island.
+        // What has built up above the waves is land: part of the continent
+        // if it silted up between continents, otherwise an island.
         If(elevation.greaterThan(0.02), () => {
-          kind.assign(2);
-        });
-        // A single cell of sea shut in by continent silts up and joins it.
-        If(continents.greaterThan(4.5), () => {
-          kind.assign(1);
-          elevation.assign(0.06);
+          kind.assign(select(enclosed.greaterThan(0), float(1), float(2)));
         });
       });
     heat.assign(max(heat, plume.mul(0.8)));
@@ -853,7 +815,11 @@ export function createPlateSim(level: number): PlateSim {
       rgb(0xf2f5f8),
       smoothstep(-0.04, 0.04, elevation.sub(snowLine)),
     );
-    const sea = mix(rgb(0x3f8fc9), rgb(0x0a2452), smoothstep(0.2, 0.85, elevation.negate()));
+    const sea = mix(
+      mix(rgb(0x7fd0e6), rgb(0x3f8fc9), smoothstep(0.03, 0.2, elevation.negate())),
+      rgb(0x0a2452),
+      smoothstep(0.2, 0.85, elevation.negate()),
+    );
     const terrain = select(land, ground, sea.add(glow.mul(0.6)));
 
     const h = uint(plate).mul(uint(747796405)).add(uint(2891336453)).toVar();
@@ -1119,6 +1085,7 @@ export function createPlateSim(level: number): PlateSim {
       arcRate.value = params.arcRate;
       erosionRate.value = params.erosionRate;
       hotspotRate.value = params.hotspotRate;
+      shelfDrop.value = shelfStep(params.shelfWidthKm);
       landCarry.value = Math.exp(-cellKm / Math.max(params.crumpleDepthKm, 1));
       for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++)
         hotspotData[h * 4 + 3] = h < params.hotspots ? 1 : 0;

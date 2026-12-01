@@ -155,10 +155,35 @@ function Planet({
     sim.setJitter(jitter);
   }, [sim, view, jitter]);
 
-  const { mountainRate, crumpleDepthKm, arcRate, erosionRate, hotspots, hotspotRate } = params;
+  const {
+    mountainRate,
+    crumpleDepthKm,
+    arcRate,
+    erosionRate,
+    shelfWidthKm,
+    hotspots,
+    hotspotRate,
+  } = params;
   useEffect(() => {
-    sim.setParams({ mountainRate, crumpleDepthKm, arcRate, erosionRate, hotspots, hotspotRate });
-  }, [sim, mountainRate, crumpleDepthKm, arcRate, erosionRate, hotspots, hotspotRate]);
+    sim.setParams({
+      mountainRate,
+      crumpleDepthKm,
+      arcRate,
+      erosionRate,
+      shelfWidthKm,
+      hotspots,
+      hotspotRate,
+    });
+  }, [
+    sim,
+    mountainRate,
+    crumpleDepthKm,
+    arcRate,
+    erosionRate,
+    shelfWidthKm,
+    hotspots,
+    hotspotRate,
+  ]);
 
   // Read every frame by the loop below, so changing them does not restart it.
   const live = useRef({ speed, paused });
@@ -263,6 +288,13 @@ export default function PlateTectonicsScene() {
           step: 0.0005,
           label: "erosion",
         },
+        shelfWidthKm: {
+          value: DEFAULT_PARAMS.shelfWidthKm,
+          min: 0,
+          max: 1500,
+          step: 25,
+          label: "shelf width (km)",
+        },
         hotspots: { value: DEFAULT_PARAMS.hotspots, min: 0, max: 12, step: 1 },
         hotspotRate: {
           value: DEFAULT_PARAMS.hotspotRate,
@@ -299,6 +331,7 @@ export default function PlateTectonicsScene() {
             crumpleDepthKm: controls.crumpleDepthKm,
             arcRate: controls.arcRate,
             erosionRate: controls.erosionRate,
+            shelfWidthKm: controls.shelfWidthKm,
             hotspots: controls.hotspots,
             hotspotRate: controls.hotspotRate,
           }}
