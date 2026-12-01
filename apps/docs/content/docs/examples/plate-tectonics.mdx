@@ -19,6 +19,8 @@ The [Tectonic Planet](/examples/tectonic-planet) example takes one snapshot of s
 - **continents that run into each other** pile up, then weld and move on as one;
 - now and then a large plate **rifts in two**, and a new ocean opens along the tear.
 
+- over a **hotspot**, volcanoes build and are carried away as a chain of islands.
+
 The default *crust* view shows bare rock. New crust glows red and darkens as it cools, so spreading ridges are bright seams with dark, old sea floor on either side. The *age* view shows the same thing as a map: bands every 20 million years, running parallel to the ridge that made them.
 
 Time is in millions of years. `million years / s` sets how fast it runs.
@@ -53,13 +55,37 @@ A parcel that carries its exact rest position cannot drift. Wherever it is store
 
 Continental crust is light and always stays on top of sea floor. Between two plates of the same kind, one is the upper plate along the whole boundary. That is decided per plate, not per cell: decided per cell, the two plates would interleave and shred each other.
 
-How hard the lower plate is being pushed under is the speed at which the two plates close, measured across the boundary. That sets how fast the upper plate rises:
+### Squeeze, mountains and island arcs
 
-| Under | Over | Rises |
-|---|---|---|
-| Continent | Continent | Fast: the crust has nowhere to go |
-| Sea floor | Continent | A coastal range |
-| Sea floor | Sea floor | An island arc, which becomes new continent once it clears the sea |
+Where plates overlap, the upper plate is being squeezed. How hard is the speed at which the two plates close, measured across the boundary, and it is strongest when continent meets continent. That number is stored with the parcel, and the ageing pass does two things with it.
+
+**It spreads.** Each step a parcel takes on the squeeze of its neighbours on the same plate, a little weakened. Through continent it carries far, so a collision crumples a wide belt and not just the edge. Through sea floor it carries only a couple of hundred kilometres. Once nothing feeds it, squeeze relaxes in about ten million years. The *stress* view shows it.
+
+**It lifts.** What the squeeze builds depends on what it is acting on:
+
+| Squeezed crust | Result |
+|---|---|
+| Continent | Mountains, rising more slowly as they near their limit |
+| Sea floor above a sinking plate | Volcanoes. Where they clear the sea they become land: an island arc |
+
+Neither comes out as a uniform wall. Each parcel has a "grain", a noise value looked up at its rest position, which makes some places rise more than others. Because it is tied to the rest position it travels with the plate. On sea floor it leaves gaps, so an arc is a chain of islands.
+
+### Hotspots
+
+A hotspot is a fixed point in space where the mantle wells up. The plates slide over it. Sea floor passing over one is built up into a volcano and glows; once the plate has carried it away, a lone island with nothing holding it up wears down and drowns. The result is a chain of islands trailing away from the hotspot, youngest at the hot end, like Hawaii.
+
+### Tuning
+
+The `geology` folder changes these while the simulation runs:
+
+| Slider | What it changes |
+|---|---|
+| mountain building | How fast squeezed continent rises |
+| crumple depth (km) | How far inland the squeeze reaches before fading by about two thirds |
+| island arcs | How fast volcanoes build above a sinking plate |
+| erosion | How fast mountains wear down, and lone islands drown |
+| hotspots | How many are active, 0 to 12 |
+| hotspot strength | How fast a hotspot builds |
 
 ### Ageing
 
@@ -78,6 +104,7 @@ Plates are few, so they live on the CPU: a rotation and a spin each, uploaded ev
 
 - **Not a physical model.** Plates are rigid and their motion is chosen at random, not driven by slab pull or mantle flow. The rules above are bookkeeping that produces the right kinds of features.
 - **Continents are not conserved exactly.** A continent overridden by another is lost before the weld takes hold, and island arcs add some back. In test runs continental area drifted from 30% to roughly 20–25% over 400 million years.
-- **Mountains are modest.** Uplift and erosion rates are our own guesses and ranges come out lower than the ridges and trenches would suggest.
+- **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.
+- **Hotspots are fixed forever.** They do not drift, flare up or die.
 - **No climate.** The *terrain* view colours land by height and latitude only.
 - **Not yet connected to [Tectonic Earth](/examples/tectonic-earth)**, which still builds its terrain from the one-shot simulation.

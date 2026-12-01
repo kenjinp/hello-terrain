@@ -2,8 +2,10 @@
 
 import { ExamplesCanvas, useExamplesCanvas } from "@/components/ExamplesCanvas";
 import {
+  DEFAULT_PARAMS,
   PLATE_SIM_VIEWS,
   createPlateSim,
+  type PlateSimParams,
   type PlateSimStatus,
   type PlateSimView,
 } from "@/examples/hex/hexPlateSim";
@@ -11,7 +13,7 @@ import { DEBUG_MONO_FONT } from "@/lib/debug-overlay";
 import { hexCellCount } from "@hello-terrain/hex";
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
-import { button, useControls, useCreateStore } from "leva";
+import { button, folder, useControls, useCreateStore } from "leva";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 
@@ -23,6 +25,7 @@ const VIEW_NOTES: Record<PlateSimView, string> = {
   plates: "one colour per plate, darker where it is sea floor",
   age: "sea floor age: red is new, blue is old, bands every 20 million years",
   elevation: "height above and below sea level",
+  stress: "where the crust is being squeezed by a plate pushing in",
 };
 
 function Hud({
@@ -96,6 +99,7 @@ function Planet({
   paused,
   view,
   jitter,
+  params,
   onReport,
 }: {
   level: number;
@@ -106,6 +110,7 @@ function Planet({
   paused: boolean;
   view: PlateSimView;
   jitter: boolean;
+  params: PlateSimParams;
   onReport: (report: Report | null) => void;
 }) {
   const renderer = useThree((state) => state.renderer) as unknown as WebGPURenderer;
@@ -116,6 +121,11 @@ function Planet({
     sim.setView(view);
     sim.setJitter(jitter);
   }, [sim, view, jitter]);
+
+  const { mountainRate, crumpleDepthKm, arcRate, erosionRate, hotspots, hotspotRate } = params;
+  useEffect(() => {
+    sim.setParams({ mountainRate, crumpleDepthKm, arcRate, erosionRate, hotspots, hotspotRate });
+  }, [sim, mountainRate, crumpleDepthKm, arcRate, erosionRate, hotspots, hotspotRate]);
 
   // Read every frame by the loop below, so changing them does not restart it.
   const live = useRef({ speed, paused });
@@ -191,6 +201,44 @@ export default function PlateTectonicsScene() {
       plates: { value: 10, min: 2, max: 32, step: 1 },
       land: { value: 0.3, min: 0.05, max: 0.7, step: 0.05, label: "starting continent" },
       jitter: { value: true, label: "jitter cells" },
+      geology: folder({
+        mountainRate: {
+          value: DEFAULT_PARAMS.mountainRate,
+          min: 0,
+          max: 0.3,
+          step: 0.005,
+          label: "mountain building",
+        },
+        crumpleDepthKm: {
+          value: DEFAULT_PARAMS.crumpleDepthKm,
+          min: 100,
+          max: 4000,
+          step: 50,
+          label: "crumple depth (km)",
+        },
+        arcRate: {
+          value: DEFAULT_PARAMS.arcRate,
+          min: 0,
+          max: 0.3,
+          step: 0.005,
+          label: "island arcs",
+        },
+        erosionRate: {
+          value: DEFAULT_PARAMS.erosionRate,
+          min: 0,
+          max: 0.03,
+          step: 0.0005,
+          label: "erosion",
+        },
+        hotspots: { value: DEFAULT_PARAMS.hotspots, min: 0, max: 12, step: 1 },
+        hotspotRate: {
+          value: DEFAULT_PARAMS.hotspotRate,
+          min: 0,
+          max: 0.5,
+          step: 0.01,
+          label: "hotspot strength",
+        },
+      }),
     },
     { store },
   );
@@ -213,6 +261,14 @@ export default function PlateTectonicsScene() {
           paused={controls.paused}
           view={view}
           jitter={controls.jitter}
+          params={{
+            mountainRate: controls.mountainRate,
+            crumpleDepthKm: controls.crumpleDepthKm,
+            arcRate: controls.arcRate,
+            erosionRate: controls.erosionRate,
+            hotspots: controls.hotspots,
+            hotspotRate: controls.hotspotRate,
+          }}
           onReport={setReport}
         />
         <OrbitControls makeDefault enablePan={false} minDistance={1.1} maxDistance={8} />
