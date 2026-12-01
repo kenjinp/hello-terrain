@@ -1,0 +1,88 @@
+---
+title: Tectonic Earth
+description: An Earth-sized planet shaped by a plate simulation and noise, from orbit down to walking on the ground
+---
+
+import TectonicEarthScene from "@/examples/TectonicEarthScene"
+
+<div className="h-[640px] rounded overflow-hidden">
+<TectonicEarthScene />
+</div>
+
+## Overview
+
+The [Tectonic Planet](/examples/tectonic-planet) example produces a map: one elevation, one temperature and one rainfall per hex cell. This example turns that map into ground. The planet has Earth's radius (6,371 km), and you can come down from orbit to eye height anywhere on it.
+
+Two things work together:
+
+- **The simulation decides what is where.** It runs once, in compute shaders on the [`@hello-terrain/hex`](/docs/hex) grid, and says where the continents and oceans are, how high each plate sits, and where plate boundaries are being squeezed, pulled or sheared. At the default level its cells are about 44 km apart.
+- **Noise decides what it looks like up close.** Seventeen octaves, from swells 1,600 km long down to bumps 24 m across. How much of each kind of noise a place gets depends on what the simulation says about it.
+
+Switch cameras with the buttons or the `V` key:
+
+| Camera | Controls |
+|---|---|
+| **Orbit** | Drag to turn, scroll to zoom. Slows down as you approach the ground. |
+| **Fly** | Click to grab the mouse. WASD to move, Space and C for up and down, Q and E to roll, Shift to boost. Speed scales with altitude. |
+| **Walk** | Click to grab the mouse. WASD to walk, Shift to run. You are set down on the ground below wherever the camera was. |
+
+Fly to where you want to be, then switch to walk. Press **new planet** for another world.
+
+## From the simulation to a height
+
+Every vertex of the terrain asks the simulation four things about its position: the plate elevation, the distance to the nearest plate boundary, and that boundary's pressure and shear. The answers are blended between the three cells around the vertex, so there are no steps at cell edges.
+
+```ts
+const surface = tectonics.sampleSurface(direction); // (elevation, cells to boundary, pressure, shear)
+```
+
+Before looking anything up, the position is bent by some low-frequency noise. Without that, coastlines and plate borders would follow the straight edges of the hex cells.
+
+### Mountains where the crust is under stress
+
+A place gets mountains when two things are true: a stressed boundary is close, and the ground is already high.
+
+```ts
+// closing boundaries build the most, sliding ones less, parting ones least
+const stress = max(pressure, 0) + 0.6 * shear + 0.3 * max(-pressure, 0);
+// fades with distance from the boundary: `belt width` in kilometres
+const belt = exp(-((boundaryKm / beltWidthKm) ** 2));
+const orogeny = clamp(stress * belt, 0, 1.3) * smoothstep(0.02, 0.5, elevation);
+```
+
+`orogeny` then scales a ridged noise whose largest features are 50 km across, which is roughly how far apart the ridges of a real range are. The same value roughens the hills. So a collision between two continents raises a wide, high, jagged belt; a quiet plate interior is rolling country; and an ocean plate diving under a continent gives a range a little way inland, because that is where the simulation put the high ground.
+
+The *stress* view shows the boundaries the mountains come from. Compare it with *terrain*.
+
+### Three bands of noise
+
+| Band | Largest feature | What it does |
+|---|---|---|
+| Swells | 1,600 km | Gentle rise and fall of whole regions |
+| Ridges | 50 km | Mountain ranges, scaled by `orogeny` |
+| Hills | 25 km | Rolling ground everywhere, rougher near stressed boundaries |
+
+Each band continues down to the finest octave, losing about half its height each time the features halve in size.
+
+### From space to the ground
+
+A tile seen from orbit has vertices hundreds of kilometres apart. It cannot represent a 5 km ridge, and trying would give noise that shimmers. So each tile only adds the octaves it can draw: an octave fades in as its features grow from two to four vertices across. As you descend, tiles split, and the next octaves appear.
+
+Ridge noise is never negative, so an octave that is left out is replaced by its average value. Otherwise distant tiles would sit lower than near ones and the ground would step at every tile edge.
+
+Far from the camera the mesh is too coarse to draw a coastline, so the colour is worked out per pixel there from the broad octaves, and blends into the mesh's real height within 400 km.
+
+## Colour
+
+Colour starts from the simulation's biome for the place (from its temperature and rainfall) and is then corrected for the real height of the ground: it gets 6.5 °C colder per kilometre climbed, so ranges rise through forest into bare rock and snow. Steep slopes are rock. Warm coasts have beaches.
+
+The sea is part of the terrain mesh, flattened to a surface, and coloured by the depth of the sea floor.
+
+## Limits
+
+- **Finest detail is about 14 m** between vertices at the default `maxLevel` of 14. At Earth's radius, 32-bit floats resolve about half a metre, so going much finer shows as jitter. Walking is at eye height over fairly coarse ground.
+- **No erosion.** Mountains are noise shaped by tectonics; there are no river valleys.
+- **Basins below sea level are drawn as sea**, so a low inland basin shows as a lake at sea level. Small ones also appear where three plates meet (see the Tectonic Planet page).
+- **Walking on water.** The walk camera stands on the sea surface.
+- **The climate is the simulation's**, at 44 km resolution. Only temperature is refined by the real height; rainfall is not.
+- **Regenerating** runs the whole simulation again, and the terrain is rebuilt when it finishes.

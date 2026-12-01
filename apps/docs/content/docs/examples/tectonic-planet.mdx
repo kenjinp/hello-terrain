@@ -15,6 +15,8 @@ A planet built the way Andy Gainey's [Procedural Planet Generation](https://expe
 
 The original runs on the CPU over a subdivided icosahedron. Here every stage is a WebGPU compute shader over the [`@hello-terrain/hex`](/docs/hex) grid, and no stage uses a neighbour table: wherever a cell needs its neighbours, the shader calls `hexNeighbor`.
 
+For the same simulation driving real terrain you can fly down to and walk on, see [Tectonic Earth](/examples/tectonic-earth).
+
 Press **new planet** for another seed. The buttons switch between views of each stage, and the panel below them shows how long each stage took on your GPU.
 
 ## The stages

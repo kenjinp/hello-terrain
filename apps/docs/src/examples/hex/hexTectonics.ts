@@ -5,6 +5,7 @@ import {
   hexCenter,
   hexBorderUV,
   hexLocateUV,
+  hexTriadUV,
   hexNeighbor,
   octEncode,
 } from "@hello-terrain/hex/tsl";
@@ -22,6 +23,7 @@ import {
   dot,
   exp,
   float,
+  floor,
   fwidth,
   instanceIndex,
   int,
@@ -112,6 +114,17 @@ export type Tectonics = {
   bytes: number;
   /** Assign to a material's `colorNode` on a unit sphere at the origin. */
   colorNode: Node;
+  /** The same colours for any unit direction node, e.g. on a terrain mesh. */
+  createColorNode: (direction: Node) => Node;
+  /** Angle between neighbouring cell centres, in radians (on average). */
+  cellAngle: number;
+  /**
+   * (elevation, cells to the nearest boundary, pressure, shear) at a unit
+   * direction, blended between the three cells around it. Call inside a `Fn`.
+   */
+  sampleSurface: (direction: Node) => Node;
+  /** (heat in the air, moisture in the air, rainfall, temperature), likewise. */
+  sampleClimate: (direction: Node) => Node;
   setView: (view: TectonicsView) => void;
   /**
    * Run every stage. `pause` is awaited between chunks of work so the page
@@ -150,6 +163,38 @@ function randomDirection(random: () => number): [number, number, number] {
 /** Default number of climate passes: enough for the air to settle. */
 export function defaultClimatePasses(level: number): number {
   return 3 * 2 ** level;
+}
+
+const rgb = (hex: number) =>
+  vec3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
+const pick = (value: Node, threshold: number, below: Node, above: Node) =>
+  select(value.lessThan(threshold), below, above);
+
+/**
+ * Lowland biome colour from temperature (-2/3..1, 0 = freezing) and moisture
+ * (0..1). The article gives the idea but no thresholds; these are ours.
+ */
+export function tectonicBiomeColor(temperature: Node, moisture: Node): Node {
+  const hot = pick(moisture, 0.2, rgb(0xdcbf7c), pick(moisture, 0.5, rgb(0xb0aa55), rgb(0x1f6b33)));
+  const mild = pick(
+    moisture,
+    0.15,
+    rgb(0xd3bd88),
+    pick(moisture, 0.45, rgb(0x86a94f), rgb(0x3d7a3a)),
+  );
+  const cool = pick(
+    moisture,
+    0.15,
+    rgb(0xa9a66a),
+    pick(moisture, 0.5, rgb(0x4d7550), rgb(0x355e45)),
+  );
+  const frozen = pick(moisture, 0.12, rgb(0x9aa58a), rgb(0xeef3f7));
+  return pick(
+    temperature,
+    0,
+    frozen,
+    pick(temperature, 0.35, cool, pick(temperature, 0.7, mild, hot)),
+  );
 }
 
 export function createTectonics(level: number): Tectonics {
@@ -545,136 +590,130 @@ export function createTectonics(level: number): Tectonics {
 
   // --- Stage 7: colours -----------------------------------------------------
 
-  const colorNode = Fn(() => {
-    const direction = normalize(positionLocal).toVar();
+  const createColorNode = (where: Node) =>
+    Fn(() => {
+      const direction = normalize(where).toVar();
+      const uv = octEncode(direction).toVar();
+      const footprint = max(length(fwidth(direction)), float(1e-6)).toVar();
+      const cell = hexLocateUV(uv, int(level)).toVar();
+      const slot = slotOfCell(cell).toVar();
+      const plate = plateRead.element(slot).bitAnd(plateMask).toVar();
+      const surface = surfaceRead.element(slot).toVar();
+      const climate = climateRead[0].element(slot).toVar();
+      const wind = windRead.element(slot).toVar();
+      const elevation = surface.x;
+      const temperature = climate.w;
+      const moisture = climate.z;
+      const land = elevation.greaterThan(0);
+      const lowland = tectonicBiomeColor(temperature, moisture);
+      const peaks = select(
+        temperature.lessThan(0.15).or(moisture.greaterThan(0.5)),
+        rgb(0xf2f4f7),
+        rgb(0x8a7f74),
+      );
+      const ground = mix(lowland, peaks, smoothstep(0.55, 0.7, elevation));
+      const sea = mix(rgb(0x3a7fc4), rgb(0x0b2a5c), clamp(elevation.negate().mul(1.4), 0, 1));
+      const water = select(temperature.lessThan(-0.05), rgb(0xdfe9f5), sea);
+      const biomes = select(land, ground.mul(elevation.mul(0.25).add(0.9)), water);
+
+      // Plates: a stable colour each, darker for oceanic plates.
+      const h = plate.mul(uint(747796405)).add(uint(2891336453)).toVar();
+      h.assign(h.bitXor(h.shiftRight(uint(16))).mul(uint(0x7feb352d)));
+      h.assign(h.bitXor(h.shiftRight(uint(15))).mul(uint(0x846ca68b)));
+      h.assign(h.bitXor(h.shiftRight(uint(16))));
+      const plateColor = vec3(
+        float(h.bitAnd(uint(255))),
+        float(h.shiftRight(uint(8)).bitAnd(uint(255))),
+        float(h.shiftRight(uint(16)).bitAnd(uint(255))),
+      )
+        .div(255)
+        .mul(0.7)
+        .add(0.25)
+        .toVar();
+      const oceanic = plateInfo.element(
+        max(plate, uint(1)).sub(uint(1)).mul(uint(2)).add(uint(1)),
+      ).w;
+      const plates = plateColor.mul(select(oceanic.greaterThan(0.5), float(0.55), float(1)));
+
+      // Stress along the boundaries: red closing, blue opening, green sliding.
+      const onBoundary = surface.y.lessThan(0.5);
+      const stressColor = vec3(
+        clamp(surface.z, 0, 1),
+        clamp(surface.w, 0, 1),
+        clamp(surface.z.negate(), 0, 1),
+      )
+        .mul(0.85)
+        .add(0.15);
+      const stress = select(onBoundary, stressColor, plates.mul(0.3));
+
+      const height = select(
+        land,
+        mix(rgb(0x2f6b3a), rgb(0xf4efe6), clamp(elevation.mul(1.2), 0, 1)),
+        mix(rgb(0x4f93d6), rgb(0x06163a), clamp(elevation.negate().mul(1.3), 0, 1)),
+      );
+
+      // Air: brightness is speed, hue is heading (east red, north green).
+      const east = normalize(cross(vec3(0, 0, 1), direction).add(vec3(1e-5, 0, 0)));
+      const north = cross(direction, east);
+      const speed = clamp(length(wind.xyz), 0, 1);
+      const heading = wind.xyz.div(max(length(wind.xyz), 1e-4));
+      const air = vec3(
+        dot(heading, east).mul(0.5).add(0.5),
+        dot(heading, north).mul(0.5).add(0.5),
+        float(1).sub(dot(heading, east).mul(0.5).add(0.5)),
+      ).mul(speed.mul(0.85).add(0.1));
+
+      // The article's ramp: blue, pale blue at freezing, yellow, red.
+      const heatMap = select(
+        temperature.lessThan(0),
+        mix(rgb(0x1c3fb0), rgb(0xcfe6ff), clamp(temperature.add(2 / 3).mul(1.5), 0, 1)),
+        mix(rgb(0xffe94a), rgb(0xd62a1a), clamp(temperature, 0, 1)),
+      );
+      const wet = mix(rgb(0xd8c9a0), rgb(0x1560a8), clamp(moisture, 0, 1));
+      const wetMap = select(land, wet, wet.mul(0.45));
+
+      const color = biomes.toVar();
+      color.assign(select(view.equal(1), plates, color));
+      color.assign(select(view.equal(2), stress, color));
+      color.assign(select(view.equal(3), height, color));
+      color.assign(select(view.equal(4), air, color));
+      color.assign(select(view.equal(5), heatMap, color));
+      color.assign(select(view.equal(6), wetMap, color));
+      // Nothing generated yet.
+      color.assign(select(plate.equal(uint(0)), vec3(0.08, 0.1, 0.15), color));
+
+      // Cell outlines, faded out once cells shrink to a few pixels.
+      const cellPixels = float(1 / n).div(footprint);
+      const inset = float(1)
+        .sub(hexBorderUV(uv, int(level)))
+        .div(n);
+      const line = float(1).sub(smoothstep(footprint.mul(0.5), footprint, inset));
+      color.mulAssign(float(1).sub(line.mul(0.3).mul(smoothstep(float(8), float(20), cellPixels))));
+
+      const light = normalize(vec3(0.5, -0.6, 0.65));
+      return color.mul(max(direction.dot(light), float(0)).mul(0.4).add(0.65));
+    })();
+  const colorNode = createColorNode(positionLocal);
+
+  /** Blend a per-cell buffer between the three cells around a point. */
+  const triadSample = (buffer: Node, direction: Node) => {
     const uv = octEncode(direction).toVar();
-    const footprint = max(length(fwidth(direction)), float(1e-6)).toVar();
-    const cell = hexLocateUV(uv, int(level)).toVar();
-    const slot = slotOfCell(cell).toVar();
-    const plate = plateRead.element(slot).bitAnd(plateMask).toVar();
-    const surface = surfaceRead.element(slot).toVar();
-    const climate = climateRead[0].element(slot).toVar();
-    const wind = windRead.element(slot).toVar();
-    const elevation = surface.x;
-    const temperature = climate.w;
-    const moisture = climate.z;
-    const land = elevation.greaterThan(0);
-    const rgb = (hex: number) =>
-      vec3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
-    const pick = (value: Node, a: number, lowColor: Node, highColor: Node) =>
-      select(value.lessThan(a), lowColor, highColor);
-
-    // Biomes. The article gives the idea but no thresholds; these are ours.
-    const hot = pick(
-      moisture,
-      0.2,
-      rgb(0xdcbf7c),
-      pick(moisture, 0.5, rgb(0xb0aa55), rgb(0x1f6b33)),
-    );
-    const mild = pick(
-      moisture,
-      0.15,
-      rgb(0xd3bd88),
-      pick(moisture, 0.45, rgb(0x86a94f), rgb(0x3d7a3a)),
-    );
-    const cool = pick(
-      moisture,
-      0.15,
-      rgb(0xa9a66a),
-      pick(moisture, 0.5, rgb(0x4d7550), rgb(0x355e45)),
-    );
-    const frozen = pick(moisture, 0.12, rgb(0x9aa58a), rgb(0xeef3f7));
-    const lowland = pick(
-      temperature,
-      0,
-      frozen,
-      pick(temperature, 0.35, cool, pick(temperature, 0.7, mild, hot)),
-    );
-    const peaks = select(
-      temperature.lessThan(0.15).or(moisture.greaterThan(0.5)),
-      rgb(0xf2f4f7),
-      rgb(0x8a7f74),
-    );
-    const ground = mix(lowland, peaks, smoothstep(0.55, 0.7, elevation));
-    const sea = mix(rgb(0x3a7fc4), rgb(0x0b2a5c), clamp(elevation.negate().mul(1.4), 0, 1));
-    const water = select(temperature.lessThan(-0.05), rgb(0xdfe9f5), sea);
-    const biomes = select(land, ground.mul(elevation.mul(0.25).add(0.9)), water);
-
-    // Plates: a stable colour each, darker for oceanic plates.
-    const h = plate.mul(uint(747796405)).add(uint(2891336453)).toVar();
-    h.assign(h.bitXor(h.shiftRight(uint(16))).mul(uint(0x7feb352d)));
-    h.assign(h.bitXor(h.shiftRight(uint(15))).mul(uint(0x846ca68b)));
-    h.assign(h.bitXor(h.shiftRight(uint(16))));
-    const plateColor = vec3(
-      float(h.bitAnd(uint(255))),
-      float(h.shiftRight(uint(8)).bitAnd(uint(255))),
-      float(h.shiftRight(uint(16)).bitAnd(uint(255))),
-    )
-      .div(255)
-      .mul(0.7)
-      .add(0.25)
-      .toVar();
-    const oceanic = plateInfo.element(max(plate, uint(1)).sub(uint(1)).mul(uint(2)).add(uint(1))).w;
-    const plates = plateColor.mul(select(oceanic.greaterThan(0.5), float(0.55), float(1)));
-
-    // Stress along the boundaries: red closing, blue opening, green sliding.
-    const onBoundary = surface.y.lessThan(0.5);
-    const stressColor = vec3(
-      clamp(surface.z, 0, 1),
-      clamp(surface.w, 0, 1),
-      clamp(surface.z.negate(), 0, 1),
-    )
-      .mul(0.85)
-      .add(0.15);
-    const stress = select(onBoundary, stressColor, plates.mul(0.3));
-
-    const height = select(
-      land,
-      mix(rgb(0x2f6b3a), rgb(0xf4efe6), clamp(elevation.mul(1.2), 0, 1)),
-      mix(rgb(0x4f93d6), rgb(0x06163a), clamp(elevation.negate().mul(1.3), 0, 1)),
-    );
-
-    // Air: brightness is speed, hue is heading (east red, north green).
-    const east = normalize(cross(vec3(0, 0, 1), direction).add(vec3(1e-5, 0, 0)));
-    const north = cross(direction, east);
-    const speed = clamp(length(wind.xyz), 0, 1);
-    const heading = wind.xyz.div(max(length(wind.xyz), 1e-4));
-    const air = vec3(
-      dot(heading, east).mul(0.5).add(0.5),
-      dot(heading, north).mul(0.5).add(0.5),
-      float(1).sub(dot(heading, east).mul(0.5).add(0.5)),
-    ).mul(speed.mul(0.85).add(0.1));
-
-    // The article's ramp: blue, pale blue at freezing, yellow, red.
-    const heatMap = select(
-      temperature.lessThan(0),
-      mix(rgb(0x1c3fb0), rgb(0xcfe6ff), clamp(temperature.add(2 / 3).mul(1.5), 0, 1)),
-      mix(rgb(0xffe94a), rgb(0xd62a1a), clamp(temperature, 0, 1)),
-    );
-    const wet = mix(rgb(0xd8c9a0), rgb(0x1560a8), clamp(moisture, 0, 1));
-    const wetMap = select(land, wet, wet.mul(0.45));
-
-    const color = biomes.toVar();
-    color.assign(select(view.equal(1), plates, color));
-    color.assign(select(view.equal(2), stress, color));
-    color.assign(select(view.equal(3), height, color));
-    color.assign(select(view.equal(4), air, color));
-    color.assign(select(view.equal(5), heatMap, color));
-    color.assign(select(view.equal(6), wetMap, color));
-    // Nothing generated yet.
-    color.assign(select(plate.equal(uint(0)), vec3(0.08, 0.1, 0.15), color));
-
-    // Cell outlines, faded out once cells shrink to a few pixels.
-    const cellPixels = float(1 / n).div(footprint);
-    const inset = float(1)
-      .sub(hexBorderUV(uv, int(level)))
-      .div(n);
-    const line = float(1).sub(smoothstep(footprint.mul(0.5), footprint, inset));
-    color.mulAssign(float(1).sub(line.mul(0.3).mul(smoothstep(float(8), float(20), cellPixels))));
-
-    const light = normalize(vec3(0.5, -0.6, 0.65));
-    return color.mul(max(direction.dot(light), float(0)).mul(0.4).add(0.65));
-  })();
+    const q = abs(uv.x).mul(n).toVar();
+    const r = abs(uv.y).mul(n).toVar();
+    const fx = q.sub(min(floor(q), n - 1)).toVar();
+    const fy = r.sub(min(floor(r), n - 1)).toVar();
+    const upper = fx.add(fy).greaterThanEqual(1);
+    const { a, b, c } = hexTriadUV(uv, int(level));
+    // Barycentric weights in the lattice triangle the point falls in.
+    const wa = select(upper, fx.add(fy).sub(1), float(1).sub(fx).sub(fy));
+    const wb = select(upper, float(1).sub(fy), fx);
+    const wc = select(upper, float(1).sub(fx), fy);
+    return buffer
+      .element(slotOfCell(a))
+      .mul(wa)
+      .add(buffer.element(slotOfCell(b)).mul(wb))
+      .add(buffer.element(slotOfCell(c)).mul(wc));
+  };
 
   // --- Driver ---------------------------------------------------------------
 
@@ -802,6 +841,10 @@ export function createTectonics(level: number): Tectonics {
       slotCount * 16 * 5 +
       (plateMaxSteps + NEAR_MAX_STEPS) * 4,
     colorNode,
+    createColorNode,
+    cellAngle,
+    sampleSurface: (direction) => triadSample(surfaceRead, direction),
+    sampleClimate: (direction) => triadSample(climateRead[0], direction),
     setView(name) {
       view.value = TECTONICS_VIEWS.indexOf(name);
     },
