@@ -1,0 +1,124 @@
+import type { Node, WebGPURenderer } from "three/webgpu";
+
+export type PlateSimParams = {
+  /** Height gained per million years by fully squeezed continent. */
+  mountainRate: number;
+  /** How far inland the squeeze reaches before it has faded by about two thirds, in km. */
+  crumpleDepthKm: number;
+  /** Height gained per million years by sea floor above a subducting plate. */
+  arcRate: number;
+  /** Share of a mountain's height above the plains lost per million years. */
+  erosionRate: number;
+  /** Width of the shallow shelf sediment builds off a quiet coast, in km. 0 for none. */
+  shelfWidthKm: number;
+  /** Number of hotspots, 0 to 12. */
+  hotspots: number;
+  /** Height gained per million years by sea floor over a hotspot. */
+  hotspotRate: number;
+};
+
+export const DEFAULT_PARAMS: PlateSimParams = {
+  mountainRate: 0.05,
+  crumpleDepthKm: 900,
+  arcRate: 0.06,
+  erosionRate: 0.004,
+  shelfWidthKm: 300,
+  hotspots: 5,
+  hotspotRate: 0.12,
+};
+
+export const PLATE_SIM_VIEWS = [
+  "crust",
+  "terrain",
+  "plates",
+  "age",
+  "elevation",
+  "stress",
+  "features",
+  "land",
+] as const;
+export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
+
+/** Colours of the features view, for drawing a legend. */
+export const PLATE_SIM_FEATURES = [
+  { name: "spreading ridge", color: "#ff3b1f", note: "sea floor less than 6 million years old" },
+  { name: "subduction front", color: "#b04cff", note: "where sea floor is going under right now" },
+  { name: "continental arc", color: "#ff9d2e", note: "sea floor sinking under a continent" },
+  { name: "island arc", color: "#ffe14a", note: "sea floor sinking under sea floor" },
+  { name: "collision belt", color: "#ffffff", note: "continent pressed into continent" },
+  { name: "hotspot", color: "#22e3d0", note: "fixed plume under the plates" },
+  { name: "volcanic islands", color: "#2f9e8f", note: "built by a hotspot or an arc" },
+  { name: "transform boundary", color: "#4ddb6a", note: "plates sliding past each other" },
+  {
+    name: "other plate boundary",
+    color: "#8a8f98",
+    note: "plates barely moving against each other",
+  },
+] as const;
+
+export type PlateSimOptions = {
+  plates: number;
+  /** Share of the surface that starts as continent, 0 to 1. */
+  land: number;
+  seed: number;
+};
+
+export type PlateSimStatus = {
+  /** Simulated time, in millions of years. */
+  time: number;
+  plates: number;
+  steps: number;
+  /** Share of the surface that is continental crust, 0 to 1 (updated now and then). */
+  land: number;
+};
+
+export type PlateSim = {
+  level: number;
+  bytes: number;
+  colorNode: Node;
+  setView: (view: PlateSimView) => void;
+  setJitter: (on: boolean) => void;
+  /** Change how the crust responds. Takes effect from the next step. */
+  setParams: (params: Partial<PlateSimParams>) => void;
+  reset: (options: PlateSimOptions) => void;
+  /** Advance by `years` million years, in as many steps as stability needs. */
+  advance: (renderer: WebGPURenderer, years: number) => void;
+  /**
+   * Read the plate statistics back and let plates react: weld when their
+   * continents collide, pick new headings, split, retire. Resolves when
+   * done; call it every so often, one call at a time.
+   */
+  reorganise: (renderer: WebGPURenderer) => Promise<void>;
+  status: () => PlateSimStatus;
+  dispose: () => void;
+};
+
+/** One rigid plate. Plates are few, so they live on the CPU. */
+export type Plate = {
+  active: boolean;
+  /** Rotation from rest positions to where the plate is now (x, y, z, w). */
+  rotation: [number, number, number, number];
+  /** Angular velocity, radians per million years. */
+  spin: [number, number, number];
+  /** Rate the plate was given; it is re-aimed once collisions have slowed it well below. */
+  cruise: number;
+  /** A rest position somewhere inside the plate, used to aim splits. */
+  anchor: [number, number, number];
+};
+
+/** The simulation's bookkeeping between steps. */
+export type Clock = {
+  /** Simulated time, in millions of years. */
+  time: number;
+  steps: number;
+  landShare: number;
+  /** When the next rift and the next change of course are due. */
+  nextSplit: number;
+  nextTurn: number;
+  /** Per-plate counter totals at the last readback, and the step it was taken at. */
+  lastCounters: Float64Array;
+  stepsAtLastRead: number;
+};
+
+/** A random number source that `reset` can reseed in place. */
+export type Dice = { next: () => number };

@@ -158,6 +158,23 @@ Plates are few, so they live on the CPU: a rotation and a spin each, uploaded ev
 - **Changing course.** Every so often one plate picks a new heading.
 - **Retiring.** A plate that has been swallowed whole frees its slot.
 
+## How the code is organised
+
+The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sits in one place, and each rule is a function of it in its own file:
+
+| Where | What |
+|---|---|
+| `world.ts` | The shared state: the grid, the GPU buffers, the uniforms |
+| `crust.ts` | How a parcel of crust is packed into those buffers |
+| `systems/` | The three compute passes: `moveCrust`, `ageCrust`, `splitPlate` |
+| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `hotspots`, `relief`, `mountains`, `islands`, `seaFloor` |
+| `plates/` | What the plates do, on the CPU: `motion`, `census`, `welding`, `wandering`, `rifting` |
+| `views/` | Turning the state into colours: one function per view |
+| `initialState.ts` | Laying out a new planet |
+| `index.ts` | Wiring only |
+
+The behaviours are separate files but not separate passes. Each is a function that adds its part to a pass while the shader is being built, so a step is still two passes over the grid however many rules there are.
+
 ## What this is not
 
 - **Not a physical model.** Plates are rigid and their motion is chosen at random, not driven by slab pull or mantle flow. The rules above are bookkeeping that produces the right kinds of features.

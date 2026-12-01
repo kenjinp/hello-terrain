@@ -1,0 +1,87 @@
+import {
+  If,
+  atomicAdd,
+  clamp,
+  cross,
+  dot,
+  float,
+  length,
+  max,
+  select,
+  uint,
+  vec4,
+} from "three/tsl";
+import type { Node } from "three/webgpu";
+import { PLATE_SIM_MAX_RATE } from "../constants";
+import {
+  CAUSE_COLLISION,
+  isLand,
+  kindOf,
+  packKind,
+  plateRank,
+  squeezeOf,
+  turnBack,
+} from "../crust";
+import type { World } from "../world";
+import { type Arrival, facingFrom } from "./arrivals";
+
+/**
+ * Docking: land that runs into a bigger body of land on another plate does
+ * not plough through it. It sticks, and from then on belongs to that plate.
+ *
+ * This is how islands and slivers of continent end up plastered along a
+ * continent's edge instead of cutting a channel through it. Which body is
+ * bigger is judged locally, by counting each plate's land parcels in sight.
+ */
+export function dock(world: World, center: Node, arrival: Arrival) {
+  If(isLand(arrival.crust.y), () => {
+    const myPlate = arrival.rest.w;
+    const otherPlate = float(0).toVar();
+    for (const parcel of arrival.seen) {
+      If(parcel.land.greaterThan(0.5).and(parcel.plate.notEqual(myPlate)), () => {
+        otherPlate.assign(parcel.plate);
+      });
+    }
+    If(otherPlate.greaterThan(0.5), () => {
+      const mine = float(0).toVar();
+      const theirs = float(0).toVar();
+      for (const parcel of arrival.seen) {
+        mine.addAssign(select(parcel.plate.equal(myPlate), parcel.land, float(0)));
+        theirs.addAssign(select(parcel.plate.equal(otherPlate), parcel.land, float(0)));
+      }
+      // From their parcels towards mine.
+      const facing = facingFrom(arrival.seen, center, myPlate, otherPlate);
+      const closing = dot(
+        cross(world.plateSpin(otherPlate).sub(world.plateSpin(myPlate)), center),
+        facing.div(max(length(facing), 1e-6)),
+      )
+        .div(PLATE_SIM_MAX_RATE)
+        .toVar();
+      const outnumbered = theirs
+        .greaterThan(mine)
+        .or(theirs.equal(mine).and(plateRank(otherPlate).greaterThan(plateRank(myPlate))));
+      If(closing.greaterThan(0.05).and(theirs.greaterThan(1.5)).and(outnumbered), () => {
+        const otherRotation = world.plateRotation(otherPlate);
+        // A real landmass arriving counts towards welding the two plates;
+        // an island or a sliver does not stop a plate.
+        If(mine.greaterThan(2.5), () => {
+          atomicAdd(world.counters.node.element(world.counterRow(myPlate)), uint(1));
+          atomicAdd(world.counters.node.element(world.counterRow(otherPlate)), uint(1));
+        });
+        // Same place, new plate: the rest position is worked out afresh.
+        arrival.rest.assign(vec4(turnBack(otherRotation, arrival.at), otherPlate));
+        // The join is squeezed like any other collision.
+        const docked = kindOf(arrival.crust.y);
+        arrival.crust.y.assign(
+          packKind(docked, max(squeezeOf(arrival.crust.y), clamp(closing, 0, 1))),
+        );
+        arrival.tag.assign(
+          vec4(
+            CAUSE_COLLISION + 0.5,
+            turnBack(otherRotation, facing.div(max(length(facing), 1e-6))),
+          ),
+        );
+      });
+    });
+  });
+}
