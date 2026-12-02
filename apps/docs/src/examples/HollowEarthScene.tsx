@@ -46,7 +46,6 @@ import { Terrain, useTerrain, type TerrainNodes } from "@hello-terrain/react";
 import {
   createCubeSphereTopology,
   quadtreeUpdate,
-  terrainFieldUpdate,
   type LodCriteria,
   type UpdateParams,
 } from "@hello-terrain/three";
@@ -285,12 +284,6 @@ function HollowEarthSceneImpl({
     const lod: LodCriteria = { mode: "distance", distanceFactor: quality.lodDistanceFactor };
     terrain.graph.set(quadtreeUpdate, (prev: UpdateParams) => ({ ...prev, ...lod }));
   }, [terrain.graph, quality.lodDistanceFactor]);
-
-  // The elevation here depends on nothing but position, so tiles only need
-  // recomputing when the quadtree's leaves change — not on every camera move.
-  useEffect(() => {
-    terrain.graph.set(terrainFieldUpdate, "leafChange");
-  }, [terrain.graph]);
 
   const terrainColor = useMemo(
     () =>

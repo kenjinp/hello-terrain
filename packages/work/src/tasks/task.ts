@@ -1,6 +1,6 @@
 import { CacheStrategy, Lane } from "../types";
 import { createNodeId } from "../utils";
-import type { Task, TaskCompute, TaskOptions } from "./task.types";
+import type { Task, TaskCompute, TaskEquals, TaskOptions } from "./task.types";
 import { TASK_DEF } from "./task.types";
 
 /**
@@ -82,6 +82,16 @@ export function task<
      */
     cache(cache: CacheStrategy) {
       options.cache = cache;
+      return ref;
+    },
+
+    /**
+     * Specifies how this task's output is compared with its previous output.
+     * @param equals - Comparison function, or `false` to always count as changed.
+     * @returns The same task ref (fluent API).
+     */
+    equals(equals: TaskEquals<Out> | false) {
+      options.equals = equals;
       return ref;
     },
 

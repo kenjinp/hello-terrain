@@ -2,7 +2,7 @@ import type { TaskRef } from "@hello-terrain/work";
 import { task } from "@hello-terrain/work";
 import { WebGPURenderer } from "three/webgpu";
 import { compileComputePipeline, type ComputePipeline } from "../gpu/compute";
-import { innerTileSegments, terrainFieldUpdate } from "./params";
+import { innerTileSegments } from "./params";
 import { leafGpuBufferTask } from "./quadtree.task";
 import { terrainFieldStageTask } from "./terrain-field.task";
 import {
@@ -17,33 +17,6 @@ import {
  */
 export const { compile: compileComputeTask, execute: executeComputeTask } =
   createComputePipelineTasks(terrainFieldStageTask);
-
-type LeafSnapshot = { data: Int32Array; count: number };
-
-function createLeafSnapshot(): LeafSnapshot {
-  return { data: new Int32Array(0), count: -1 };
-}
-
-function leafSnapshotMatches(
-  snapshot: LeafSnapshot,
-  data: ArrayLike<number>,
-  count: number,
-): boolean {
-  if (snapshot.count !== count) return false;
-  const length = count * 4;
-  const previous = snapshot.data;
-  for (let i = 0; i < length; i += 1) {
-    if (previous[i] !== data[i]) return false;
-  }
-  return true;
-}
-
-function storeLeafSnapshot(snapshot: LeafSnapshot, data: ArrayLike<number>, count: number) {
-  const length = count * 4;
-  if (snapshot.data.length < length) snapshot.data = new Int32Array(length);
-  for (let i = 0; i < length; i += 1) snapshot.data[i] = data[i];
-  snapshot.count = count;
-}
 
 /**
  * Factory for user-extensible pipelines.
@@ -76,41 +49,25 @@ export function createComputePipelineTasks(leafStageTask: TaskRef<ComputePipelin
     const pipeline = get(leafStageTask);
     const edgeVertexCount = get(innerTileSegments) + 3;
     const boundsContext = get(tileBoundsContextTask);
-    return work(() => ({
-      ...compileComputePipeline(pipeline, edgeVertexCount, {
+    return work(() =>
+      compileComputePipeline(pipeline, edgeVertexCount, {
         preferSingleKernelWhenPossible: false,
         midPipelineExecute: (renderer, instanceCount) => {
           runTileBoundsReduction(renderer, boundsContext, instanceCount);
         },
       }),
-      // The leaf set the fields were last computed for. It lives with the
-      // compiled pipeline, so anything that changes what the pipeline would
-      // produce (stages, resolution, storage) starts from a clean slate.
-      computedLeaves: createLeafSnapshot(),
-    }));
+    );
   }).displayName("compileComputeTask");
 
   const execute = task<{ renderer: WebGPURenderer }>((get, work, { resources }) => {
-    const { execute: run, computedLeaves } = get(compile);
+    const { execute: run } = get(compile);
     const leafState = get(leafGpuBufferTask);
-    const skipUnchanged = get(terrainFieldUpdate) === "leafChange";
-    return work(() => {
-      const renderer = resources?.renderer;
-      if (!renderer) return () => {};
-      // The quadtree is re-evaluated whenever the camera moves, but the set
-      // of leaves it settles on changes far less often. With
-      // `terrainFieldUpdate: "leafChange"` every tile's fields are taken to be
-      // a pure function of its leaf, so when the set is unchanged the textures
-      // already hold the answer and the whole pipeline can be skipped.
-      if (skipUnchanged && leafSnapshotMatches(computedLeaves, leafState.data, leafState.count)) {
-        return;
-      }
-      run(renderer, leafState.count);
-      storeLeafSnapshot(computedLeaves, leafState.data, leafState.count);
-    });
+    return work(() => (resources?.renderer ? run(resources.renderer, leafState.count) : () => {}));
   })
     .displayName("executeComputeTask")
-    .lane("gpu");
+    .lane("gpu")
+    // Run for its effect on the GPU; it has no output to compare.
+    .equals(false);
 
   return { compile, execute };
 }
@@ -122,4 +79,7 @@ export const tileBoundsReductionTask = task<{ renderer: WebGPURenderer }>((get, 
   return work((): TileBoundsContext => boundsContext);
 })
   .displayName("tileBoundsReductionTask")
-  .lane("gpu");
+  .lane("gpu")
+  // The same context object every run; what changed is the GPU buffer behind
+  // it, each time the compute pipeline ran.
+  .equals(false);
