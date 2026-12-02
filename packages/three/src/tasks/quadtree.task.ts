@@ -3,15 +3,7 @@ import { createLeafStorage } from "../gpu/leafStorage";
 import type { LeafSet } from "../quadtree";
 import { createFlatTopology, createState, update } from "../quadtree";
 import type { QuadtreeConfigState } from "./graph.types";
-import {
-  elevationScale,
-  maxLevel,
-  maxNodes,
-  origin,
-  quadtreeUpdate,
-  rootSize,
-  topology,
-} from "./params";
+import { elevationScale, maxLevel, maxNodes, origin, quadtreeUpdate, rootSize, topology } from "./params";
 import { terrainQueryTask } from "./terrain-query.task";
 
 /**
@@ -59,9 +51,7 @@ export const quadtreeUpdateTask = task((get, work) => {
   // places each tile's bounding sphere at its own readback elevation range,
   // so no global camera offset is needed.
   quadtreeUpdateConfig.tileElevationRange = (tile, out) => {
-    if (
-      !cache.getTileElevationRange(tile.space, tile.level, tile.x, tile.y, elevationRangeScratch)
-    ) {
+    if (!cache.getTileElevationRange(tile.space, tile.level, tile.x, tile.y, elevationRangeScratch)) {
       return false;
     }
     out.min = elevationRangeScratch.min * elevationScaleValue;
