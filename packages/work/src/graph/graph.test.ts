@@ -1159,3 +1159,208 @@ describe("graph()", () => {
     });
   });
 });
+
+describe("graph() change guarding", () => {
+  it("does not recompute downstream tasks when an upstream task's output is unchanged", async () => {
+    const g = graph();
+    const p = param(1).displayName("p");
+    let callsParity = 0;
+    let callsDownstream = 0;
+
+    // Recomputes whenever `p` changes, but its output only changes with p's parity.
+    const parity = task((get, work) => {
+      const value = get(p);
+      return work(() => {
+        callsParity += 1;
+        return value % 2;
+      });
+    }).displayName("parity");
+
+    const downstream = task((get, work) => {
+      const value = get(parity);
+      return work(() => {
+        callsDownstream += 1;
+        return value === 0 ? "even" : "odd";
+      });
+    }).displayName("downstream");
+
+    g.add(downstream);
+    await g.run({ targets: [downstream] });
+    expect(callsParity).toBe(1);
+    expect(callsDownstream).toBe(1);
+
+    g.set(p, 3); // still odd
+    await g.run({ targets: [downstream] });
+    expect(callsParity).toBe(2);
+    expect(callsDownstream).toBe(1);
+    expect(g.get(downstream)).toBe("odd");
+
+    g.set(p, 4); // now even
+    await g.run({ targets: [downstream] });
+    expect(callsParity).toBe(3);
+    expect(callsDownstream).toBe(2);
+    expect(g.get(downstream)).toBe("even");
+  });
+
+  it("stops at the unchanged task even when the change is several tasks upstream", async () => {
+    const g = graph();
+    const p = param(1).displayName("p");
+    let callsC = 0;
+
+    const a = task((get, work) => {
+      const value = get(p);
+      return work(() => value);
+    }).displayName("a");
+    const b = task((get, work) => {
+      const value = get(a);
+      return work(() => Math.min(value, 10));
+    }).displayName("b");
+    const c = task((get, work) => {
+      const value = get(b);
+      return work(() => {
+        callsC += 1;
+        return value;
+      });
+    }).displayName("c");
+
+    g.add(c);
+    g.set(p, 20);
+    await g.run({ targets: [c] });
+    expect(callsC).toBe(1);
+
+    g.set(p, 30); // a changes, b stays 10
+    await g.run({ targets: [c] });
+    expect(callsC).toBe(1);
+
+    g.set(p, 5);
+    await g.run({ targets: [c] });
+    expect(callsC).toBe(2);
+    expect(g.get(c)).toBe(5);
+  });
+
+  it("treats returning `prev` from work() as unchanged", async () => {
+    const g = graph();
+    const p = param(1).displayName("p");
+    let callsDownstream = 0;
+
+    const stable = task((get, work) => {
+      get(p);
+      return work((prev?: { tag: string }) => prev ?? { tag: "stable" });
+    }).displayName("stable");
+    const downstream = task((get, work) => {
+      const value = get(stable);
+      return work(() => {
+        callsDownstream += 1;
+        return value.tag;
+      });
+    }).displayName("downstream");
+
+    g.add(downstream);
+    await g.run({ targets: [downstream] });
+    g.set(p, 2);
+    await g.run({ targets: [downstream] });
+    expect(callsDownstream).toBe(1);
+  });
+
+  it("lets a task that mutates its output in place opt out with equals(false)", async () => {
+    const g = graph();
+    const p = param(1).displayName("p");
+    const shared = { value: 0 };
+    let callsDownstream = 0;
+
+    const mutating = task((get, work) => {
+      const value = get(p);
+      return work(() => {
+        shared.value = value;
+        return shared;
+      });
+    })
+      .displayName("mutating")
+      .equals(false);
+    const downstream = task((get, work) => {
+      const box = get(mutating);
+      return work(() => {
+        callsDownstream += 1;
+        return box.value;
+      });
+    }).displayName("downstream");
+
+    g.add(downstream);
+    await g.run({ targets: [downstream] });
+    g.set(p, 2);
+    await g.run({ targets: [downstream] });
+    expect(callsDownstream).toBe(2);
+    expect(g.get(downstream)).toBe(2);
+  });
+
+  it("supports a custom equals()", async () => {
+    const g = graph();
+    const p = param(1).displayName("p");
+    let callsDownstream = 0;
+
+    const pair = task((get, work) => {
+      const value = get(p);
+      return work(() => ({ bucket: Math.floor(value / 10) }));
+    })
+      .displayName("pair")
+      .equals((previous, next) => previous.bucket === next.bucket);
+    const downstream = task((get, work) => {
+      const value = get(pair);
+      return work(() => {
+        callsDownstream += 1;
+        return value.bucket;
+      });
+    }).displayName("downstream");
+
+    g.add(downstream);
+    await g.run({ targets: [downstream] });
+    g.set(p, 7);
+    await g.run({ targets: [downstream] });
+    expect(callsDownstream).toBe(1);
+    g.set(p, 12);
+    await g.run({ targets: [downstream] });
+    expect(callsDownstream).toBe(2);
+  });
+
+  it("ignores graph.set() with an identical value", async () => {
+    const g = graph();
+    const p = param(1).displayName("p");
+    let calls = 0;
+    const a = task((get, work) => {
+      const value = get(p);
+      return work(() => {
+        calls += 1;
+        return value;
+      });
+    }).displayName("a");
+
+    g.add(a);
+    await g.run({ targets: [a] });
+    g.set(p, 1);
+    await g.run({ targets: [a] });
+    expect(calls).toBe(1);
+  });
+
+  it("treats an updater callback as a change even when it returns the same object", async () => {
+    const g = graph();
+    const p = param({ x: 1 }).displayName("p");
+    let calls = 0;
+    const a = task((get, work) => {
+      const value = get(p);
+      return work(() => {
+        calls += 1;
+        return value.x;
+      });
+    }).displayName("a");
+
+    g.add(a);
+    await g.run({ targets: [a] });
+    g.set(p, (prev) => {
+      prev.x = 2;
+      return prev;
+    });
+    await g.run({ targets: [a] });
+    expect(calls).toBe(2);
+    expect(g.get(a)).toBe(2);
+  });
+});

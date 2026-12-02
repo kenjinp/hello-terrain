@@ -65,7 +65,9 @@ export function createComputePipelineTasks(leafStageTask: TaskRef<ComputePipelin
     return work(() => (resources?.renderer ? run(resources.renderer, leafState.count) : () => {}));
   })
     .displayName("executeComputeTask")
-    .lane("gpu");
+    .lane("gpu")
+    // Run for its effect on the GPU; it has no output to compare.
+    .equals(false);
 
   return { compile, execute };
 }
@@ -77,4 +79,7 @@ export const tileBoundsReductionTask = task<{ renderer: WebGPURenderer }>((get, 
   return work((): TileBoundsContext => boundsContext);
 })
   .displayName("tileBoundsReductionTask")
-  .lane("gpu");
+  .lane("gpu")
+  // The same context object every run; what changed is the GPU buffer behind
+  // it, each time the compute pipeline ran.
+  .equals(false);

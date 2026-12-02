@@ -68,7 +68,11 @@ export const quadtreeUpdateTask = task((get, work) => {
     );
     return outLeaves;
   });
-}).displayName("quadtreeUpdateTask");
+})
+  .displayName("quadtreeUpdateTask")
+  // Returns the quadtree's own leaf set, refined in place: the same object
+  // every run, whatever happened to its contents.
+  .equals(false);
 
 /**
  * Creates the GPU storage buffer objects. Recreated when maxNodes changes.
@@ -82,21 +86,52 @@ export const leafStorageTask = task((get, work) => {
   return work(() => createLeafStorage(maxNodesVal));
 }).displayName("leafStorageTask");
 
+type LeafGpuBuffer = {
+  count: number;
+  data: ReturnType<typeof createLeafStorage>["data"];
+  attribute: ReturnType<typeof createLeafStorage>["attribute"];
+  node: ReturnType<typeof createLeafStorage>["node"];
+};
+
+/**
+ * Copies the quadtree's leaves into GPU storage.
+ *
+ * The quadtree is re-evaluated whenever the camera moves, but the leaves it
+ * settles on change far less often. When they are the same as the ones
+ * already in the buffer this returns its previous value, so nothing that
+ * depends on the leaves (the field compute pipeline above all) is re-run.
+ */
 export const leafGpuBufferTask = task((get, work) => {
   const leafSet = get(quadtreeUpdateTask);
   const leafStorage = get(leafStorageTask);
-  return work(() => {
-    const bufferCapacity = leafStorage.data.length / 4;
+  return work((prev?: LeafGpuBuffer): LeafGpuBuffer => {
+    const data = leafStorage.data;
+    const bufferCapacity = data.length / 4;
     const leafCount = Math.min(leafSet.count, bufferCapacity);
+    let changed = !prev || prev.data !== data || prev.count !== leafCount;
     for (let i = 0; i < leafCount; i += 1) {
       const offset = i * 4;
-      leafStorage.data[offset] = leafSet.level[i] ?? 0;
-      leafStorage.data[offset + 1] = leafSet.x[i] ?? 0;
-      leafStorage.data[offset + 2] = leafSet.y[i] ?? 0;
+      const level = leafSet.level[i] ?? 0;
+      const x = leafSet.x[i] ?? 0;
+      const y = leafSet.y[i] ?? 0;
       // Slot 3 carries the surface space/face index (0 for flat surfaces,
       // 0..5 for cube-sphere faces). Consumed by the sphere position assembly.
-      leafStorage.data[offset + 3] = leafSet.space[i] ?? 0;
+      const space = leafSet.space[i] ?? 0;
+      if (
+        !changed &&
+        (data[offset] !== level ||
+          data[offset + 1] !== x ||
+          data[offset + 2] !== y ||
+          data[offset + 3] !== space)
+      ) {
+        changed = true;
+      }
+      data[offset] = level;
+      data[offset + 1] = x;
+      data[offset + 2] = y;
+      data[offset + 3] = space;
     }
+    if (!changed && prev) return prev;
     leafStorage.attribute.needsUpdate = true;
     leafStorage.node.needsUpdate = true;
     return {
