@@ -81,10 +81,18 @@ function finalizeSuccess<L extends Lane, Res>(
   n.lastDepVersions.clear();
   for (const depId of dependenciesSeen) n.lastDepVersions.set(depId, state.currentVersion(depId));
 
+  // A recomputation that produces the same output is not a change: leave the
+  // version alone so tasks downstream of this one can keep their results.
+  const equals = n.ref[TASK_DEF].options.equals;
+  const unchanged =
+    n.version > 0 &&
+    equals !== false &&
+    (equals ? equals(n.value, output) : Object.is(n.value, output));
+
   n.value = output;
   n.error = undefined;
   n.state = "ready";
-  n.version += 1;
+  if (!unchanged) n.version += 1;
   (n as any).lastComputedRunId = ctx.runId;
   ctx.taskCount += 1;
   state.dirtyTasks.delete(taskId);
@@ -210,6 +218,20 @@ export async function executeTaskCompiled<L extends Lane, Res>(
 ): Promise<void> {
   const taskId = n.ref.id;
   const lane = taskLane(n);
+
+  // This task was scheduled because something upstream of it changed. Its
+  // upstream tasks have now run, so we know whether the change reached it: if
+  // every dependency ended up with the version it had before, there is
+  // nothing to recompute.
+  if (taskCache(n) !== "none" && n.state === "ready" && !state.haveInputsChanged(n)) {
+    state.dirtyTasks.delete(taskId);
+    ctx.cacheHits += 1;
+    if (state.shouldEmit("task:cacheHit"))
+      state.emit({ type: "task:cacheHit", runId: ctx.runId, taskId, at: ctx.nowMs() });
+    const dependents = state.dagGetAdjacenciesIds(taskId);
+    if (dependents) for (const dependentId of dependents) onUnblockDependent(dependentId);
+    return;
+  }
 
   const sema = ctx.getSemaphore(lane);
   const release = sema ? await sema.acquire() : undefined;

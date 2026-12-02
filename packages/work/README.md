@@ -34,6 +34,8 @@ calcGraph.get(calcSquare); // 16
 - **Dependency tracking**: tasks discover dependencies by calling `get(ref)` before `work(...)`.
 - **Targets must be registered**: tasks passed as `targets` must be registered via `g.add(task)`.
 - **Upstream tasks** referenced by `get(otherTask)` are registered automatically when discovered.
+- **Change guarding**: when a task recomputes and its output is the same as before (`Object.is`), tasks downstream of it are not recomputed. Use `.equals((previous, next) => boolean)` for a custom comparison. A task that mutates and returns the same object, or that runs for its side effects, must say so with `.equals(false)` — otherwise its dependents will stop seeing its updates.
+- **`graph.set(param, value)`** with the value the param already has is a no-op. The updater form, `graph.set(param, (prev) => …)`, always counts as a change, so it may mutate `prev` in place.
 - **`cache:"none"`**:\n  - the task recomputes on every run\n  - any downstream tasks are treated as dirty every run\n  - within a run, downstream tasks can still depend on values computed earlier in the run
 
 ## Lanes and `laneConcurrency`

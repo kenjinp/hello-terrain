@@ -23,7 +23,15 @@ export interface TaskOptions<L extends Lane = Lane> {
   cache?: CacheStrategy;
   /** Tags for this task (useful for filtering, debugging, etc). */
   tags?: readonly string[];
+  /**
+   * Decides whether a recomputed output counts as a change for downstream
+   * tasks. Defaults to `Object.is`. `false` means "always changed".
+   */
+  equals?: TaskEquals<any> | false;
 }
+
+/** Returns true when `next` should be treated as the same output as `previous`. */
+export type TaskEquals<T> = (previous: T, next: T) => boolean;
 
 /**
  * Context provided to each task execution containing metadata and utilities.
@@ -77,6 +85,20 @@ export interface TaskRef<_T> {
    * @returns The current task ref (for chaining).
    */
   cache(cache: CacheStrategy): this;
+
+  /**
+   * Set how this task's output is compared with its previous output.
+   *
+   * When a task recomputes and its output is equal to the previous one,
+   * downstream tasks are not recomputed. The default is `Object.is`.
+   *
+   * Pass `false` for a task whose output is not a description of its result:
+   * one that mutates and returns the same object, or one that is run for its
+   * side effects. Such a task always counts as changed.
+   * @param equals - Comparison function, or `false` to always count as changed.
+   * @returns The current task ref (for chaining).
+   */
+  equals(equals: TaskEquals<_T> | false): this;
 
   /**
    * Set tags for this task.
