@@ -18,11 +18,14 @@ import {
   type PlateSimParams,
 } from "./types";
 import { createColorNode } from "./views/colorNode";
+import { sampleCrust } from "./views/crustSampler";
 import { createWorld } from "./world";
 
 export { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, PLATE_SIM_MAX_RATE } from "./constants";
 export { DEFAULT_PARAMS, PLATE_SIM_FEATURES, PLATE_SIM_VIEWS } from "./types";
+export { LAND_METRES, PLAINS, SEA_METRES } from "./constants";
 export type {
+  CrustSample,
   PlateSim,
   PlateSimOptions,
   PlateSimParams,
@@ -78,6 +81,8 @@ export function createPlateSim(level: number): PlateSim {
     level,
     bytes: world.slotCount * 16 * 6,
     colorNode,
+    cellAngle: world.cellAngle,
+    sampleCrust: (direction) => sampleCrust(world, direction),
     setView(name) {
       world.uniforms.view.value = PLATE_SIM_VIEWS.indexOf(name);
     },
