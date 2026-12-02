@@ -15,6 +15,7 @@ export {
   quadtreeUpdate,
   topology,
   terrainFieldFilter,
+  terrainFieldUpdate,
   elevationFn,
 } from "./tasks/params";
 
