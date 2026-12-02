@@ -49,5 +49,19 @@ export const terrainFieldFilter = param<"nearest" | "linear">("linear").displayN
   "terrainFieldFilter",
 );
 
+/**
+ * When the terrain field compute pipeline runs.
+ *
+ * - `"always"` (default): on every quadtree update, i.e. whenever the camera
+ *   moves. Required if an elevation callback reads uniforms that change
+ *   without the terrain being rebuilt.
+ * - `"leafChange"`: only when the set of quadtree leaves has changed. Every
+ *   tile's fields are then assumed to be a pure function of its leaf, which
+ *   makes camera motion free on most frames.
+ */
+export const terrainFieldUpdate = param<"always" | "leafChange">("always").displayName(
+  "terrainFieldUpdate",
+);
+
 /** Terrain elevation control function (per vertex, in gpu compute) */
 export const elevationFn = param<ElevationCallback>(() => float(0));

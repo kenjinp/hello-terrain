@@ -26,12 +26,7 @@ export const createTerrainFieldTextureTask = task<{ renderer: WebGPURenderer }>(
     const maxNodesValue = get(maxNodes);
     const filter = get(terrainFieldFilter);
     return work(() =>
-      createTerrainFieldStorage(
-        edgeVertexCount,
-        maxNodesValue,
-        resources?.renderer,
-        { filter },
-      ),
+      createTerrainFieldStorage(edgeVertexCount, maxNodesValue, resources?.renderer, { filter }),
     );
   },
 ).displayName("createTerrainFieldTextureTask");

@@ -1,5 +1,18 @@
 import { task } from "@hello-terrain/work";
-import { Fn, If, Loop, float, int, localId, max, min, storage, workgroupArray, workgroupBarrier, workgroupId } from "three/tsl";
+import {
+  Fn,
+  If,
+  Loop,
+  float,
+  int,
+  localId,
+  max,
+  min,
+  storage,
+  workgroupArray,
+  workgroupBarrier,
+  workgroupId,
+} from "three/tsl";
 import type { StorageBufferNode } from "three/webgpu";
 import { StorageBufferAttribute, WebGPURenderer } from "three/webgpu";
 import {
@@ -118,9 +131,7 @@ export const tileBoundsContextTask = task((get, work) => {
     const data = new Float32Array(floatCount);
     const attribute = new StorageBufferAttribute(data, 1);
     attribute.name = "tileBounds";
-    const node = storage(attribute, "float", floatCount).setName(
-      "tileBounds",
-    ) as StorageBufferNode;
+    const node = storage(attribute, "float", floatCount).setName("tileBounds") as StorageBufferNode;
     const verticesPerNode = edgeVertexCount * edgeVertexCount;
     const kernel = buildReductionKernel(
       elevationFieldContext.node,

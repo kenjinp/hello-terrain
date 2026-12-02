@@ -8,14 +8,8 @@ import {
 } from "./elevation-field.task";
 import { instanceIdTask } from "./instanceId.task";
 import type { TerrainGraph, TerrainTasks } from "./graph.types";
-import {
-  gpuSpatialIndexStorageTask,
-  gpuSpatialIndexUploadTask,
-} from "./gpuSpatialIndex.task";
-import {
-  createTerrainFieldTextureTask,
-  terrainFieldStageTask,
-} from "./terrain-field.task";
+import { gpuSpatialIndexStorageTask, gpuSpatialIndexUploadTask } from "./gpuSpatialIndex.task";
+import { createTerrainFieldTextureTask, terrainFieldStageTask } from "./terrain-field.task";
 import { createTerrainSamplerTask } from "./terrain-sampler.task";
 import { positionNodeTask } from "./positions.task";
 import {
@@ -25,15 +19,10 @@ import {
   quadtreeUpdateTask,
   topologyTask,
 } from "./quadtree.task";
-import {
-  createUniformsTask,
-  updateUniformsTask,
-} from "./uniforms/uniforms.task";
+import { createUniformsTask, updateUniformsTask } from "./uniforms/uniforms.task";
 import { terrainQueryTask, terrainReadbackTask } from "./terrain-query.task";
 import { terrainRaycastTask } from "./terrain-raycast.task";
-import {
-  tileBoundsContextTask,
-} from "./tile-bounds.task";
+import { tileBoundsContextTask } from "./tile-bounds.task";
 
 export { instanceIdTask } from "./instanceId.task";
 
