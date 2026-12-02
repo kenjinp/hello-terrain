@@ -1,5 +1,4 @@
-import type { Tectonics } from "@/examples/hex/hexTectonics";
-import { tectonicBiomeColor } from "@/examples/hex/hexTectonics";
+import { LAND_METRES, PLAINS, type PlateSim, SEA_METRES } from "@/examples/hex/plateSim";
 import { isSkirtVertex, type ElevationCallback } from "@hello-terrain/three";
 import {
   Fn,
@@ -8,7 +7,6 @@ import {
   cameraPosition,
   clamp,
   dot,
-  exp,
   float,
   max,
   min,
@@ -43,7 +41,7 @@ const LAND_FLOOR = 2;
 /** Octaves of detail noise: wavelengths from 1,600 km down to about 24 m. */
 const OCTAVES = 17;
 const FIRST_WAVELENGTH = 0.25;
-/** Octave where mountain ranges start (wavelength about 50 km). */
+/** Octave where mountain ridges start (wavelength about 50 km). */
 const RIDGE_OCTAVE = 5;
 /** Octave where hills start (about 25 km). */
 const HILL_OCTAVE = 6;
@@ -53,31 +51,35 @@ const HILL_OCTAVE = 6;
  */
 const ridgeMean = (octave: number) => (octave === RIDGE_OCTAVE ? 0.39 : 0.29);
 const RIDGE_CARRY = 0.73;
-/** Largest value the summed ridge octaves reach in practice. */
-const RIDGE_PEAK = 1.6;
+/** Average of all the ridge octaves summed. */
+const RIDGE_TOTAL = 0.39 + 0.29;
+/** Octaves the colour node evaluates per pixel for far-away ground. */
+const FAR_OCTAVES = 8;
 
 export type TectonicEarthParams = {
-  tectonics: Tectonics;
+  /** The plate simulation the terrain is built from. */
+  sim: PlateSim;
   innerTileSegments: number;
-  /** Half-width of a mountain belt beside a stressed boundary, in km. */
-  beltWidthKm: number;
-  /** Height of the tallest ranges above their surroundings, in metres. */
-  mountainHeight: number;
-  /** Height of hills away from any boundary, in metres. */
+  /** How far ridges and valleys depart from the simulation's height in the highest ranges, in metres. */
+  ridgeHeight: number;
+  /** Height of hills on quiet ground, in metres. */
   hillHeight: number;
   seed: number;
 };
 
-/** Octaves the colour node evaluates per pixel for far-away ground. */
-const FAR_OCTAVES = 8;
+export type TectonicEarthColorParams = TectonicEarthParams & { skirtScale: number };
+
+/** The simulation's poles are on z; the terrain examples keep north on y. */
+export const toSimulation = (direction: Node) =>
+  vec3(direction.x, direction.z.negate(), direction.y);
 
 /**
- * Bend the lookup direction with low-frequency noise, so coastlines and
- * plate borders stop following the hex cells. Shared by the elevation pass
- * and the colour node: both must look up the same place.
+ * Bend the lookup direction with low-frequency noise, so coastlines wander
+ * by about a cell. Shared by the elevation pass and the colour node: both
+ * must look up the same place.
  */
-function warpDirection(direction: Node, tectonics: Tectonics, seed: number): Node {
-  const amount = Math.max(0.012, tectonics.cellAngle);
+function warpDirection(direction: Node, sim: PlateSim, seed: number): Node {
+  const amount = Math.max(0.012, sim.cellAngle);
   const offset = vec3(seed * 1.37, seed * 0.71, seed * 2.11);
   const p = direction.mul(5).add(offset).toVar();
   const broad = vec3(
@@ -94,52 +96,40 @@ function warpDirection(direction: Node, tectonics: Tectonics, seed: number): Nod
   return normalize(direction.add(broad.mul(amount)).add(fine.mul(amount * 0.3)));
 }
 
-/** Height of a point in the simulation's units -> metres, before any noise. */
-const macroHeight = (elevation: Node) =>
-  select(elevation.greaterThan(0), elevation.mul(1500), elevation.mul(5000));
-
-/** The simulation's poles are on z; the terrain examples keep north on y. */
-const toSimulation = (direction: Node) => vec3(direction.x, direction.z.negate(), direction.y);
-
-type ReliefParams = {
-  tectonics: Tectonics;
-  beltWidthKm: number;
-  mountainHeight: number;
-  hillHeight: number;
-  seed: number;
-};
-
 /**
  * Height in metres at a unit direction (negative under the sea).
  *
- * `surface` is the simulation sampled there. Octaves of noise finer than
- * `finestAngle` are faded out; `octaves` caps how many are evaluated at all.
+ * The simulation supplies the height of each 40 km or so of ground: where
+ * the sea is, how deep, where the plates have built ranges and how high. That
+ * is used as it stands, on the same scale as the simulation's elevation view.
+ * Noise adds what is finer than a cell, and how much depends on the place:
+ * ridges and valleys where the ground is high or being squeezed, gentle hills
+ * elsewhere, next to nothing on the sea floor.
+ *
+ * Octaves of noise finer than `finestAngle` are faded out; `octaves` caps
+ * how many are evaluated at all.
  */
 function reliefHeight(
-  params: ReliefParams,
+  params: TectonicEarthParams,
   direction: Node,
-  surface: Node,
   finestAngle: Node | null,
   octaves: number,
 ): Node {
-  const cellKm = (params.tectonics.cellAngle * EARTH_RADIUS) / 1000;
+  const crust = params.sim.sampleCrust(warpDirection(direction, params.sim, params.seed));
+  const elevation = crust.elevation.toVar();
   const offset = vec3(params.seed * 0.53, params.seed * 1.91, params.seed * 0.29);
-  const elevation = surface.x;
-  const boundaryKm = surface.y.mul(cellKm);
-  const pressure = surface.z;
-  const shear = surface.w;
-
-  // Closing boundaries build the most, sliding ones less, parting ones least.
-  const stress = max(pressure, 0).add(shear.mul(0.6)).add(max(pressure.negate(), 0).mul(0.3));
-  const belt = exp(boundaryKm.div(params.beltWidthKm).pow(2).negate());
-  // Mountains: a stressed boundary nearby, and ground that is already high.
-  const orogeny = clamp(stress.mul(belt), 0, 1.3)
-    .mul(smoothstep(0.02, 0.5, elevation))
-    .add(smoothstep(0.35, 0.9, elevation).mul(0.12))
+  const base = select(
+    elevation.greaterThan(0),
+    max(elevation.sub(PLAINS), 0).mul(LAND_METRES),
+    elevation.mul(SEA_METRES),
+  );
+  // Rugged where the plates have raised the ground, or are squeezing it now.
+  const rugged = clamp(smoothstep(0.12, 0.6, elevation).add(crust.squeeze.mul(0.6)), 0, 1.3)
+    .mul(crust.land)
     .toVar();
 
   // Three bands of noise, each starting at the scale it belongs to:
-  // continental swells from 1,600 km, ranges from 50 km, hills from 25 km.
+  // regional swells from 1,600 km, ridges from 50 km, hills from 25 km.
   const swells = float(0).toVar();
   const ridges = float(0).toVar();
   const hills = float(0).toVar();
@@ -186,102 +176,126 @@ function reliefHeight(
   for (let o = Math.max(octaves, RIDGE_OCTAVE); o < OCTAVES; o++)
     ridges.addAssign(ridgeMean(o) * 0.5 ** (o - RIDGE_OCTAVE));
 
-  const land = smoothstep(-0.05, 0.1, elevation);
-  // Noise is held back near sea level, or low coasts would be pocked with
-  // basins that dip below it.
-  const inland = smoothstep(0, 0.3, elevation.abs()).mul(0.8).add(0.2);
+  // Noise is scaled to the ground it sits on: low plains and shallow shelves
+  // get little, or the plains would be pocked with lakes and the shelves
+  // with islands.
+  // The divisor is about what the swells and hills can add up to at most, so
+  // they never take more than three quarters of the ground's own height.
+  const inland = clamp(base.abs().div(1400), 0, 1);
   return (
-    macroHeight(elevation)
-      .add(swells.mul(450).mul(elevation.abs().add(0.35)).mul(inland))
-      // Rougher ground where the crust is being worked.
+    base
+      .add(swells.mul(250).mul(inland))
       .add(
         hills
-          .mul(mix(float(120), float(params.hillHeight), land))
-          .mul(orogeny.add(0.45))
+          .mul(mix(float(120), float(params.hillHeight), crust.land))
+          .mul(rugged.add(0.45))
           .mul(inland),
       )
-      // A broad uplift under the whole belt, with the ranges standing on it.
-      .add(orogeny.mul(ridges).mul(params.mountainHeight / RIDGE_PEAK))
+      // The simulation's height is the average; ridges stand above it and
+      // valleys cut below it by the same amount overall.
+      .add(rugged.mul(ridges.sub(RIDGE_TOTAL)).mul(params.ridgeHeight))
   );
 }
 
 /**
- * Elevation for an Earth-sized terrain, driven by a tectonic simulation.
- *
- * The simulation supplies the continental picture: which parts are land, how
- * high the plates sit, and where plate boundaries are under stress. Noise
- * supplies everything finer, and how much of it there is depends on the
- * simulation: ridged mountains grow where a stressed boundary is close and
- * the ground is already high, gentle hills everywhere else.
+ * Elevation for an Earth-sized terrain built from the plate simulation as it
+ * stands when a tile is made.
  */
 export function createTectonicEarthElevation(params: TectonicEarthParams): ElevationCallback {
   return ({ worldPosition, tileLevel }) => {
     const direction = toSimulation(normalize(worldPosition)).toVar();
-    const surface = params.tectonics
-      .sampleCells(warpDirection(direction, params.tectonics, params.seed))
-      .surface()
-      .toVar();
     // Angle between neighbouring vertices of this tile: octaves finer than a
     // few vertices are left out, so distant tiles do not alias.
     const vertexSpacing = float(Math.PI / 2 / params.innerTileSegments)
       .div(pow(float(2), float(tileLevel)))
       .toVar();
-    const height = reliefHeight(params, direction, surface, vertexSpacing, OCTAVES).toVar();
+    const height = reliefHeight(params, direction, vertexSpacing, OCTAVES).toVar();
     const sea = min(height.negate(), 5000).mul(-SEA_DEPTH_SCALE).add(SEA_SURFACE);
     return select(height.greaterThan(0), max(height, LAND_FLOOR), sea).div(EARTH_ELEVATION_SCALE);
   };
 }
 
-export type TectonicEarthColorParams = ReliefParams & {
-  innerTileSegments: number;
-  skirtScale: number;
-  /** 0 = terrain colours, 1 = the simulation's own view. */
-  simulationView: Node;
-};
+const rgb = (hex: number) =>
+  vec3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
+const pick = (value: Node, threshold: number, below: Node, above: Node) =>
+  select(value.lessThan(threshold), below, above);
 
-/** Biomes, rock, snow and sea for the terrain above. */
+/** Lowland colour from temperature (-2/3..1, 0 = freezing) and moisture (0..1). */
+function biomeColor(temperature: Node, moisture: Node): Node {
+  const hot = pick(moisture, 0.2, rgb(0xdcbf7c), pick(moisture, 0.5, rgb(0xb0aa55), rgb(0x1f6b33)));
+  const mild = pick(
+    moisture,
+    0.15,
+    rgb(0xd3bd88),
+    pick(moisture, 0.45, rgb(0x86a94f), rgb(0x3d7a3a)),
+  );
+  const cool = pick(
+    moisture,
+    0.15,
+    rgb(0xa9a66a),
+    pick(moisture, 0.5, rgb(0x4d7550), rgb(0x355e45)),
+  );
+  const frozen = pick(moisture, 0.12, rgb(0x9aa58a), rgb(0xeef3f7));
+  return pick(
+    temperature,
+    0,
+    frozen,
+    pick(temperature, 0.35, cool, pick(temperature, 0.7, mild, hot)),
+  );
+}
+
+/**
+ * Colours for the terrain above: vegetation by latitude and height, rock on
+ * steep ground, snow where it is cold, and the sea by depth.
+ *
+ * The plate simulation has no climate, so temperature is latitude and
+ * altitude only, and moisture is the usual belts (wet at the equator, dry in
+ * the subtropics, wet again in the mid-latitudes) with some noise.
+ */
 export function createTectonicEarthColor(params: TectonicEarthColorParams) {
-  const { tectonics } = params;
   // Recovered in the vertex stage: subtracting two ~6.4e6 m float32 values
-  // per fragment would flicker (see `skirtAwareElevation` in earthTerrain.ts).
+  // per fragment would flicker.
   const rawHeight = positionWorld.length().sub(float(EARTH_RADIUS));
   const meshHeight = varying(
     select(isSkirtVertex(params.innerTileSegments), rawHeight.add(params.skirtScale), rawHeight),
   );
-  const simulation = tectonics.createColorNode(toSimulation(positionWorld));
-  const rgb = (hex: number) =>
-    vec3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
 
   return Fn(() => {
     const direction = toSimulation(normalize(positionWorld)).toVar();
-    const warped = warpDirection(direction, tectonics, params.seed).toVar();
-    const cells = tectonics.sampleCells(warped);
-    const surface = cells.surface().toVar();
     // Near the camera the mesh has the real height. Far away its vertices are
     // hundreds of kilometres apart, which would turn coastlines into
     // staircases, so there the broad octaves are evaluated per pixel instead.
+    // Sea is anything the mesh put below zero. Its depth is recovered from
+    // the flattened height, which float32 rounds to about half a metre at
+    // this radius, so shallow water can decode to a depth of nothing or
+    // less: it is kept at least a metre deep so it still reads as sea.
     const nearHeight = select(
       meshHeight.lessThan(0),
-      meshHeight.sub(SEA_SURFACE).div(SEA_DEPTH_SCALE),
+      min(meshHeight.sub(SEA_SURFACE).div(SEA_DEPTH_SCALE), -1),
       meshHeight,
     );
-    const farHeight = reliefHeight(params, direction, surface, null, FAR_OCTAVES);
+    const farHeight = reliefHeight(params, direction, null, FAR_OCTAVES);
     const distance = positionWorld.sub(cameraPosition).length();
     const height = mix(nearHeight, farHeight, smoothstep(60_000, 400_000, distance)).toVar();
-    const climate = cells.climate().toVar();
-    const moisture = climate.z;
+
     const kilometres = max(height, 0).div(1000);
-    // The simulation cooled its own, smoother, heights; swap in the real one.
-    // 6.5 °C per km, with the article's scale of 5/3 spanning about 70 °C.
-    const temperature = climate.w
-      .add(max(surface.x, 0).mul(0.55))
+    const latitude = direction.z;
+    // A little noise so that belts, snow line and tree line are not contours.
+    const fray = mx_noise_float(direction.mul(900)).mul(0.06);
+    const patchy = mx_noise_float(direction.mul(9).add(vec3(params.seed, 0, 0)));
+    // 6.5 °C per km, on a scale of 5/3 spanning about 70 °C.
+    const temperature = float(1)
+      .sub(latitude.mul(latitude).mul(1.75))
       .sub(kilometres.mul(0.155))
       .toVar();
+    const moisture = clamp(
+      float(0.45).add(latitude.abs().mul(9.5).cos().mul(0.3)).add(patchy.mul(0.5)),
+      0,
+      1,
+    );
 
-    // A little noise on the snow line and tree line so they are not contours.
-    const fray = mx_noise_float(direction.mul(900)).mul(0.06);
     const steep = float(1).sub(dot(normalize(normalWorld), normalize(positionWorld)));
-    const ground = tectonicBiomeColor(temperature.add(fray), moisture).toVar();
+    const ground = biomeColor(temperature.add(fray), moisture).toVar();
     // Thin air and thin soil: vegetation gives way to bare ground with height.
     ground.assign(mix(ground, rgb(0x8f8672), smoothstep(1.8, 3.6, kilometres.add(fray.mul(8)))));
     ground.assign(mix(ground, rgb(0x6f675e), smoothstep(0.18, 0.4, steep)));
@@ -299,7 +313,6 @@ export function createTectonicEarthColor(params: TectonicEarthColorParams) {
     water.assign(mix(water, rgb(0x57b3c4), smoothstep(250, 0, depth).mul(0.6)));
     water.assign(select(temperature.lessThan(-0.05), rgb(0xdfe9f5), water));
 
-    const color = select(height.lessThan(0), water, ground);
-    return mix(color, simulation, float(params.simulationView));
+    return select(height.lessThan(0), water, ground);
   })();
 }

@@ -3,13 +3,12 @@
 import { ExamplesCanvas, useExamplesCanvas } from "@/components/ExamplesCanvas";
 import { FpsDebug } from "@/components/FpsDebug";
 import {
-  TECTONICS_MAX_LEVEL,
-  TECTONICS_VIEWS,
-  createTectonics,
-  defaultClimatePasses,
-  type TectonicsStage,
-  type TectonicsView,
-} from "@/examples/hex/hexTectonics";
+  DEFAULT_PARAMS,
+  PLATE_SIM_VIEWS,
+  createPlateSim,
+  type PlateSimStatus,
+  type PlateSimView,
+} from "@/examples/hex/plateSim";
 import { SurfaceFlyCamera } from "@/examples/terrain/SurfaceFlyCamera";
 import { SurfaceOrbitCamera } from "@/examples/terrain/SurfaceOrbitCamera";
 import { SurfaceWalkCamera } from "@/examples/terrain/SurfaceWalkCamera";
@@ -20,7 +19,6 @@ import {
   createTectonicEarthElevation,
 } from "@/examples/terrain/tectonicEarth";
 import { DEBUG_MONO_FONT } from "@/lib/debug-overlay";
-import { hexCellCount } from "@hello-terrain/hex";
 import { Terrain, useTerrain } from "@hello-terrain/react";
 import {
   createCubeSphereTopology,
@@ -31,7 +29,6 @@ import {
 import { Canvas, useThree } from "@react-three/fiber";
 import { button, folder, useControls, useCreateStore } from "leva";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { uniform } from "three/tsl";
 import * as THREE from "three/webgpu";
 
 type LevaStore = ReturnType<typeof useCreateStore>;
@@ -43,26 +40,24 @@ const CAMERA_HINTS: Record<CameraMode, string> = {
   walk: "click to grab the mouse · WASD · Shift run",
 };
 
-const VIEW_OPTIONS = ["terrain", ...TECTONICS_VIEWS] as const;
-type View = (typeof VIEW_OPTIONS)[number];
-
-type Report = {
-  level: number;
-  stages: TectonicsStage[];
-  current: string | null;
-};
-
-const formatMs = (ms: number) => (ms >= 100 ? `${Math.round(ms)}` : ms.toFixed(1));
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 function Hud({
+  running,
+  onRunning,
   mode,
   onMode,
-  report,
+  view,
+  onView,
+  status,
 }: {
+  running: boolean;
+  onRunning: (running: boolean) => void;
   mode: CameraMode;
   onMode: (mode: CameraMode) => void;
-  report: Report | null;
+  view: PlateSimView;
+  onView: (view: PlateSimView) => void;
+  status: PlateSimStatus | null;
 }) {
   const { showUI, isFullscreen } = useExamplesCanvas();
   const root = useRef<HTMLDivElement>(null);
@@ -70,7 +65,7 @@ function Hud({
   // V cycles the camera, with the same focus guard as the other example hotkeys.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.key !== "v" && event.key !== "V") || event.repeat) return;
+      if ((event.key !== "v" && event.key !== "V") || event.repeat || running) return;
       const container = root.current?.closest<HTMLElement>('[tabindex="0"]');
       if (!(container?.contains(document.activeElement) ?? false) && !isFullscreen) return;
       event.preventDefault();
@@ -78,13 +73,13 @@ function Hud({
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isFullscreen, mode, onMode]);
+  }, [isFullscreen, mode, onMode, running]);
 
   const surface = "bg-black/55 border border-white/10 backdrop-blur-sm rounded-md";
-  const total = report ? report.stages.reduce((sum, stage) => sum + stage.ms, 0) : 0;
-  const cellKm = report
-    ? (Math.sqrt((4 * Math.PI) / hexCellCount(report.level)) * EARTH_RADIUS) / 1000
-    : 0;
+  const choice = (active: boolean) =>
+    `rounded px-1.5 py-1 capitalize transition-colors ${
+      active ? "bg-white/90 text-black" : "bg-white/10 text-white/85 hover:bg-white/20"
+    }`;
 
   return (
     <div
@@ -94,36 +89,66 @@ function Hud({
       }`}
       style={{ fontFamily: DEBUG_MONO_FONT }}
     >
-      <div className={`${surface} p-1.5`}>
-        <div className="grid grid-cols-3 gap-1">
-          {CAMERA_MODES.map((name) => (
+      <button
+        type="button"
+        onClick={() => onRunning(!running)}
+        className={`${surface} px-2 py-1.5 text-left text-[12px] text-white/90 transition-colors hover:bg-black/70`}
+      >
+        {running ? "❚❚ Stop and build terrain" : "▶ Resume the plates"}
+        <span className="block text-[11px] leading-4 text-white/45">
+          {running
+            ? "the plates are moving; this is the simulation's map"
+            : "the plates are stopped; this is terrain you can fly down to"}
+        </span>
+      </button>
+
+      {running ? (
+        <div className={`${surface} grid grid-cols-3 gap-1 p-1.5`}>
+          {PLATE_SIM_VIEWS.map((name) => (
             <button
               key={name}
               type="button"
-              onClick={() => onMode(name)}
-              className={`rounded px-1.5 py-1 capitalize transition-colors ${
-                mode === name
-                  ? "bg-white/90 text-black"
-                  : "bg-white/10 text-white/85 hover:bg-white/20"
-              }`}
+              onClick={() => onView(name)}
+              className={choice(view === name)}
             >
               {name}
             </button>
           ))}
         </div>
-        <p className="mt-1 leading-4 text-white/55">{CAMERA_HINTS[mode]} · V switches</p>
-      </div>
-
-      {report && (
-        <div className={`${surface} pointer-events-none select-none px-2 py-1.5`}>
-          <div className="text-white/50">
-            simulation level {report.level} · cells {cellKm.toFixed(0)} km apart
+      ) : (
+        <div className={`${surface} p-1.5`}>
+          <div className="grid grid-cols-3 gap-1">
+            {CAMERA_MODES.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onMode(name)}
+                className={choice(mode === name)}
+              >
+                {name}
+              </button>
+            ))}
           </div>
-          {report.current ? (
-            <div className="text-white/80">{report.current}…</div>
-          ) : (
-            <div className="text-white/80">simulated in {formatMs(total)} ms</div>
-          )}
+          <p className="mt-1 leading-4 text-white/55">{CAMERA_HINTS[mode]} · V switches</p>
+        </div>
+      )}
+
+      {status && (
+        <div className={`${surface} pointer-events-none select-none px-2 py-1.5 tabular-nums`}>
+          <div className="flex justify-between">
+            <span className="text-white/50">time</span>
+            <span className="text-white/90">
+              {Math.round(status.time).toLocaleString("en-US")} million years
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-white/50">plates</span>
+            <span className="text-white/90">{status.plates}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-white/50">continent</span>
+            <span className="text-white/90">{(status.land * 100).toFixed(0)}% of the surface</span>
+          </div>
         </div>
       )}
     </div>
@@ -132,32 +157,49 @@ function Hud({
 
 function Earth({
   store,
+  running,
   mode,
+  view,
   seed,
   onNewPlanet,
-  onReport,
+  onStatus,
 }: {
   store: LevaStore;
+  running: boolean;
   mode: CameraMode;
+  view: PlateSimView;
   seed: number;
   onNewPlanet: () => void;
-  onReport: (report: Report | null) => void;
+  onStatus: (status: PlateSimStatus | null) => void;
 }) {
   const renderer = useThree((state) => state.renderer) as unknown as THREE.WebGPURenderer;
   const controls = useControls(
     "Tectonic Earth",
     {
       "new planet": button(onNewPlanet),
-      view: { value: "terrain" as View, options: [...VIEW_OPTIONS] },
       simulation: folder({
-        level: { value: 8, min: 5, max: TECTONICS_MAX_LEVEL, step: 1 },
-        plates: { value: 22, min: 2, max: 64, step: 1 },
-        oceanic: { value: 0.62, min: 0, max: 1, step: 0.02, label: "oceanic plates" },
-        roughness: { value: 0.5, min: 0, max: 1, step: 0.05, label: "ragged borders" },
+        speed: { value: 8, min: 0.5, max: 60, step: 0.5, label: "million years / s" },
+        level: { value: 8, min: 5, max: 9, step: 1 },
+        plates: { value: 10, min: 2, max: 32, step: 1 },
+        land: { value: 0.3, min: 0.05, max: 0.7, step: 0.05, label: "starting continent" },
+        mountainRate: {
+          value: DEFAULT_PARAMS.mountainRate,
+          min: 0,
+          max: 0.3,
+          step: 0.005,
+          label: "mountain building",
+        },
+        erosionRate: {
+          value: DEFAULT_PARAMS.erosionRate,
+          min: 0,
+          max: 0.03,
+          step: 0.0005,
+          label: "erosion",
+        },
+        hotspots: { value: DEFAULT_PARAMS.hotspots, min: 0, max: 12, step: 1 },
       }),
       relief: folder({
-        mountainHeight: { value: 7000, min: 0, max: 12000, step: 250, label: "mountains (m)" },
-        beltWidthKm: { value: 450, min: 100, max: 1500, step: 50, label: "belt width (km)" },
+        ridgeHeight: { value: 2500, min: 0, max: 6000, step: 100, label: "ridges (m)" },
         hillHeight: { value: 500, min: 0, max: 3000, step: 50, label: "hills (m)" },
       }),
       terrain: folder(
@@ -178,104 +220,80 @@ function Earth({
     [onNewPlanet],
   );
 
-  const tectonics = useMemo(() => createTectonics(controls.level), [controls.level]);
-  // Bumped when a simulation finishes: the terrain is rebuilt from the new data.
-  const [generation, setGeneration] = useState(0);
-  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const sim = useMemo(() => createPlateSim(controls.level), [controls.level]);
+  useEffect(() => () => sim.dispose(), [sim]);
+  useEffect(() => {
+    sim.setView(view);
+  }, [sim, view]);
+  useEffect(() => {
+    sim.setParams({
+      mountainRate: controls.mountainRate,
+      erosionRate: controls.erosionRate,
+      hotspots: controls.hotspots,
+    });
+  }, [sim, controls.mountainRate, controls.erosionRate, controls.hotspots]);
+
+  // Read every frame by the loop below, so changing them does not restart it.
+  const live = useRef({ speed: controls.speed, running });
+  live.current = { speed: controls.speed, running };
 
   useEffect(() => {
     let cancelled = false;
-    const level = tectonics.level;
-    const run = chain.current.then(async () => {
-      if (cancelled) return;
-      onReport({ level, stages: [], current: "plates" });
-      await tectonics.generate(
-        renderer,
-        {
-          plates: controls.plates,
-          oceanic: controls.oceanic,
-          roughness: controls.roughness,
-          // The terrain adds its own noise; the simulation stays smooth.
-          detail: 0.15,
-          climatePasses: defaultClimatePasses(level),
-          seed,
-        },
-        {
-          cancelled: () => cancelled,
-          pause: nextFrame,
-          onStage: (stages, current) => {
-            if (!cancelled) onReport({ level, stages: [...stages], current });
-          },
-        },
-      );
-      if (!cancelled) setGeneration((value) => value + 1);
-    });
-    chain.current = run.catch((error) => console.error("simulation failed", error));
+    sim.reset({ plates: controls.plates, land: controls.land, seed });
+    const run = async () => {
+      let last = performance.now();
+      let frame = 0;
+      let reportedAt = 0;
+      for (;;) {
+        await nextFrame();
+        if (cancelled) return;
+        const now = performance.now();
+        // A tab left in the background must not come back and leap ahead.
+        const seconds = Math.min((now - last) / 1000, 0.1);
+        last = now;
+        if (!live.current.running) continue;
+        sim.advance(renderer, seconds * live.current.speed);
+        frame++;
+        if (frame % 12 === 0) {
+          await sim.reorganise(renderer);
+          if (cancelled) return;
+        }
+        if (now - reportedAt > 250) {
+          reportedAt = now;
+          onStatus(sim.status());
+        }
+      }
+    };
+    run().catch((error) => console.error("plate simulation failed", error));
     return () => {
       cancelled = true;
     };
-  }, [tectonics, renderer, controls.plates, controls.oceanic, controls.roughness, seed, onReport]);
+  }, [sim, renderer, controls.plates, controls.land, seed, onStatus]);
 
-  useEffect(
-    () => () => {
-      chain.current = chain.current.then(() => tectonics.dispose());
-    },
-    [tectonics],
-  );
-
-  const simulationView = useMemo(() => uniform(0), []);
-  simulationView.value = controls.view === "terrain" ? 0 : 1;
+  // Each time the plates are stopped the terrain is rebuilt from the planet
+  // as it now stands.
+  const [snapshot, setSnapshot] = useState(0);
   useEffect(() => {
-    if (controls.view !== "terrain") tectonics.setView(controls.view as TectonicsView);
-  }, [tectonics, controls.view]);
+    if (!running) setSnapshot((value) => value + 1);
+  }, [running, sim, seed]);
 
   const topology = useMemo(() => createCubeSphereTopology({ radius: EARTH_RADIUS }), []);
-
-  const elevation = useMemo(
-    () =>
-      createTectonicEarthElevation({
-        tectonics,
-        innerTileSegments: controls.innerTileSegments,
-        beltWidthKm: controls.beltWidthKm,
-        mountainHeight: controls.mountainHeight,
-        hillHeight: controls.hillHeight,
-        seed,
-      }),
-    // `generation` is here on purpose: new simulation data, new terrain.
+  const relief = useMemo(
+    () => ({
+      sim,
+      innerTileSegments: controls.innerTileSegments,
+      ridgeHeight: controls.ridgeHeight,
+      hillHeight: controls.hillHeight,
+      seed,
+    }),
+    // `snapshot` is here on purpose: a new snapshot means new terrain.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      tectonics,
-      generation,
-      controls.innerTileSegments,
-      controls.beltWidthKm,
-      controls.mountainHeight,
-      controls.hillHeight,
-    ],
+    [sim, snapshot, seed, controls.innerTileSegments, controls.ridgeHeight, controls.hillHeight],
   );
-
+  const elevation = useMemo(() => createTectonicEarthElevation(relief), [relief]);
   const colorNode = useMemo(
-    () =>
-      createTectonicEarthColor({
-        tectonics,
-        innerTileSegments: controls.innerTileSegments,
-        skirtScale: controls.skirtScale,
-        beltWidthKm: controls.beltWidthKm,
-        mountainHeight: controls.mountainHeight,
-        hillHeight: controls.hillHeight,
-        seed,
-        simulationView,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      tectonics,
-      generation,
-      controls.innerTileSegments,
-      controls.skirtScale,
-      controls.beltWidthKm,
-      controls.mountainHeight,
-      controls.hillHeight,
-      simulationView,
-    ],
+    () => createTectonicEarthColor({ ...relief, skirtScale: controls.skirtScale }),
+    [relief, controls.skirtScale],
   );
 
   const terrain = useTerrain({
@@ -301,52 +319,76 @@ function Earth({
     () => new THREE.Vector3(1.6, 0.9, 1.6).multiplyScalar(EARTH_RADIUS),
     [],
   );
-
-  if (generation === 0) return null;
+  // The simulation's map is only something to look at from orbit.
+  const camera = running ? "orbit" : mode;
+  const ground = running ? undefined : terrain;
 
   return (
     <>
-      <Terrain terrain={terrain} maxNodes={controls.maxNodes} frustumCulled={false}>
-        {({ positionNode }) => (
-          <meshStandardNodeMaterial
-            positionNode={positionNode}
-            colorNode={colorNode}
-            wireframe={controls.wireframe}
-            metalness={0}
-            roughness={0.95}
-          />
-        )}
-      </Terrain>
-      {mode === "orbit" && (
+      {running ? (
+        // The simulation keeps its poles on z; the terrain keeps north on y.
+        <mesh scale={EARTH_RADIUS} rotation={[-Math.PI / 2, 0, 0]}>
+          <sphereGeometry args={[1, 192, 96]} />
+          <meshBasicNodeMaterial colorNode={sim.colorNode} />
+        </mesh>
+      ) : (
+        <Terrain terrain={terrain} maxNodes={controls.maxNodes} frustumCulled={false}>
+          {({ positionNode }) => (
+            <meshStandardNodeMaterial
+              positionNode={positionNode}
+              colorNode={colorNode}
+              wireframe={controls.wireframe}
+              metalness={0}
+              roughness={0.95}
+            />
+          )}
+        </Terrain>
+      )}
+      {camera === "orbit" && (
         <SurfaceOrbitCamera
-          terrain={terrain}
+          terrain={ground}
           worldRadius={EARTH_RADIUS}
           surfaceClearance={5}
           defaultCameraPosition={orbitStart}
         />
       )}
-      {mode === "fly" && <SurfaceFlyCamera terrain={terrain} worldRadius={EARTH_RADIUS} />}
-      {mode === "walk" && <SurfaceWalkCamera terrain={terrain} worldRadius={EARTH_RADIUS} />}
+      {camera === "fly" && <SurfaceFlyCamera terrain={ground} worldRadius={EARTH_RADIUS} />}
+      {camera === "walk" && <SurfaceWalkCamera terrain={ground} worldRadius={EARTH_RADIUS} />}
     </>
   );
 }
 
 /**
- * An Earth-sized planet you can fly down to and walk on. A tectonic
- * simulation on the hex grid (see `hexTectonics.ts`) lays out continents,
- * oceans and plate boundaries; noise fills in everything finer, with
- * mountains where the simulation says the crust is under stress.
+ * An Earth-sized planet whose terrain is made by live plate tectonics. Run
+ * the plates, stop them, and the planet as it stands becomes ground you can
+ * fly down to and walk on. See `hex/plateSim/` and `terrain/tectonicEarth.ts`.
  */
 export default function TectonicEarthScene() {
   const store = useCreateStore();
+  const [running, setRunning] = useState(true);
   const [mode, setMode] = useState<CameraMode>("orbit");
-  const [seed, setSeed] = useState(11);
-  const [report, setReport] = useState<Report | null>(null);
-  const newPlanet = useMemo(() => () => setSeed((value) => value + 1), []);
+  const [view, setView] = useState<PlateSimView>("terrain");
+  const [seed, setSeed] = useState(9);
+  const [status, setStatus] = useState<PlateSimStatus | null>(null);
+  const newPlanet = useMemo(
+    () => () => {
+      setSeed((value) => value + 1);
+      setRunning(true);
+    },
+    [],
+  );
 
   return (
     <ExamplesCanvas store={store}>
-      <Hud mode={mode} onMode={setMode} report={report} />
+      <Hud
+        running={running}
+        onRunning={setRunning}
+        mode={mode}
+        onMode={setMode}
+        view={view}
+        onView={setView}
+        status={status}
+      />
       <div className="pointer-events-none absolute z-10 bottom-2 left-2 right-2 md:left-auto md:bottom-4 md:right-4 md:max-w-xs flex flex-col gap-1.5">
         <FpsDebug />
       </div>
@@ -359,7 +401,15 @@ export default function TectonicEarthScene() {
       >
         <ambientLight intensity={0.12} />
         <directionalLight intensity={Math.PI} position={[1, 0.45, 0.6]} />
-        <Earth store={store} mode={mode} seed={seed} onNewPlanet={newPlanet} onReport={setReport} />
+        <Earth
+          store={store}
+          running={running}
+          mode={mode}
+          view={view}
+          seed={seed}
+          onNewPlanet={newPlanet}
+          onStatus={setStatus}
+        />
       </Canvas>
     </ExamplesCanvas>
   );

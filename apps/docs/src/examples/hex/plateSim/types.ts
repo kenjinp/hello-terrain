@@ -72,6 +72,18 @@ export type PlateSimStatus = {
   land: number;
 };
 
+/** The crust at a point, blended between cells. All are shader nodes. */
+export type CrustSample = {
+  /** The simulation's elevation: sea level is 0, untouched continent about 0.1, high ranges near 1. */
+  elevation: Node;
+  /** 1 on land, 0 at sea, in between across a coast. */
+  land: Node;
+  /** How hard the crust is being squeezed, 0..1. */
+  squeeze: Node;
+  /** Million years since the crust formed. */
+  age: Node;
+};
+
 export type TileCause =
   | "continent pressed into continent"
   | "sea floor sinking under continent"
@@ -114,6 +126,14 @@ export type PlateSim = {
   level: number;
   bytes: number;
   colorNode: Node;
+  /** Angle between neighbouring cell centres, in radians (on average). */
+  cellAngle: number;
+  /**
+   * The crust at a unit direction, for use in other shaders (see
+   * `views/crustSampler.ts`). It reads the live state: whatever is built from
+   * it shows the planet as it is when that shader runs.
+   */
+  sampleCrust: (direction: Node) => CrustSample;
   setView: (view: PlateSimView) => void;
   setJitter: (on: boolean) => void;
   /** Change how the crust responds. Takes effect from the next step. */
