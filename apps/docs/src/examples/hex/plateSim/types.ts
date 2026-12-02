@@ -72,6 +72,44 @@ export type PlateSimStatus = {
   land: number;
 };
 
+export type TileCause =
+  | "continent pressed into continent"
+  | "sea floor sinking under continent"
+  | "sea floor sinking under sea floor";
+
+/** The labels of the features view that apply to a whole tile. */
+export type TileFeature =
+  | "hotspot"
+  | "spreading ridge"
+  | "subduction front"
+  | "island arc"
+  | "continental arc"
+  | "collision belt"
+  | "volcanic islands";
+
+/** One tile's state, unpacked and in Earth's units. */
+export type TileInfo = {
+  cell: { i: number; j: number; level: number };
+  /** Plate number, from 1. */
+  plate: number;
+  /** How fast its plate carries it, as on an Earth-sized planet. */
+  plateSpeedCmPerYear: number;
+  kind: "sea floor" | "continent" | "island";
+  /** Above sea level, or negative for depth; on the elevation view's scale. */
+  elevationMetres: number;
+  /** Since the crust formed. Continents start at 500. */
+  ageMillionYears: number;
+  /** 1 when new or freshly built on, fading to 0. */
+  heat: number;
+  /** How hard it is being squeezed, 0..1. */
+  squeeze: number;
+  /** What is squeezing it, if anything. */
+  cause: TileCause | null;
+  /** Its label in the features view, if it has one. */
+  feature: TileFeature | null;
+  hotspot: boolean;
+};
+
 export type PlateSim = {
   level: number;
   bytes: number;
@@ -89,6 +127,15 @@ export type PlateSim = {
    * done; call it every so often, one call at a time.
    */
   reorganise: (renderer: WebGPURenderer) => Promise<void>;
+  /** The tile drawn under a unit direction. */
+  pick: (direction: [number, number, number]) => { i: number; j: number; slot: number };
+  /** Outline a tile, or none. */
+  setHover: (cell: { slot: number } | null) => void;
+  /** Read one tile's state back from the GPU. Takes a frame or so. */
+  inspect: (
+    renderer: WebGPURenderer,
+    cell: { i: number; j: number; slot: number },
+  ) => Promise<TileInfo>;
   status: () => PlateSimStatus;
   dispose: () => void;
 };

@@ -1,10 +1,12 @@
 import { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES } from "./constants";
 import { layOutPlanet } from "./initialState";
+import { describeTile, pickCell } from "./inspect";
 import { turnPlates, uploadPlates } from "./plates/motion";
 import { reorganisePlates } from "./plates/reorganise";
 import { mulberry32 } from "./random";
 import { createAgeCrust } from "./systems/ageCrust";
 import { createMoveCrust } from "./systems/moveCrust";
+import { createProbe } from "./systems/probe";
 import { createSplitPlate } from "./systems/splitPlate";
 import {
   type Clock,
@@ -26,6 +28,7 @@ export type {
   PlateSimParams,
   PlateSimStatus,
   PlateSimView,
+  TileInfo,
 } from "./types";
 
 /**
@@ -44,7 +47,8 @@ export type {
  *   hotspots, relief, mountains, islands, sea floor.
  * - `plates/` is what the plates themselves do, on the CPU: motion, census,
  *   welding, wandering, rifting.
- * - `views/` turns the state into colours.
+ * - `views/` turns the state into colours; `inspect.ts` and `systems/probe.ts`
+ *   read one tile back for the pointer.
  * - `initialState.ts` lays out a new planet.
  *
  * This file only wires them together.
@@ -54,6 +58,7 @@ export function createPlateSim(level: number): PlateSim {
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
+  const probe = createProbe(world);
   const colorNode = createColorNode(world);
 
   const params: PlateSimParams = { ...DEFAULT_PARAMS };
@@ -111,6 +116,12 @@ export function createPlateSim(level: number): PlateSim {
       }
     },
     reorganise: (renderer) => reorganisePlates(world, renderer, splitPass, plates, clock, dice),
+    pick: (direction) => pickCell(world, direction, world.uniforms.jitter.value > 0.5),
+    setHover(cell) {
+      world.uniforms.hoverSlot.value = cell ? cell.slot : -1;
+    },
+    inspect: async (renderer, cell) =>
+      describeTile(world, plates, cell, await probe.read(renderer, cell.slot)),
     status: () => ({
       time: clock.time,
       plates: plates.filter((plate) => plate.active).length,
@@ -119,6 +130,7 @@ export function createPlateSim(level: number): PlateSim {
     }),
     dispose() {
       for (const pass of [movePass, agePass, splitPass]) pass.dispose();
+      probe.dispose();
     },
   };
 }

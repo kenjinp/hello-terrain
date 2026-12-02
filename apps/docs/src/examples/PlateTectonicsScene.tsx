@@ -9,6 +9,7 @@ import {
   type PlateSimParams,
   type PlateSimStatus,
   type PlateSimView,
+  type TileInfo,
 } from "@/examples/hex/plateSim";
 import { DEBUG_MONO_FONT } from "@/lib/debug-overlay";
 import { hexCellCount } from "@hello-terrain/hex";
@@ -121,6 +122,81 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+type Hover = { x: number; y: number; tile: TileInfo };
+
+const metres = (value: number) =>
+  Math.abs(value) >= 1000
+    ? `${(value / 1000).toFixed(1)} km`
+    : `${Math.round(value).toLocaleString("en-US")} m`;
+
+/**
+ * What to say about a tile, most relevant first for the view being looked
+ * at. Every view gets the tile's identity; the rest depends on the view.
+ */
+function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
+  const land = tile.kind !== "sea floor";
+  const height: [string, string] = land
+    ? ["height", `${metres(tile.elevationMetres)} above sea level`]
+    : ["depth", `${metres(-tile.elevationMetres)} below sea level`];
+  const kind: [string, string] = ["crust", tile.kind];
+  const age: [string, string] = [
+    "age",
+    `${tile.ageMillionYears >= 10 ? Math.round(tile.ageMillionYears) : tile.ageMillionYears.toFixed(1)} million years`,
+  ];
+  const heat: [string, string] = [
+    "heat",
+    tile.heat > 0.6 ? "glowing" : tile.heat > 0.15 ? "warm" : "cold",
+  ];
+  const plate: [string, string] = ["plate", `#${tile.plate}`];
+  const speed: [string, string] = [
+    "plate speed",
+    `${tile.plateSpeedCmPerYear.toFixed(1)} cm / year`,
+  ];
+  const squeeze: [string, string] = ["squeeze", `${Math.round(tile.squeeze * 100)}%`];
+  const cause: [string, string] = ["from", tile.cause ?? "nothing"];
+  const feature: [string, string] = [
+    "feature",
+    tile.feature ?? (land ? "quiet continent" : "quiet sea floor"),
+  ];
+  switch (view) {
+    case "crust":
+      return [kind, heat, age];
+    case "terrain":
+    case "land":
+    case "elevation":
+      return [height, kind];
+    case "plates":
+      return [plate, speed, kind];
+    case "age":
+      return land ? [kind, age] : [age, height];
+    case "stress":
+      return [squeeze, cause, kind];
+    case "features":
+      return [feature, squeeze, cause, kind];
+  }
+}
+
+function Tooltip({ hover, view }: { hover: Hover | null; view: PlateSimView }) {
+  if (!hover) return null;
+  const { tile } = hover;
+  return (
+    <div
+      className="pointer-events-none absolute z-20 w-60 rounded-md border border-white/15 bg-black/75 px-2 py-1.5 text-[11px] leading-5 backdrop-blur-sm"
+      style={{ left: hover.x + 16, top: hover.y + 16, fontFamily: DEBUG_MONO_FONT }}
+    >
+      {tileRows(tile, view).map(([label, value]) => (
+        <Row key={label} label={label}>
+          {value}
+        </Row>
+      ))}
+      <div className="mt-1 border-t border-white/10 pt-1 text-white/45">
+        tile ({tile.cell.i}, {tile.cell.j}) · level {tile.cell.level}
+        {view === "plates" ? "" : ` · plate #${tile.plate}`}
+      </div>
+    </div>
+  );
+}
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 function Planet({
@@ -133,6 +209,7 @@ function Planet({
   view,
   jitter,
   params,
+  onHover,
   onReport,
 }: {
   level: number;
@@ -144,6 +221,7 @@ function Planet({
   view: PlateSimView;
   jitter: boolean;
   params: PlateSimParams;
+  onHover: (hover: Hover | null) => void;
   onReport: (report: Report | null) => void;
 }) {
   const renderer = useThree((state) => state.renderer) as unknown as WebGPURenderer;
@@ -185,6 +263,14 @@ function Planet({
     hotspotRate,
   ]);
 
+  // The tile under the pointer, and where on the page to say so.
+  const pointer = useRef<{ x: number; y: number; cell: ReturnType<typeof sim.pick> } | null>(null);
+  const clearPointer = () => {
+    pointer.current = null;
+    sim.setHover(null);
+    onHover(null);
+  };
+
   // Read every frame by the loop below, so changing them does not restart it.
   const live = useRef({ speed, paused });
   live.current = { speed, paused };
@@ -198,6 +284,7 @@ function Planet({
       let frame = 0;
       let stepsBefore = 0;
       let reportedAt = last;
+      let inspectedAt = 0;
       for (;;) {
         await nextFrame();
         if (cancelled) return;
@@ -211,6 +298,15 @@ function Planet({
         if (frame % 12 === 0) {
           await sim.reorganise(renderer);
           if (cancelled) return;
+        }
+        // The hovered tile is read back a few times a second: it changes as
+        // the simulation runs, and as the pointer moves.
+        const hovered = pointer.current;
+        if (hovered && now - inspectedAt > 120) {
+          inspectedAt = now;
+          const tile = await sim.inspect(renderer, hovered.cell);
+          if (cancelled) return;
+          if (pointer.current) onHover({ x: pointer.current.x, y: pointer.current.y, tile });
         }
         if (now - reportedAt > 250) {
           const status = sim.status();
@@ -228,10 +324,20 @@ function Planet({
     return () => {
       cancelled = true;
     };
-  }, [sim, renderer, level, plates, land, seed, onReport]);
+  }, [sim, renderer, level, plates, land, seed, onReport, onHover]);
 
   return (
-    <mesh key={level}>
+    <mesh
+      key={level}
+      onPointerMove={(event) => {
+        const { x, y, z } = event.point;
+        const length = Math.hypot(x, y, z) || 1;
+        const cell = sim.pick([x / length, y / length, z / length]);
+        pointer.current = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY, cell };
+        sim.setHover(cell);
+      }}
+      onPointerOut={clearPointer}
+    >
       <sphereGeometry args={[1, 160, 80]} />
       <meshBasicNodeMaterial colorNode={sim.colorNode} />
     </mesh>
@@ -249,6 +355,7 @@ export default function PlateTectonicsScene() {
   const [report, setReport] = useState<Report | null>(null);
   const [seed, setSeed] = useState(9);
   const [paused, setPaused] = useState(false);
+  const [hover, setHover] = useState<Hover | null>(null);
 
   const controls = useControls(
     "Plate Tectonics",
@@ -311,6 +418,7 @@ export default function PlateTectonicsScene() {
   return (
     <ExamplesCanvas store={store}>
       <Hud view={view} onView={setView} report={report} paused={paused} onPaused={setPaused} />
+      <Tooltip hover={hover} view={view} />
       <Canvas
         className="touch-none relative left-0 top-0 h-full w-full"
         renderer={{ alpha: true, antialias: true }}
@@ -335,6 +443,7 @@ export default function PlateTectonicsScene() {
             hotspots: controls.hotspots,
             hotspotRate: controls.hotspotRate,
           }}
+          onHover={setHover}
           onReport={setReport}
         />
         <OrbitControls makeDefault enablePan={false} minDistance={1.1} maxDistance={8} />

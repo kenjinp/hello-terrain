@@ -1,4 +1,4 @@
-import { Fn, float, max, normalize, positionLocal, select, vec3 } from "three/tsl";
+import { Fn, float, int, max, mix, normalize, positionLocal, select, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_VIEWS, type PlateSimView } from "../types";
 import type { World } from "../world";
@@ -36,6 +36,9 @@ export function createColorNode(world: World): Node {
     PLATE_SIM_VIEWS.forEach((name, index) => {
       color.assign(select(world.uniforms.view.equal(index), views[name], color));
     });
+    // The tile under the pointer is lifted towards white.
+    const hovered = int(sample.slot).equal(world.uniforms.hoverSlot);
+    color.assign(select(hovered, mix(color, vec3(1), 0.4), color));
     const light = normalize(vec3(0.5, -0.6, 0.65));
     return color.mul(max(direction.dot(light), float(0)).mul(0.4).add(0.65));
   })();

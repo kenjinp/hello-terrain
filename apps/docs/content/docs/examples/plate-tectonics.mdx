@@ -38,6 +38,23 @@ Time is in millions of years. `million years / s` sets how fast it runs, and the
 | stress | How hard each place is being squeezed |
 | features | What tectonics is doing to each place (below) |
 
+### Hovering a tile
+
+Point at the planet and the tile under the pointer lights up, with a panel beside it. What the panel leads with depends on the view:
+
+| View | Shows first |
+|---|---|
+| crust | Kind of crust, how hot, how old |
+| terrain, land, elevation | Height above or depth below sea level |
+| plates | Plate number and how fast the plate carries this spot |
+| age | Age of the crust |
+| stress | How hard it is squeezed, and by what |
+| features | Its label in the features view, then the squeeze behind it |
+
+Every panel ends with the tile's grid coordinates and plate. Heights and speeds are given as they would be on an Earth-sized planet.
+
+The state lives on the GPU, so the simulation reads back just the one tile (48 bytes) a few times a second. The panel keeps updating while the simulation runs, and works while it is stopped.
+
 ### Features
 
 The *features* view labels each place by what is happening to it. A legend appears under the view buttons.
@@ -170,6 +187,7 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `hotspots`, `relief`, `mountains`, `islands`, `seaFloor` |
 | `plates/` | What the plates do, on the CPU: `motion`, `census`, `welding`, `wandering`, `rifting` |
 | `views/` | Turning the state into colours: one function per view |
+| `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |
 | `initialState.ts` | Laying out a new planet |
 | `index.ts` | Wiring only |
 
