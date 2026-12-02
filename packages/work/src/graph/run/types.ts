@@ -48,6 +48,8 @@ export type RunState<L extends Lane, Res> = {
   ensureTaskRegistered<T>(task: Task<T, L, Res>): TaskRef<T>;
   currentVersion(nodeId: string): number;
   isTaskDirty(task: TaskNodeRuntime<L, Res>): boolean;
+  /** Whether a direct dependency's version differs from the last computed one. */
+  haveInputsChanged(task: TaskNodeRuntime<L, Res>): boolean;
   markStructureChanged(): void;
 };
 

@@ -1,5 +1,9 @@
 import type { Graph, TaskRef } from "@hello-terrain/work";
-import type { StorageBufferAttribute, StorageBufferNode, WebGPURenderer } from "three/webgpu";
+import type {
+  StorageBufferAttribute,
+  StorageBufferNode,
+  WebGPURenderer,
+} from "three/webgpu";
 import type { ShaderCallNodeInternal } from "three/src/nodes/TSL.js";
 import type { Topology, LeafSet, QuadtreeState } from "../quadtree";
 import type { ComputePipeline } from "../gpu/compute";
@@ -71,8 +75,6 @@ export interface TerrainTasks {
   terrainFieldStage: TaskRef<ComputePipeline>;
   compileCompute: TaskRef<{
     execute: (renderer: WebGPURenderer, instanceCount: number) => void;
-    /** Leaf set the fields were last computed for (see `terrainFieldUpdate`). */
-    computedLeaves: { data: Int32Array; count: number };
   }>;
   executeCompute: TaskRef<void | (() => void)>;
   tileBoundsContext: TaskRef<TileBoundsContext & { kernel: unknown }>;

@@ -71,6 +71,10 @@ export const terrainQueryTask = task((get, work) => {
 export const terrainReadbackTask = task<{ renderer: WebGPURenderer }>(
   (get, work, { resources }) => {
     const boundsContext = get(tileBoundsReductionTask);
+    // A readback requested while another is in flight is dropped, so keep
+    // asking on every quadtree update (not only when the leaves change) until
+    // the snapshot catches up. The cache ignores requests it has already met.
+    get(quadtreeUpdateTask);
     const elevationFieldContext = get(createElevationFieldContextTask);
     const quadtreeConfig = get(quadtreeConfigTask);
     const leafState = get(leafGpuBufferTask);
