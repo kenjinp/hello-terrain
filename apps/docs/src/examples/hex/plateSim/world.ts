@@ -121,6 +121,8 @@ export function createWorld(level: number) {
       landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
       view: uniform(0, "int"),
       jitter: uniform(1),
+      /** Slot of the tile under the pointer, or -1. */
+      hoverSlot: uniform(-1, "int"),
       splitFrom: uniform(0),
       splitTo: uniform(0),
       splitNormal: uniform(new Vector3(0, 0, 1)),
