@@ -73,6 +73,12 @@ function getInitialLightSystem(): LightSystem {
   return isLightSystem(requested) ? requested : "eclipse";
 }
 
+/** A `?name=value` switch, for comparing rendering paths on real hardware. */
+function getUrlFlag(name: string): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(name);
+}
+
 function wrap(value: number, period: number) {
   return ((value % period) + period) % period;
 }
@@ -152,11 +158,14 @@ function HollowEarthSceneImpl({
   mode,
   state,
   quality,
+  depthPrepass,
 }: {
   store: LevaStore;
   mode: CameraMode;
   state: HollowEarthState;
   quality: QualityPreset;
+  /** Draw the terrain's depth first so its colour is shaded once per pixel. */
+  depthPrepass: boolean;
 }) {
   const controls = useControls(
     "Hollow Earth",
@@ -412,9 +421,28 @@ function HollowEarthSceneImpl({
         onBeforeRender={syncDetailOrigin}
       >
         {({ positionNode }) => (
-          <meshBasicNodeMaterial positionNode={positionNode} colorNode={terrainColor} />
+          <meshBasicNodeMaterial
+            positionNode={positionNode}
+            colorNode={terrainColor}
+            // With the depth pre-pass below, only the nearest surface at each
+            // pixel survives the depth test, so this (expensive) shader runs
+            // once per pixel instead of once per layer of hills and skirts.
+            depthWrite={!depthPrepass}
+          />
         )}
       </Terrain>
+      {depthPrepass && (
+        <Terrain
+          terrain={terrain}
+          maxNodes={quality.maxNodes}
+          frustumCulled={false}
+          renderOrder={-1}
+        >
+          {({ positionNode }) => (
+            <meshBasicNodeMaterial positionNode={positionNode} colorWrite={false} />
+          )}
+        </Terrain>
+      )}
       {controls.showWater && (
         <Terrain
           terrain={terrain}
@@ -549,6 +577,9 @@ function CameraBar({
 export default function HollowEarthScene() {
   const store = useCreateStore();
   const state = useMemo(createHollowEarthState, []);
+  // `?depth=log` and `?prepass=0` restore the older, slower paths for comparison.
+  const logDepth = useMemo(() => getUrlFlag("depth") === "log", []);
+  const depthPrepass = useMemo(() => getUrlFlag("prepass") !== "0", []);
   // `?quality=high` or `?quality=ultra` picks the starting preset.
   const { quality: qualityId } = useControls(
     {
@@ -618,7 +649,14 @@ export default function HollowEarthScene() {
       </div>
       <Canvas
         className="touch-none relative left-0 top-0 h-full w-full"
-        renderer={{ antialias: false, logarithmicDepthBuffer: true }}
+        // Reversed float depth rather than a logarithmic one: just as precise
+        // at this scale, but it leaves the depth test to the hardware, which
+        // can then reject hidden fragments before shading them.
+        renderer={
+          logDepth
+            ? { antialias: false, logarithmicDepthBuffer: true }
+            : { antialias: false, reversedDepthBuffer: true }
+        }
         camera={{
           near: 0.5,
           far: SHELL_RADIUS * 4,
@@ -635,6 +673,7 @@ export default function HollowEarthScene() {
           mode={mode}
           state={state}
           quality={quality}
+          depthPrepass={depthPrepass}
         />
       </Canvas>
     </ExamplesCanvas>
