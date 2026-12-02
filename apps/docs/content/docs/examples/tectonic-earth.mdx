@@ -79,6 +79,7 @@ The sea is part of the terrain mesh, flattened to a surface, and coloured by the
 
 - **The terrain is a snapshot.** It is built when you stop the plates and does not change until you stop them again. Rebuilding it continuously while the plates move would mean recomputing every visible tile each frame.
 - **Finest detail is about 14 m** between vertices at the default `maxLevel` of 14. At Earth's radius, 32-bit floats resolve about half a metre, so going much finer shows as jitter. Walking is at eye height over fairly coarse ground.
+- **Tiles need a budget.** Near the ground this planet uses about 1,100 quadtree nodes. `maxNodes` defaults to 2,048; set it lower than the planet needs and the tiles refined last stay coarse, which close up looks like ground going missing.
 - **No erosion at this scale.** The simulation wears ranges down over millions of years, but there are no river valleys.
 - **No climate.** Colours do not know about rain shadows or ocean currents.
 - **Walking on water.** The walk camera stands on the sea surface.

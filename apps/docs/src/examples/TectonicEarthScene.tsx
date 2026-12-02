@@ -207,7 +207,9 @@ function Earth({
           // float32 positions at Earth's radius resolve about half a metre, so
           // level 14 (about 14 m between vertices) is as fine as is useful.
           maxLevel: { value: 14, min: 6, max: 16, step: 1 },
-          maxNodes: { value: 1024, min: 128, max: 2048, step: 1 },
+          // Close to the ground this planet needs about 1,100 quadtree nodes.
+          // With fewer, whichever tiles are refined last are left coarse.
+          maxNodes: { value: 2048, min: 128, max: 4096, step: 1 },
           innerTileSegments: { value: 45, options: [13, 29, 45, 61], label: "tile segments" },
           skirtScale: { value: 2000, min: 0, max: 20_000, step: 100 },
           distanceFactor: { value: 3, min: 0.5, max: 8, step: 0.1 },
