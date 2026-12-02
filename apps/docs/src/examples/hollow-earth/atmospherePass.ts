@@ -83,6 +83,8 @@ export function createAtmospherePipeline(
     volumeSize: uniform(new THREE.Vector2(1, 1)),
   };
 
+  const reversedDepth =
+    (renderer as unknown as { reversedDepthBuffer?: boolean }).reversedDepthBuffer === true;
   const scenePass = pass(scene, camera);
   const sceneColor = scenePass.getTextureNode("output");
   const sceneDepth = scenePass.getTextureNode("depth");
@@ -100,7 +102,15 @@ export function createAtmospherePipeline(
     // Any depth gives a point on the pixel's ray; only its direction is used.
     const onRay = view.projectionInverse.mul(vec4(ndc, 0.5, 1));
     const viewDirection = onRay.xyz.div(onRay.w).normalize().toVar();
-    const viewZ = logarithmicDepthToViewZ(sceneDepth.load(ivec2(pixel)).r, view.near, view.far);
+    const depth = sceneDepth.load(ivec2(pixel)).r;
+    // Reversed depth stores near/z (1 at the near plane, 0 at infinity),
+    // which is what keeps a float buffer precise across 12,000 km.
+    const viewZ = reversedDepth
+      ? view.far
+          .mul(view.near)
+          .div(depth.mul(view.far.sub(view.near)).add(view.near))
+          .negate()
+      : logarithmicDepthToViewZ(depth, view.near, view.far);
     return {
       direction: view.world.mul(vec4(viewDirection, 0)).xyz.normalize(),
       distance: viewZ.div(viewDirection.z).max(float(0)),
