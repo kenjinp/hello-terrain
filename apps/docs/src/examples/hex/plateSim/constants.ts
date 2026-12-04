@@ -23,6 +23,12 @@ export const FORCE_SCALE = 4096;
 
 /** Plates closing at this share of top speed or more squeeze the crust fully. */
 export const TYPICAL_CLOSING = 0.4;
+/**
+ * Stress across a collision that squeezes the crust fully: a plate of 10
+ * million square km of sea floor's worth of hold, short of its speed by
+ * 30% of top speed, bearing on 1000 km of front.
+ */
+export const OROGENY_STRESS = 3;
 /** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
 export const CONTINENT_DRAG = 3;
 /**
