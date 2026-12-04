@@ -6,6 +6,7 @@ import {
   PLATE_SIM_FEATURES,
   PLATE_SIM_VIEWS,
   createPlateSim,
+  mercatorDirection,
   type PlateSimParams,
   type PlateSimStatus,
   type PlateSimView,
@@ -16,7 +17,7 @@ import { hexCellCount } from "@hello-terrain/hex";
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { button, folder, useControls, useCreateStore } from "leva";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 
 type Report = PlateSimStatus & { level: number; stepsPerSecond: number };
@@ -39,12 +40,16 @@ function Hud({
   report,
   paused,
   onPaused,
+  map,
+  onMap,
 }: {
   view: PlateSimView;
   onView: (view: PlateSimView) => void;
   report: Report | null;
   paused: boolean;
   onPaused: (paused: boolean) => void;
+  map: boolean;
+  onMap: (map: boolean) => void;
 }) {
   const { showUI } = useExamplesCanvas();
   if (!showUI) return null;
@@ -64,6 +69,20 @@ function Hud({
         {paused ? "▶ Start" : "❚❚ Stop"}
         <span className="float-right text-white/45">{paused ? "paused" : "running"}</span>
       </button>
+      <div className={`${surface} grid grid-cols-2 gap-1 p-1.5`}>
+        {[false, true].map((flat) => (
+          <button
+            key={String(flat)}
+            type="button"
+            onClick={() => onMap(flat)}
+            className={`rounded px-1.5 py-1 transition-colors ${
+              map === flat ? "bg-white/90 text-black" : "bg-white/10 text-white/85 hover:bg-white/20"
+            }`}
+          >
+            {flat ? "Mercator map" : "Globe"}
+          </button>
+        ))}
+      </div>
       <div className={`${surface} p-1.5`}>
         <div className="grid grid-cols-3 gap-1">
           {PLATE_SIM_VIEWS.map((name) => (
@@ -122,8 +141,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     </div>
   );
 }
-
-type Hover = { x: number; y: number; tile: TileInfo };
 
 const metres = (value: number) =>
   Math.abs(value) >= 1000
@@ -190,25 +207,80 @@ function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
   }
 }
 
-function Tooltip({ hover, view }: { hover: Hover | null; view: PlateSimView }) {
-  if (!hover) return null;
-  const { tile } = hover;
+/**
+ * The tooltip is plain HTML, written to directly. Pointer moves and tile
+ * read-backs happen many times a second, and sending each through React
+ * re-rendered the whole example; this way React never hears about them.
+ */
+const TOOLTIP_SELECTOR = "[data-plate-tooltip]";
+
+function Tooltip({ tooltip }: { tooltip: RefObject<HTMLDivElement | null> }) {
   return (
     <div
-      className="pointer-events-none absolute z-20 w-60 rounded-md border border-white/15 bg-black/75 px-2 py-1.5 text-[11px] leading-5 backdrop-blur-sm"
-      style={{ left: hover.x + 16, top: hover.y + 16, fontFamily: DEBUG_MONO_FONT }}
+      ref={tooltip}
+      data-plate-tooltip
+      className="pointer-events-none absolute left-0 top-0 z-20 hidden w-60 rounded-md border border-white/15 bg-black/75 px-2 py-1.5 text-[11px] leading-5 backdrop-blur-sm"
+      style={{ fontFamily: DEBUG_MONO_FONT, willChange: "transform" }}
     >
-      {tileRows(tile, view).map(([label, value]) => (
-        <Row key={label} label={label}>
-          {value}
-        </Row>
-      ))}
-      <div className="mt-1 border-t border-white/10 pt-1 text-white/45">
-        tile ({tile.cell.i}, {tile.cell.j}) · level {tile.cell.level}
-        {view === "plates" ? "" : ` · plate #${tile.plate}`}
-      </div>
+      <div data-rows />
+      <div data-tile className="mt-1 border-t border-white/10 pt-1 text-white/45" />
     </div>
   );
+}
+
+/** Move the tooltip to follow the pointer. */
+function moveTooltip(element: HTMLElement | null, x: number, y: number) {
+  if (element) element.style.transform = `translate(${x + 16}px, ${y + 16}px)`;
+}
+
+function hideTooltip(element: HTMLElement | null) {
+  element?.classList.add("hidden");
+}
+
+/** Fill the tooltip in for a tile, reusing the rows that are already there. */
+function writeTooltip(element: HTMLElement | null, tile: TileInfo, view: PlateSimView) {
+  if (!element) return;
+  const rows = element.querySelector<HTMLElement>("[data-rows]");
+  const footer = element.querySelector<HTMLElement>("[data-tile]");
+  if (!rows || !footer) return;
+  const content = tileRows(tile, view);
+  while (rows.children.length > content.length) rows.lastElementChild?.remove();
+  while (rows.children.length < content.length) {
+    const row = document.createElement("div");
+    row.className = "flex items-baseline justify-between gap-3";
+    const label = document.createElement("span");
+    label.className = "shrink-0 text-white/50";
+    const value = document.createElement("span");
+    value.className = "text-right text-white/90";
+    row.append(label, value);
+    rows.append(row);
+  }
+  content.forEach(([label, value], index) => {
+    const [labelElement, valueElement] = rows.children[index].children;
+    if (labelElement.textContent !== label) labelElement.textContent = label;
+    if (valueElement.textContent !== value) valueElement.textContent = value;
+  });
+  const where = `tile (${tile.cell.i}, ${tile.cell.j}) · level ${tile.cell.level}${
+    view === "plates" ? "" : ` · plate #${tile.plate}`
+  }`;
+  if (footer.textContent !== where) footer.textContent = where;
+  element.classList.remove("hidden");
+}
+
+/** Globe or map: put the camera where that wants it. */
+function Framing({ map }: { map: boolean }) {
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls) as {
+    target: { set: (x: number, y: number, z: number) => void };
+    update: () => void;
+  } | null;
+  useEffect(() => {
+    if (map) camera.position.set(0, -3.6, 0);
+    else camera.position.set(2.5, -1.9, 1.5);
+    controls?.target.set(0, 0, 0);
+    controls?.update();
+  }, [map, camera, controls]);
+  return null;
 }
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -223,7 +295,7 @@ function Planet({
   view,
   jitter,
   params,
-  onHover,
+  map,
   onReport,
 }: {
   level: number;
@@ -235,7 +307,7 @@ function Planet({
   view: PlateSimView;
   jitter: boolean;
   params: PlateSimParams;
-  onHover: (hover: Hover | null) => void;
+  map: boolean;
   onReport: (report: Report | null) => void;
 }) {
   const renderer = useThree((state) => state.renderer) as unknown as WebGPURenderer;
@@ -283,17 +355,25 @@ function Planet({
     collisionGrip,
   ]);
 
-  // The tile under the pointer, and where on the page to say so.
-  const pointer = useRef<{ x: number; y: number; cell: ReturnType<typeof sim.pick> } | null>(null);
+  // The tile under the pointer. The tooltip is found on the page and written
+  // to directly (see `Tooltip`), so none of this goes through React.
+  const pointer = useRef<{ cell: ReturnType<typeof sim.pick> } | null>(null);
+  const tooltip = () => document.querySelector<HTMLElement>(TOOLTIP_SELECTOR);
   const clearPointer = () => {
     pointer.current = null;
     sim.setHover(null);
-    onHover(null);
+    hideTooltip(tooltip());
+  };
+  const pointAt = (direction: [number, number, number], x: number, y: number) => {
+    const cell = sim.pick(direction);
+    pointer.current = { cell };
+    sim.setHover(cell);
+    moveTooltip(tooltip(), x, y);
   };
 
   // Read every frame by the loop below, so changing them does not restart it.
-  const live = useRef({ speed, paused });
-  live.current = { speed, paused };
+  const live = useRef({ speed, paused, view });
+  live.current = { speed, paused, view };
 
   useEffect(() => {
     let cancelled = false;
@@ -326,7 +406,7 @@ function Planet({
           inspectedAt = now;
           const tile = await sim.inspect(renderer, hovered.cell);
           if (cancelled) return;
-          if (pointer.current) onHover({ x: pointer.current.x, y: pointer.current.y, tile });
+          if (pointer.current) writeTooltip(tooltip(), tile, live.current.view);
         }
         if (now - reportedAt > 250) {
           const status = sim.status();
@@ -344,17 +424,39 @@ function Planet({
     return () => {
       cancelled = true;
     };
-  }, [sim, renderer, level, plates, land, seed, onReport, onHover]);
+  }, [sim, renderer, level, plates, land, seed, onReport]);
 
+  if (map)
+    return (
+      // A square facing the camera: east to the right, north up.
+      <mesh
+        key={`map${level}`}
+        rotation={[Math.PI / 2, 0, 0]}
+        onPointerMove={(event) => {
+          if (!event.uv) return;
+          pointAt(
+            mercatorDirection(event.uv.x, event.uv.y),
+            event.nativeEvent.offsetX,
+            event.nativeEvent.offsetY,
+          );
+        }}
+        onPointerOut={clearPointer}
+      >
+        <planeGeometry args={[2.4, 2.4]} />
+        <meshBasicNodeMaterial colorNode={sim.mapColorNode} />
+      </mesh>
+    );
   return (
     <mesh
       key={level}
       onPointerMove={(event) => {
         const { x, y, z } = event.point;
         const length = Math.hypot(x, y, z) || 1;
-        const cell = sim.pick([x / length, y / length, z / length]);
-        pointer.current = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY, cell };
-        sim.setHover(cell);
+        pointAt(
+          [x / length, y / length, z / length],
+          event.nativeEvent.offsetX,
+          event.nativeEvent.offsetY,
+        );
       }}
       onPointerOut={clearPointer}
     >
@@ -375,7 +477,8 @@ export default function PlateTectonicsScene() {
   const [report, setReport] = useState<Report | null>(null);
   const [seed, setSeed] = useState(9);
   const [paused, setPaused] = useState(false);
-  const [hover, setHover] = useState<Hover | null>(null);
+  const [map, setMap] = useState(false);
+  const tooltip = useRef<HTMLDivElement>(null);
 
   const controls = useControls(
     "Plate Tectonics",
@@ -451,8 +554,16 @@ export default function PlateTectonicsScene() {
 
   return (
     <ExamplesCanvas store={store}>
-      <Hud view={view} onView={setView} report={report} paused={paused} onPaused={setPaused} />
-      <Tooltip hover={hover} view={view} />
+      <Hud
+        view={view}
+        onView={setView}
+        report={report}
+        paused={paused}
+        onPaused={setPaused}
+        map={map}
+        onMap={setMap}
+      />
+      <Tooltip tooltip={tooltip} />
       <Canvas
         className="touch-none relative left-0 top-0 h-full w-full"
         renderer={{ alpha: true, antialias: true }}
@@ -479,10 +590,17 @@ export default function PlateTectonicsScene() {
             slabPull: controls.slabPull,
             collisionGrip: controls.collisionGrip,
           }}
-          onHover={setHover}
+          map={map}
           onReport={setReport}
         />
-        <OrbitControls makeDefault enablePan={false} minDistance={1.1} maxDistance={8} />
+        <Framing map={map} />
+        <OrbitControls
+          makeDefault
+          enableRotate={!map}
+          enablePan={map}
+          minDistance={1.1}
+          maxDistance={8}
+        />
       </Canvas>
     </ExamplesCanvas>
   );

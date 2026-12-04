@@ -25,6 +25,7 @@ import { createWorld } from "./world";
 export { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, PLATE_SIM_MAX_RATE } from "./constants";
 export { DEFAULT_PARAMS, PLATE_SIM_FEATURES, PLATE_SIM_VIEWS } from "./types";
 export { LAND_METRES, PLAINS, SEA_METRES } from "./constants";
+export { MERCATOR_MAX_LATITUDE, mercatorDirection } from "./views/colorNode";
 export type {
   CrustSample,
   PlateSim,
@@ -65,6 +66,7 @@ export function createPlateSim(level: number): PlateSim {
   const splitPass = createSplitPlate(world);
   const probe = createProbe(world);
   const colorNode = createColorNode(world);
+  const mapColorNode = createColorNode(world, "mercator");
 
   const params: PlateSimParams = { ...DEFAULT_PARAMS };
   const tuning = { slabPull: params.slabPull, collisionGrip: params.collisionGrip };
@@ -85,6 +87,7 @@ export function createPlateSim(level: number): PlateSim {
     level,
     bytes: world.slotCount * 16 * 6,
     colorNode,
+    mapColorNode,
     cellAngle: world.cellAngle,
     sampleCrust: (direction) => sampleCrust(world, direction),
     setView(name) {

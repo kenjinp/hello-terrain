@@ -1,4 +1,19 @@
-import { Fn, float, int, max, mix, normalize, positionLocal, select, vec3 } from "three/tsl";
+import {
+  Fn,
+  atan,
+  cos,
+  exp,
+  float,
+  int,
+  max,
+  mix,
+  normalize,
+  positionLocal,
+  select,
+  sin,
+  uv,
+  vec3,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_VIEWS, type PlateSimView } from "../types";
 import type { World } from "../world";
@@ -15,13 +30,42 @@ import {
 import { sampleWorld } from "./sample";
 import { volcanismColor } from "./volcanism";
 
+/** The highest latitude a square Mercator map reaches, in degrees. */
+export const MERCATOR_MAX_LATITUDE = 85.0511;
+
+/** The point on the planet under a place on a square Mercator map (u, v from 0 to 1), z up. */
+export function mercatorDirection(u: number, v: number): [number, number, number] {
+  const longitude = (u - 0.5) * 2 * Math.PI;
+  const latitude = 2 * Math.atan(Math.exp((v - 0.5) * 2 * Math.PI)) - Math.PI / 2;
+  return [
+    Math.cos(latitude) * Math.cos(longitude),
+    Math.cos(latitude) * Math.sin(longitude),
+    Math.sin(latitude),
+  ];
+}
+
 /**
- * The colour of the planet, for a unit sphere at the origin: samples the
- * simulation under each pixel and colours it by whichever view is selected.
+ * The colour of the planet: samples the simulation under each pixel and
+ * colours it by whichever view is selected. As a globe it is for a unit
+ * sphere at the origin, lit from one side; as a map it is for a square with
+ * the usual texture coordinates, in the Mercator projection, unlit.
  */
-export function createColorNode(world: World): Node {
+export function createColorNode(world: World, projection: "globe" | "mercator" = "globe"): Node {
   return Fn(() => {
-    const direction = normalize(positionLocal).toVar();
+    const globe = projection === "globe";
+    const longitude = uv().x.sub(0.5).mul(2 * Math.PI);
+    const latitude = atan(exp(uv().y.sub(0.5).mul(2 * Math.PI)))
+      .mul(2)
+      .sub(Math.PI / 2);
+    const direction = (
+      globe
+        ? normalize(positionLocal)
+        : vec3(
+            cos(latitude).mul(cos(longitude)),
+            cos(latitude).mul(sin(longitude)),
+            sin(latitude),
+          )
+    ).toVar();
     const sample = sampleWorld(world, direction);
     const views: Record<PlateSimView, Node> = {
       crust: crustColor(sample),
@@ -41,6 +85,7 @@ export function createColorNode(world: World): Node {
     // The tile under the pointer is lifted towards white.
     const hovered = int(sample.slot).equal(world.uniforms.hoverSlot);
     color.assign(select(hovered, mix(color, vec3(1), 0.4), color));
+    if (!globe) return color;
     const light = normalize(vec3(0.5, -0.6, 0.65));
     return color.mul(max(direction.dot(light), float(0)).mul(0.4).add(0.65));
   })();
