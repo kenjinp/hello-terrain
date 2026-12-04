@@ -13,6 +13,7 @@ import {
   terrainColor,
 } from "./palettes";
 import { sampleWorld } from "./sample";
+import { volcanismColor } from "./volcanism";
 
 /**
  * The colour of the planet, for a unit sphere at the origin: samples the
@@ -31,6 +32,7 @@ export function createColorNode(world: World): Node {
       stress: stressColor(sample),
       features: featuresColor(world, sample),
       land: landColor(sample),
+      volcanism: volcanismColor(world, sample),
     };
     const color = vec3(0).toVar();
     PLATE_SIM_VIEWS.forEach((name, index) => {
