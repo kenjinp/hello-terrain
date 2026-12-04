@@ -213,7 +213,9 @@ export async function riftStrainedPlate(
   const middleNow = turned(parent.rotation, middle);
   const normalNow = turned(parent.rotation, best.normal);
   const opening = cross(middleNow, normalNow);
-  const flowFor = (sign: number): Pick<Plate, "spin" | "flow" | "flowTarget" | "strain"> => {
+  const flowFor = (
+    sign: number,
+  ): Pick<Plate, "spin" | "drive" | "flow" | "flowTarget" | "strain"> => {
     const sway = randomDirection(dice);
     const axis = normalised([
       opening[0] * sign + sway[0] * 0.4,
@@ -222,7 +224,7 @@ export async function riftStrainedPlate(
     ]);
     const pace = PLATE_SIM_MAX_RATE * (0.3 + 0.3 * dice.next());
     const flow: Vec3 = [axis[0] * pace, axis[1] * pace, axis[2] * pace];
-    return { spin: [...flow], flow, flowTarget: [...flow], strain: 0 };
+    return { spin: [...flow], drive: [...flow], flow, flowTarget: [...flow], strain: 0 };
   };
   plates[free] = {
     active: true,

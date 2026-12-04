@@ -181,6 +181,8 @@ export type Plate = {
   rotation: [number, number, number, number];
   /** Angular velocity, radians per million years. Worked out from the forces on the plate. */
   spin: [number, number, number];
+  /** The spin it would have if no collision held it back: how hard it presses on what it meets. */
+  drive: [number, number, number];
   /** The mantle's flow beneath the plate, as an angular velocity: where it would drift left alone. */
   flow: [number, number, number];
   /** The flow the mantle beneath is easing towards. */

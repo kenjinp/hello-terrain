@@ -21,6 +21,8 @@ export const COUNTER_PULL = 4;
 export const COUNTER_GRIP = 7;
 export const FORCE_SCALE = 4096;
 
+/** Plates closing at this share of top speed or more squeeze the crust fully. */
+export const TYPICAL_CLOSING = 0.4;
 /** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
 export const CONTINENT_DRAG = 3;
 /**
