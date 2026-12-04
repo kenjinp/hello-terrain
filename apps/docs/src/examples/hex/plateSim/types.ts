@@ -142,7 +142,10 @@ export type TileInfo = {
 export type PlateSim = {
   level: number;
   bytes: number;
+  /** The planet's colour for a unit sphere at the origin. */
   colorNode: Node;
+  /** The same for a square in the Mercator projection (see `mercatorDirection`). */
+  mapColorNode: Node;
   /** Angle between neighbouring cell centres, in radians (on average). */
   cellAngle: number;
   /**
