@@ -8,6 +8,7 @@ import { crustRelief } from "../behaviours/relief";
 import { shapeSeaFloor } from "../behaviours/seaFloor";
 import { surveySqueeze } from "../behaviours/squeeze";
 import { surveySurroundings } from "../behaviours/surroundings";
+import { COUNTER_AREA, COUNTER_CONTINENT } from "../constants";
 import { CONTINENT, ISLAND, packKind } from "../crust";
 import type { World } from "../world";
 
@@ -64,9 +65,9 @@ export function createAgeCrust(world: World) {
       // Census: every cell counts towards its plate's area, and continent
       // towards its continental area.
       const row = world.counterRow(parcel.rest.w);
-      atomicAdd(world.counters.node.element(row.add(uint(1))), uint(1));
+      atomicAdd(world.counters.node.element(row.add(uint(COUNTER_AREA))), uint(1));
       If(parcel.kind.equal(CONTINENT), () => {
-        atomicAdd(world.counters.node.element(row.add(uint(2))), uint(1));
+        atomicAdd(world.counters.node.element(row.add(uint(COUNTER_CONTINENT))), uint(1));
       });
     })
     .setName(`plateSimAge${world.level}`);

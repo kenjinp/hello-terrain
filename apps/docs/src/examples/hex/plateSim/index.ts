@@ -1,5 +1,5 @@
 import { pulseHotspots } from "./behaviours/hotspots";
-import { PLATE_SIM_MAX_PLATES } from "./constants";
+import { COUNTERS_PER_PLATE, PLANET_RADIUS_KM, PLATE_SIM_MAX_PLATES } from "./constants";
 import { layOutPlanet } from "./initialState";
 import { describeTile, pickCell } from "./inspect";
 import { turnPlates, uploadPlates } from "./plates/motion";
@@ -50,7 +50,8 @@ export type {
  *   assembled from: arrivals, subduction, docking, spreading; squeeze,
  *   hotspots, relief, mountains, islands, sea floor.
  * - `plates/` is what the plates themselves do, on the CPU: motion, census,
- *   welding, wandering, rifting.
+ *   forces (what sets each plate's speed), mantle (the flow beneath),
+ *   rifting.
  * - `views/` turns the state into colours; `inspect.ts` and `systems/probe.ts`
  *   read one tile back for the pointer.
  * - `initialState.ts` lays out a new planet.
@@ -66,6 +67,7 @@ export function createPlateSim(level: number): PlateSim {
   const colorNode = createColorNode(world);
 
   const params: PlateSimParams = { ...DEFAULT_PARAMS };
+  const tuning = { slabPull: params.slabPull, collisionGrip: params.collisionGrip };
   const plates: Plate[] = [];
   const dice: Dice = { next: mulberry32(1) };
   const clock: Clock = {
@@ -74,7 +76,8 @@ export function createPlateSim(level: number): PlateSim {
     landShare: 0,
     nextSplit: 0,
     nextTurn: 0,
-    lastCounters: new Float64Array(PLATE_SIM_MAX_PLATES * 3),
+    lastCounters: new Float64Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE),
+    lastBalance: 0,
     stepsAtLastRead: 0,
   };
 
@@ -97,6 +100,8 @@ export function createPlateSim(level: number): PlateSim {
       uniforms.arcRate.value = params.arcRate;
       uniforms.erosionRate.value = params.erosionRate;
       uniforms.hotspotRate.value = params.hotspotRate;
+      tuning.slabPull = params.slabPull;
+      tuning.collisionGrip = params.collisionGrip;
       uniforms.shelfDrop.value = world.shelfStep(params.shelfWidthKm);
       uniforms.landCarry.value = world.landCarryFor(params.crumpleDepthKm);
       pulseHotspots(world, params.hotspots, clock.time);
@@ -120,7 +125,7 @@ export function createPlateSim(level: number): PlateSim {
         clock.steps++;
       }
     },
-    reorganise: (renderer) => reorganisePlates(world, renderer, splitPass, plates, clock, dice),
+    reorganise: (renderer) => reorganisePlates(world, renderer, splitPass, plates, clock, dice, tuning),
     pick: (direction) => pickCell(world, direction, world.uniforms.jitter.value > 0.5),
     setHover(cell) {
       world.uniforms.hoverSlot.value = cell ? cell.slot : -1;
@@ -132,6 +137,9 @@ export function createPlateSim(level: number): PlateSim {
       plates: plates.filter((plate) => plate.active).length,
       steps: clock.steps,
       land: clock.landShare,
+      plateSpeedsCmPerYear: plates
+        .filter((plate) => plate.active)
+        .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1),
     }),
     dispose() {
       for (const pass of [movePass, agePass, splitPass]) pass.dispose();

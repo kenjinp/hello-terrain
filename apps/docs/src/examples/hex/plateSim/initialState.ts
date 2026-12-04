@@ -1,7 +1,7 @@
 import { hexCanonical, hexCenter } from "@hello-terrain/hex";
 import { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, RIDGE_HEIGHT } from "./constants";
 import { CONTINENT, SEA_FLOOR } from "./crust";
-import { newSpin, uploadPlates } from "./plates/motion";
+import { newFlow, uploadPlates } from "./plates/motion";
 import { createNoise, mulberry32, randomDirection } from "./random";
 import type { Clock, Dice, Plate, PlateSimOptions, PlateSimParams } from "./types";
 import type { World } from "./world";
@@ -36,7 +36,7 @@ export function layOutPlanet(
       active: true,
       rotation: [0, 0, 0, 1],
       anchor: randomDirection(dice),
-      ...newSpin(dice),
+      ...newFlow(dice),
     });
   }
 
@@ -103,6 +103,7 @@ export function layOutPlanet(
   clock.time = 0;
   clock.steps = 0;
   clock.stepsAtLastRead = 0;
+  clock.lastBalance = 0;
   clock.landShare = options.land;
   clock.nextSplit = 60 + dice.next() * 80;
   clock.nextTurn = 30 + dice.next() * 40;

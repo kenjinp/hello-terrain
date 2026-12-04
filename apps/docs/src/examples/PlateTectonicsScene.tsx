@@ -241,6 +241,8 @@ function Planet({
     shelfWidthKm,
     hotspots,
     hotspotRate,
+    slabPull,
+    collisionGrip,
   } = params;
   useEffect(() => {
     sim.setParams({
@@ -251,6 +253,8 @@ function Planet({
       shelfWidthKm,
       hotspots,
       hotspotRate,
+      slabPull,
+      collisionGrip,
     });
   }, [
     sim,
@@ -261,6 +265,8 @@ function Planet({
     shelfWidthKm,
     hotspots,
     hotspotRate,
+    slabPull,
+    collisionGrip,
   ]);
 
   // The tile under the pointer, and where on the page to say so.
@@ -410,6 +416,20 @@ export default function PlateTectonicsScene() {
           step: 0.01,
           label: "hotspot strength",
         },
+        slabPull: {
+          value: DEFAULT_PARAMS.slabPull,
+          min: 0,
+          max: 3,
+          step: 0.05,
+          label: "slab pull",
+        },
+        collisionGrip: {
+          value: DEFAULT_PARAMS.collisionGrip,
+          min: 0,
+          max: 3,
+          step: 0.05,
+          label: "collision grip",
+        },
       }),
     },
     { store },
@@ -442,6 +462,8 @@ export default function PlateTectonicsScene() {
             shelfWidthKm: controls.shelfWidthKm,
             hotspots: controls.hotspots,
             hotspotRate: controls.hotspotRate,
+            slabPull: controls.slabPull,
+            collisionGrip: controls.collisionGrip,
           }}
           onHover={setHover}
           onReport={setReport}
