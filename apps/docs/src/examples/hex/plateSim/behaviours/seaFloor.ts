@@ -53,10 +53,22 @@ export function shapeSeaFloor(
   );
   elevation.addAssign(enclosed.mul(erosionRate).mul(SEDIMENT_FILL).mul(years));
 
-  const volcano = squeeze
+  // An arc is a line of volcanoes close behind the trench, not a belt as
+  // wide as the squeeze reaches: only hard-squeezed floor erupts, and only
+  // in patches.
+  const volcano = smoothstep(0.25, 0.7, squeeze)
     .mul(arcRate)
-    .mul(smoothstep(-0.05, 0.3, grain));
-  erupt(world, parcel, volcano.add(plume.mul(hotspotRate)), SEAMOUNT_HEIGHT, erosionRate.mul(0.5));
+    .mul(smoothstep(0, 0.3, grain));
+  // The last climb to the surface is the slow part: most seamounts never
+  // make it, and it takes steady feeding to raise an island.
+  erupt(
+    world,
+    parcel,
+    volcano.add(plume.mul(hotspotRate)),
+    SEAMOUNT_HEIGHT,
+    erosionRate.mul(3),
+    clamp(elevation.negate().div(0.3), 0.3, 1),
+  );
 
   If(elevation.greaterThan(0.02), () => {
     kind.assign(select(enclosed.greaterThan(0), float(CONTINENT), float(ISLAND)));

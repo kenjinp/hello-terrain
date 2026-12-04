@@ -27,19 +27,21 @@ export function shapeIsland(
 ) {
   const { years, arcRate, hotspotRate, erosionRate } = world.uniforms;
   const { elevation, squeeze, kind } = parcel;
-  const feeding = squeeze
+  // The same narrow, patchy arc as on the sea floor (see `seaFloor.ts`).
+  const feeding = smoothstep(0.25, 0.7, squeeze)
     .mul(arcRate)
-    .mul(smoothstep(-0.05, 0.3, grain))
-    .add(plume.mul(hotspotRate));
+    .mul(smoothstep(0, 0.3, grain))
+    .add(plume.mul(hotspotRate))
+    .toVar();
   erupt(
     world,
     parcel,
     feeding,
     SEAMOUNT_HEIGHT,
-    erosionRate,
+    erosionRate.mul(3),
     max(float(1).sub(elevation.div(ISLAND_HEIGHT)), 0),
   );
-  If(squeeze.lessThan(0.05).and(plume.lessThan(0.05)), () => {
+  If(feeding.lessThan(0.004), () => {
     elevation.subAssign(years.mul(erosionRate));
     If(elevation.lessThan(0), () => {
       kind.assign(SEA_FLOOR);
