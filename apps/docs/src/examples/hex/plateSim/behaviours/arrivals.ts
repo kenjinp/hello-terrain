@@ -35,7 +35,9 @@ export type Arrival = {
  * turns each one's rest position by its plate's rotation to find where it is
  * now, and keeps the nearest one within reach. If parcels of two plates are
  * within reach the plates overlap here: the more buoyant stays on top and the
- * other is recorded as going under.
+ * other is recorded as going under. Where both are continent neither can go
+ * under: the plate that already held the cell keeps it, so one continent
+ * never cuts into another.
  */
 export function findArrivals(
   world: World,
@@ -81,9 +83,17 @@ export function findArrivals(
         nearestCrust.assign(crust);
       });
       If(gap.lessThan(world.reach * world.reach), () => {
-        // What stays on top: continent always rides over sea floor. Between
+        // What stays: continent always rides over sea floor. Continent
+        // cannot ride over continent, so where two meet the one already
+        // holding the cell keeps it, and the boundary stays where it is
+        // while the incoming crust piles up against it. Otherwise, between
         // two plates of the same kind, the plate with the higher rank.
-        const lift = one(isContinent(crust.y)).mul(8192).add(plateRank(rest.w)).toVar();
+        const continent = isContinent(crust.y);
+        const lift = one(continent)
+          .mul(8192)
+          .add(one(continent.and(rest.w.equal(home))).mul(4096))
+          .add(plateRank(rest.w))
+          .toVar();
         const take = () => {
           found.assign(1);
           bestRest.assign(rest);

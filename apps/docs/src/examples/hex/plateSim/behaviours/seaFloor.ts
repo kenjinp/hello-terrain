@@ -19,6 +19,8 @@ import { erupt } from "./volcanism";
  * - Sediment fill. Water nearly shut in by continent (a narrow rift, an
  *   inlet) catches far more and fills right up. A rift that keeps opening
  *   outruns this and becomes a sea.
+ * - Accretion. Squeezed floor beside a continent slowly fills with what is
+ *   scraped off the sinking plate, and joins the continent.
  * - Volcanoes. Above a sinking plate, and where a hotspot breaks through,
  *   volcanic rock piles up on the floor (see `volcanism.ts`): seamounts,
  *   and an arc of islands, not a wall.
@@ -39,6 +41,10 @@ export function shapeSeaFloor(
   const apron = around.highest.sub(shelfDrop);
   const shelved = apron.greaterThan(settled).and(squeeze.lessThan(0.1));
   const enclosed = max(around.continents.sub(3), 0).div(3).toVar();
+  // An accretionary wedge: squeezed floor beside a continent is where the
+  // sediment scraped off a sinking plate piles up, and in time it becomes
+  // part of the continent.
+  const wedge = smoothstep(0.3, 0.7, squeeze).mul(min(around.continents.div(2), 1)).toVar();
   // Anything building on the floor holds off its sinking.
   const building = clamp(squeeze.mul(3).add(plume.mul(3)).add(enclosed.mul(3)), 0, 1);
   // A seamount stands on the floor for as long as its pile lasts.
@@ -51,7 +57,9 @@ export function shapeSeaFloor(
       .mul(min(years.mul(pace), 1))
       .mul(building.oneMinus()),
   );
-  elevation.addAssign(enclosed.mul(erosionRate).mul(SEDIMENT_FILL).mul(years));
+  elevation.addAssign(
+    enclosed.add(wedge.mul(0.5)).mul(erosionRate).mul(SEDIMENT_FILL).mul(years),
+  );
 
   // An arc is a line of volcanoes close behind the trench, not a belt as
   // wide as the squeeze reaches: only hard-squeezed floor erupts, and only
@@ -71,6 +79,8 @@ export function shapeSeaFloor(
   );
 
   If(elevation.greaterThan(0.02), () => {
-    kind.assign(select(enclosed.greaterThan(0), float(CONTINENT), float(ISLAND)));
+    kind.assign(
+      select(enclosed.greaterThan(0).or(wedge.greaterThan(0.5)), float(CONTINENT), float(ISLAND)),
+    );
   });
 }
