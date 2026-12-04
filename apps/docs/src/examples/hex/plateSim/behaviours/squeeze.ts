@@ -1,7 +1,7 @@
-import { If, clamp, exp, float, max, select, vec4 } from "three/tsl";
+import { If, clamp, exp, float, floor, max, select, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { STRESS_SCALE } from "../constants";
-import { kindOf, one, settledTag } from "../crust";
+import { CAUSE_UNDER_CONTINENT, kindOf, one, settledTag } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
@@ -24,10 +24,16 @@ export function surveySqueeze(world: World, parcel: Parcel) {
       If(world.rest.read[1].element(theirSlot).w.equal(parcel.rest.w), () => {
         const theirKind = kindOf(theirCrust.y);
         const bothLand = parcel.land.mul(one(theirKind.greaterThan(0.5))).greaterThan(0.5);
+        // Squeeze from sea floor sinking under a continent reaches a third
+        // as far inland as squeeze from a collision: an Andes is a narrow
+        // range, a Tibet a broad one.
+        const theirCause = floor(world.tag.read[1].element(theirSlot).x);
+        const overSlab = theirCause.equal(CAUSE_UNDER_CONTINENT);
+        const throughLand = select(overSlab, landCarry.mul(landCarry).mul(landCarry), landCarry);
         const carried = theirCrust.y
           .sub(theirKind)
           .div(STRESS_SCALE)
-          .mul(select(bothLand, landCarry, world.seaCarry));
+          .mul(select(bothLand, throughLand, world.seaCarry));
         If(carried.greaterThan(incoming), () => {
           incoming.assign(carried);
           incomingTag.assign(settledTag(world.tag.read[1].element(theirSlot)));

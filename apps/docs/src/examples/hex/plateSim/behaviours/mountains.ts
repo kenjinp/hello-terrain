@@ -1,6 +1,6 @@
-import { If, float, floor, max, min, smoothstep } from "three/tsl";
+import { If, float, floor, max, min, pow, smoothstep } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { VOLCANIC_FIELD_HEIGHT } from "../constants";
+import { PLAINS, SUPPORTED_HEIGHT, VOLCANIC_FIELD_HEIGHT } from "../constants";
 import { CAUSE_UNDER_CONTINENT, one } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
@@ -10,10 +10,11 @@ import { erupt } from "./volcanism";
 /**
  * Mountains: what happens to continent.
  *
- * - Crumpling. Squeeze thickens the crust and it rises, less as it nears its
- *   limit. The rise goes with the square of the squeeze: a hard squeeze
- *   builds far more than a faint one, so ranges stand near the boundary and
- *   fade inland instead of lifting everything.
+ * - Crumpling. Squeeze thickens the crust and it rises towards the height
+ *   that much squeeze can hold up: about 6 km under the hardest collision,
+ *   2 km under a third of that, and next to nothing under a faint one. So
+ *   ranges stand near the boundary and fade inland, and a squeeze that
+ *   lasts for ever still does not lift a whole continent.
  * - Volcanoes. Where a hotspot breaks through, and inland of a trench where
  *   sea floor is sinking under the continent, volcanic rock piles up in
  *   patches and wears away again once it is no longer fed (see
@@ -31,12 +32,14 @@ export function shapeContinent(
 ) {
   const { years, mountainRate, arcRate, hotspotRate, erosionRate } = world.uniforms;
   const { elevation, squeeze, heat } = parcel;
-  const rise = squeeze
-    .mul(squeeze)
-    .mul(mountainRate)
-    .mul(years)
-    .mul(uplift)
-    .mul(max(float(1).sub(elevation), 0));
+  // The height the squeeze can hold up. Crust under stress thickens until
+  // its own weight pushes back as hard as it is being pushed, so a given
+  // squeeze supports a given height and no more, however long it lasts.
+  const supported = min(
+    float(PLAINS).add(pow(squeeze, 1.5).mul(SUPPORTED_HEIGHT).mul(uplift)),
+    1,
+  );
+  const rise = max(supported.sub(elevation), 0).mul(min(years.mul(mountainRate), 1)).toVar();
   elevation.addAssign(rise);
   // Volcanoes: over a hotspot's vents, and inland of a trench, where sea
   // floor sinking under the continent melts and feeds an arc (an Andes).
