@@ -16,10 +16,12 @@ import type { Node } from "three/webgpu";
 import {
   COUNTER_GRIP,
   COUNTER_PULL,
+  COUNTER_RESIST,
   COUNTER_TRENCH,
   FORCE_SCALE,
   OROGENY_STRESS,
   PLATE_SIM_MAX_RATE,
+  SEA_LEVEL_CRUST,
   TYPICAL_CLOSING,
 } from "../constants";
 import {
@@ -114,16 +116,38 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     );
   });
 
+  // Continent cannot sink, so what arrives at a collision stays: the crust
+  // carried into the join thickens the crust already there, and by
+  // isostasy that is what raises it. Each side of the join takes half.
+  If(lowerContinent.and(upperContinent).and(closing.greaterThan(0)), () => {
+    const cellsPerStep = clamp(closing.mul(world.uniforms.years).div(world.cellAngle), 0, 0.5);
+    const arriving = max(arrival.underCrust.x, 0).add(SEA_LEVEL_CRUST);
+    arrival.crust.x.addAssign(arriving.mul(cellsPerStep).mul(0.5));
+  });
+
   // The forces this meeting puts on the two plates (see `plates/forces.ts`).
   // A cell stands for its own width of boundary, in thousands of km.
   const boundary = world.cellKm / 1000;
   If(squeeze.greaterThan(0), () => {
     If(lowerLand.and(upperLand), () => {
-      // Land pressed on land: each holds the other back, in proportion to
-      // how fast they are moving past each other, sideways as well as head on.
-      const grip = cross(center, relative.div(PLATE_SIM_MAX_RATE)).mul(boundary).toVar();
+      // Land pressed on land. The join is strong against sliding: each
+      // drags on the other in proportion to how fast they are moving past
+      // each other along it. Closing head on is not held back this way;
+      // that is the mountains' job, below.
+      const towards = facing.div(max(length(facing), 1e-6)).toVar();
+      const sliding = relative.sub(towards.mul(max(dot(relative, towards), 0)));
+      const grip = cross(center, sliding.div(PLATE_SIM_MAX_RATE)).mul(boundary).toVar();
       addTorque(world, upperPlate, COUNTER_GRIP, grip);
       addTorque(world, arrival.underPlate, COUNTER_GRIP, grip.negate());
+      // And the belt pushes back: high ground bears outward on both plates
+      // with a force that goes as its height squared. This is what brings a
+      // collision to a halt, once the mountains are high enough.
+      const height = max(arrival.crust.x, 0);
+      const outward = cross(center, towards)
+        .mul(height.mul(height).mul(boundary))
+        .toVar();
+      addTorque(world, upperPlate, COUNTER_RESIST, outward);
+      addTorque(world, arrival.underPlate, COUNTER_RESIST, outward.negate());
       atomicAdd(world.counters.node.element(world.counterRow(upperPlate)), uint(1));
       atomicAdd(world.counters.node.element(world.counterRow(arrival.underPlate)), uint(1));
     }).ElseIf(lowerLand.not(), () => {

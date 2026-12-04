@@ -9,16 +9,18 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * Running totals the GPU keeps for each plate, in this order: cells where its
  * land pressed on another plate's land; cells; continental cells; length of
  * trench its sea floor is sinking at; then the turning force (x, y, z) from
- * slab pull, and from continents gripping each other. Lengths and forces are
+ * slab pull, from continents gripping each other, and from mountain belts
+ * pushing back. Lengths and forces are
  * whole numbers of 1/`FORCE_SCALE`.
  */
-export const COUNTERS_PER_PLATE = 10;
+export const COUNTERS_PER_PLATE = 13;
 export const COUNTER_CRASHES = 0;
 export const COUNTER_AREA = 1;
 export const COUNTER_CONTINENT = 2;
 export const COUNTER_TRENCH = 3;
 export const COUNTER_PULL = 4;
 export const COUNTER_GRIP = 7;
+export const COUNTER_RESIST = 10;
 export const FORCE_SCALE = 4096;
 
 /** Plates closing at this share of top speed or more squeeze the crust fully. */
@@ -29,6 +31,20 @@ export const TYPICAL_CLOSING = 0.4;
  * 30% of top speed, bearing on 1000 km of front.
  */
 export const OROGENY_STRESS = 3;
+/**
+ * How hard a mountain belt pushes back, on the scale of `PULL_GAIN`: high
+ * ground bears outward with a force that goes as its height squared, per
+ * 1000 km of front. It is the one number that ties the simulation's forces
+ * to real ones, set so that a large plate driven hard into another is held
+ * by a belt about 5 km high, as India is by Tibet.
+ */
+export const RESIST_GAIN = 10;
+/**
+ * How readily thick crust spreads sideways under its own weight, per million
+ * years at full height. It goes as the cube of the height: low ground does
+ * not move, a high plateau flattens and widens.
+ */
+export const COLLAPSE_RATE = 0.06;
 /** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
 export const CONTINENT_DRAG = 3;
 /**
@@ -37,7 +53,11 @@ export const CONTINENT_DRAG = 3;
  * with a trench down one side comes out near top speed.
  */
 export const PULL_GAIN = 3.6;
-/** The same for continents gripping each other, per unit of their speed past each other. Stiff. */
+/**
+ * The same for continents gripping each other, per unit of their speed past
+ * each other along the join. Stiff: a join does not slide. It is not what
+ * stops a collision; the mountains do that.
+ */
 export const GRIP_GAIN = 1500;
 
 /** Used to turn cells into kilometres, so the sliders read in Earth's units. */
@@ -63,6 +83,19 @@ export const VOLCANIC_FIELD_HEIGHT = 0.3;
 
 /** Metres per unit of elevation, above and below sea level, for the NOAA ramp. */
 export const LAND_METRES = 6500;
+/**
+ * Crust floats on the mantle (isostasy), so the height of a continent follows
+ * its thickness: normal crust stands at sea level, and extra thickness shows
+ * as extra height in the ratio the two densities give, about 1 km for every
+ * 6.6 km.
+ */
+export const CRUST_DENSITY = 2800;
+export const MANTLE_DENSITY = 3300;
+export const NORMAL_CRUST_KM = 35;
+/** Kilometres of crust under each unit of elevation. */
+export const CRUST_KM_PER_HEIGHT = LAND_METRES / 1000 / (1 - CRUST_DENSITY / MANTLE_DENSITY);
+/** The thickness of crust standing at sea level, as the elevation that much extra crust would add. */
+export const SEA_LEVEL_CRUST = NORMAL_CRUST_KM / CRUST_KM_PER_HEIGHT;
 export const SEA_METRES = 8000;
 /** Elevation of untouched continent, which the ramp shows as low plains. */
 export const PLAINS = 0.08;

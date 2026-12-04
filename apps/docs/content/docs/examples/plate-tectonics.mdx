@@ -166,7 +166,7 @@ The `geology` folder changes these while the simulation runs:
 | shelf width (km) | How far a shelf reaches from a quiet coast; 0 for none |
 | hotspots | How many are active, 0 to 12 |
 | slab pull | How hard sinking sea floor pulls its plate along; 0 leaves plates drifting with the mantle |
-| collision grip | How hard colliding continents hold each other back; low values let continents override each other and lose land |
+| collision grip | How hard colliding continents resist each other, both the push-back of their mountains and the stiffness of the join; low values let collisions run on and consume more land |
 | hotspot strength | How fast a hotspot builds |
 
 ### Ageing
@@ -179,9 +179,17 @@ Plates are few, so they live on the CPU: a rotation and a spin each, uploaded ev
 
 - **Mantle drag.** The mantle holds every cell of a plate to its own flow, continents three times as hard as sea floor. Left alone, a plate drifts with the flow beneath it at 25% to 60% of top speed. Every 25 to 75 million years the flow under one plate shifts to a new heading over 20 million years or so.
 - **Slab pull.** Sea floor sinking at a trench pulls the rest of its plate after it, harder the more trench there is and the older the floor. This is what makes a plate fast; a plate whose trenches close slows back to a drift.
-- **Collision grip.** Where continent presses on continent each holds the other back, sideways as well as head on. It is stiff, so colliding plates settle to nearly the same motion along the join. Nothing welds them: they stay together only for as long as nothing pulls them apart harder.
+- **Collision.** Continent cannot sink, so the crust carried into a collision piles up there as mountains, and the mountains push back: high ground bears outward with a force that goes as its height squared. The plates keep closing, and the belt keeps rising, until that push matches what is driving them. The join is also stiff against sliding.
 
-The same balance gives the **stress** in each collision. A plate held back by a collision is being driven harder than it is moving, and the force it is not using goes into the collision; spread along the contact, that is what squeezes the crust and builds mountains. So a big plate with a strong slab behind it, bearing on a short front, raises a far higher range than two small plates drifting together, even though in both cases the continents have almost stopped. Sea floor going under is different: it is squeezed by how fast it sinks, because that sets how much of it melts, and that melt is what feeds volcanoes, in island arcs at sea and in volcanic arcs inland of a trench on a continent. Continents squeezing each other build mountains but no volcanoes: nothing is sinking to melt.
+How high mountains stand is not a setting. A continent's height is its thickness: crust floats on the mantle (crust 2800 kg/m³ on mantle 3300, with 35 km of crust standing at sea level), so each extra 6.6 km of crust shows as 1 km of height. Three rules move crust about and the heights follow:
+
+- **Thickening.** The crust carried into a collision is added to the cells at the join, half to each side.
+- **Push-back.** The higher the belt, the harder it pushes the plates apart, until they stop closing. A big plate with a strong slab behind it needs a higher belt to stop it than two small plates drifting together.
+- **Spreading.** Thick crust flows towards thinner under its own weight, at a rate that goes as the cube of its height. Low ground stays put; a high pile becomes a belt and then a broad, level plateau.
+
+Erosion strips the top slowly, because the root floats up to replace most of what is removed. One number ties the simulation's forces to real ones, set so that a large plate driven hard into another is held by a belt about 5 km high.
+
+Sea floor going under a continent is different, because no continent arrives to thicken the crust: the range there rises towards the height its squeeze can hold up, and stays narrow and close to the trench. How hard sea floor is squeezed goes with how fast it sinks, because that sets how much of it melts, and that melt feeds volcanoes: island arcs at sea and volcanic arcs inland of a trench. Continents colliding build mountains but no volcanoes, since nothing is sinking to melt.
 
 Continent cannot go under continent, so where two meet neither overrides the other: the plate that already holds a cell keeps it. The boundary stays where it is, the crust arriving at it piles up as mountains, and one continent never cuts a path into another. Beside a continent, squeezed sea floor slowly fills with what is scraped off the sinking plate (an accretionary wedge) and in time joins the continent.
 
@@ -212,7 +220,7 @@ The behaviours are separate files but not separate passes. Each is a function th
 ## What this is not
 
 - **A force balance, not a mantle model.** Plates are rigid. Slab pull, collision grip and mantle drag are measured from the crust, but the flow of the mantle under each plate is still made up, and there is no ridge push: the mantle's flow stands in for it.
-- **Continents are not conserved exactly.** Silted-up seas and docked island arcs add continent, and where continents collide the one underneath loses some. In the latest test run continental area went from 29% to 26% over 700 million years.
+- **Continental area shrinks.** A collision shortens both continents, and although the crust is kept as thickness, nothing yet spreads it back out as new land: eroded rock is simply removed, not laid down as sediment on the margins. In the latest test run continental area went from 29% to 22% over 600 million years.
 - **Plates multiply.** A rift adds a plate, and a plate is only retired once it has been swallowed whole. The same run went from 9 plates to 17.
 - **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.
 - **Hotspots do not drift.** They surge and rest, but stay where they are and never die.
