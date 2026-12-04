@@ -5,6 +5,33 @@ export const PLATE_SIM_MAX_PLATES = 48;
 export const PLATE_SIM_MAX_RATE = 0.0157;
 export const PLATE_SIM_MAX_HOTSPOTS = 12;
 
+/**
+ * Running totals the GPU keeps for each plate, in this order: cells where its
+ * land pressed on another plate's land; cells; continental cells; length of
+ * trench its sea floor is sinking at; then the turning force (x, y, z) from
+ * slab pull, and from continents gripping each other. Lengths and forces are
+ * whole numbers of 1/`FORCE_SCALE`.
+ */
+export const COUNTERS_PER_PLATE = 10;
+export const COUNTER_CRASHES = 0;
+export const COUNTER_AREA = 1;
+export const COUNTER_CONTINENT = 2;
+export const COUNTER_TRENCH = 3;
+export const COUNTER_PULL = 4;
+export const COUNTER_GRIP = 7;
+export const FORCE_SCALE = 4096;
+
+/** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
+export const CONTINENT_DRAG = 3;
+/**
+ * Speed slab pull adds, as a share of top speed, for each 1000 km of trench
+ * per million square kilometres of plate. A plate the size of South America
+ * with a trench down one side comes out near top speed.
+ */
+export const PULL_GAIN = 3.6;
+/** The same for continents gripping each other, per unit of their speed past each other. Stiff. */
+export const GRIP_GAIN = 1500;
+
 /** Used to turn cells into kilometres, so the sliders read in Earth's units. */
 export const PLANET_RADIUS_KM = 6371;
 /** Squeeze (0..1) is stored in the same number as the kind of crust, scaled by this. */

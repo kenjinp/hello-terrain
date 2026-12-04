@@ -6,6 +6,7 @@ import type { Node } from "three/webgpu";
 import { createHexJitter } from "../hexJitter";
 import {
   PLANET_RADIUS_KM,
+  COUNTERS_PER_PLATE,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   PLATE_SIM_MAX_RATE,
@@ -56,10 +57,14 @@ export function createWorld(level: number) {
   const plateData = new Float32Array(PLATE_SIM_MAX_PLATES * 8);
   const plateAttribute = new StorageBufferAttribute(plateData, 4);
   const plateInfo = storage(plateAttribute, "vec4", PLATE_SIM_MAX_PLATES * 2).toReadOnly();
-  // Running totals per plate: continent-on-continent meetings, cells, continental cells.
-  const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * 3);
+  // Running totals per plate: see `COUNTERS_PER_PLATE`.
+  const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
-  const counters = storage(counterAttribute, "uint", PLATE_SIM_MAX_PLATES * 3).toAtomic();
+  const counters = storage(
+    counterAttribute,
+    "uint",
+    PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE,
+  ).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
   const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
   const hotspotAttribute = new StorageBufferAttribute(hotspotData, 4);
@@ -134,7 +139,7 @@ export function createWorld(level: number) {
     /** A plate's angular velocity, by plate number + 1. */
     plateSpin: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).xyz,
     /** Where a plate's running totals start in the counters. */
-    counterRow: (plate: Node) => uint(plate.sub(1)).mul(uint(3)),
+    counterRow: (plate: Node) => uint(plate.sub(1)).mul(uint(COUNTERS_PER_PLATE)),
 
     /** A compute pass that runs `body` once for every real cell of the grid. */
     forEachCell: (body: (slot: Node, cell: Node) => void) =>

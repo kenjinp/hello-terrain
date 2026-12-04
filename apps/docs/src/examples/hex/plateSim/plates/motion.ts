@@ -3,11 +3,16 @@ import { randomDirection } from "../random";
 import type { Dice, Plate } from "../types";
 import type { World } from "../world";
 
-/** A fresh heading and pace for a plate: a random axis, at 35% to 100% of top speed. */
-export function newSpin(dice: Dice): Pick<Plate, "spin" | "cruise"> {
+/**
+ * A plate starting out: the mantle beneath it flows a random way at 20% to
+ * 50% of top speed, and the plate drifts with it. Anything faster has to be
+ * earned by slab pull.
+ */
+export function newFlow(dice: Dice): Pick<Plate, "spin" | "flow" | "flowTarget" | "strain"> {
   const axis = randomDirection(dice);
-  const cruise = PLATE_SIM_MAX_RATE * (0.35 + 0.65 * dice.next());
-  return { spin: [axis[0] * cruise, axis[1] * cruise, axis[2] * cruise], cruise };
+  const pace = PLATE_SIM_MAX_RATE * (0.2 + 0.3 * dice.next());
+  const flow: [number, number, number] = [axis[0] * pace, axis[1] * pace, axis[2] * pace];
+  return { spin: [...flow], flow, flowTarget: [...flow], strain: 0 };
 }
 
 /** Turn every plate by `dt` million years of its spin. */
@@ -40,15 +45,4 @@ export function uploadPlates(world: World, plates: Plate[]) {
     data.set(plate && plate.active ? [...plate.spin, 0] : [0, 0, 0, 0], p * 8 + 4);
   }
   attribute.needsUpdate = true;
-}
-
-/**
- * The plates moving as one with a plate: itself, and any welded to it.
- * Welding copies the spin exactly, so an identical spin is the mark.
- */
-export function weldedTo(plates: Plate[], plate: Plate): Plate[] {
-  const [x, y, z] = plate.spin;
-  return plates.filter(
-    (other) => other.active && other.spin[0] === x && other.spin[1] === y && other.spin[2] === z,
-  );
 }

@@ -16,8 +16,9 @@ Plate tectonics as a process you can watch. Every frame the plates turn a little
 - where two plates **part**, the gap fills with new sea floor;
 - where two plates **meet**, one rides over the other, and the one underneath is lost;
 - **sea floor going under** builds a volcanic range on the plate above;
-- **continents that run into each other** pile up, then weld and move on as one;
-- now and then a large plate **rifts in two**, and a new ocean opens along the tear.
+- **continents that run into each other** pile up and hold each other back;
+- a plate strained past its limit **rifts in two**, and a new ocean opens along the tear;
+- each plate moves as fast as the **forces on it** allow: mantle drag, slab pull and the grip of collisions.
 
 - over a **hotspot**, volcanoes build and are carried away as a chain of islands.
 
@@ -164,6 +165,8 @@ The `geology` folder changes these while the simulation runs:
 | erosion | How fast mountains wear down, islands drown, enclosed seas fill and shelves build |
 | shelf width (km) | How far a shelf reaches from a quiet coast; 0 for none |
 | hotspots | How many are active, 0 to 12 |
+| slab pull | How hard sinking sea floor pulls its plate along; 0 leaves plates drifting with the mantle |
+| collision grip | How hard colliding continents hold each other back; low values let continents override each other and lose land |
 | hotspot strength | How fast a hotspot builds |
 
 ### Ageing
@@ -172,11 +175,16 @@ A second pass ages every parcel. Sea floor cools and sinks towards its old-age d
 
 ## The plates themselves
 
-Plates are few, so they live on the CPU: a rotation and a spin each, uploaded every step. A few times a second the simulation reads back three numbers per plate (its area, its continental area, and how many of its cells are continent pressed on continent) and lets the plates react:
+Plates are few, so they live on the CPU: a rotation and a spin each, uploaded every step. A plate's spin is not chosen; it is whatever balances the forces on the plate. Plates have no momentum to speak of (the mantle is so stiff that a plate stops the moment the push does), so nothing coasts or bounces. As the GPU moves the crust it adds up the forces on each plate, and a few times a second the simulation reads those totals back and sets each spin:
 
-- **Welding.** Plates whose continents are colliding take the same spin and travel together from then on.
-- **Rifting.** Every 50 to 140 million years the largest plate splits along a wobbly line through its middle, and the halves head off in new directions. The new plate starts with its parent's rotation, so its crust keeps the rest positions it already has.
-- **Changing course.** Every so often one plate picks a new heading.
+- **Mantle drag.** The mantle holds every cell of a plate to its own flow, continents three times as hard as sea floor. Left alone, a plate drifts with the flow beneath it at 20% to 50% of top speed. Every 25 to 75 million years the flow under one plate shifts to a new heading over 20 million years or so.
+- **Slab pull.** Sea floor sinking at a trench pulls the rest of its plate after it, harder the more trench there is and the older the floor. This is what makes a plate fast; a plate whose trenches close slows back to a drift.
+- **Collision grip.** Where continent presses on continent each holds the other back, sideways as well as head on. It is stiff, so colliding plates settle to nearly the same motion along the join. Nothing welds them: they stay together only for as long as nothing pulls them apart harder.
+
+Rifting follows from the same picture. Each plate builds **strain** from three things: heat trapped under a big continent (a supercontinent covering a tenth of the planet is ready in about 250 million years), slabs pulling it opposite ways, and sheer size. At a strain of 1 a plate covering at least 8% of the planet tears:
+
+- **Where.** Of two dozen planes through the plate's middle, the one kept leaves two similar halves and either misses the plate's continents or splits them into proper pieces. A cut that would shave a ribbon off a continent is never taken, and a cut through a hotspot sitting under one of the plate's continents is preferred.
+- **How.** The mantle wells up along the tear and flows away on both sides, so the halves part and an ocean opens. The new plate starts with its parent's rotation, so its crust keeps the rest positions it already has.
 - **Retiring.** A plate that has been swallowed whole frees its slot.
 
 ## How the code is organised
@@ -189,7 +197,7 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | `crust.ts` | How a parcel of crust is packed into those buffers |
 | `systems/` | The three compute passes: `moveCrust`, `ageCrust`, `splitPlate` |
 | `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `hotspots`, `volcanism`, `relief`, `mountains`, `islands`, `seaFloor` |
-| `plates/` | What the plates do, on the CPU: `motion`, `census`, `welding`, `wandering`, `rifting` |
+| `plates/` | What the plates do, on the CPU: `motion`, `census`, `forces`, `mantle`, `rifting` |
 | `views/` | Turning the state into colours: one function per view |
 | `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |
 | `initialState.ts` | Laying out a new planet |
@@ -199,9 +207,10 @@ The behaviours are separate files but not separate passes. Each is a function th
 
 ## What this is not
 
-- **Not a physical model.** Plates are rigid and their motion is chosen at random, not driven by slab pull or mantle flow. The rules above are bookkeeping that produces the right kinds of features.
-- **Continents are not conserved exactly.** Silted-up seas and welded island arcs add continent, and a continent overridden before it docks loses some. In the latest test run continental area went from 30% to 26% over 450 million years.
+- **A force balance, not a mantle model.** Plates are rigid. Slab pull, collision grip and mantle drag are measured from the crust, but the flow of the mantle under each plate is still made up, and there is no ridge push: the mantle's flow stands in for it.
+- **Continents are not conserved exactly.** Silted-up seas and docked island arcs add continent, and where continents collide the one underneath loses some. In the latest test run continental area went from 29% to 26% over 700 million years.
+- **Plates multiply.** A rift adds a plate, and a plate is only retired once it has been swallowed whole. The same run went from 9 plates to 17.
 - **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.
-- **Hotspots are fixed forever.** They do not drift, flare up or die.
+- **Hotspots do not drift.** They surge and rest, but stay where they are and never die.
 - **No climate.** The *terrain* view colours land by height and latitude only.
 - **A map, not ground.** For terrain built from this simulation that you can fly down to and walk on, see [Tectonic Earth](/examples/tectonic-earth).

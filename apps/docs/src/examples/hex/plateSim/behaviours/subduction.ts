@@ -13,7 +13,13 @@ import {
   vec4,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { PLATE_SIM_MAX_RATE } from "../constants";
+import {
+  COUNTER_GRIP,
+  COUNTER_PULL,
+  COUNTER_TRENCH,
+  FORCE_SCALE,
+  PLATE_SIM_MAX_RATE,
+} from "../constants";
 import {
   CAUSE_COLLISION,
   CAUSE_UNDER_CONTINENT,
@@ -28,6 +34,7 @@ import {
 } from "../crust";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
+import { addTorque } from "./plateForces";
 
 /**
  * Subduction: where two plates overlap, the one underneath is lost and the
@@ -37,6 +44,9 @@ import { type Arrival, facingFrom } from "./arrivals";
  * is hardest when continent meets continent. The squeeze is stored with the
  * upper parcel, along with what caused it and which way it came from; the
  * ageing pass spreads it inland and turns it into mountains or island arcs.
+ *
+ * It is also where the plates feel each other: the pull of a sinking slab
+ * and the grip of colliding continents are added up here for each plate.
  */
 export function subduct(world: World, center: Node, arrival: Arrival) {
   const upperPlate = arrival.rest.w;
@@ -80,9 +90,35 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       ),
     );
   });
-  // Land pressed on land counts towards welding the two plates.
-  If(lowerLand.and(upperLand).and(squeeze.greaterThan(0)), () => {
-    atomicAdd(world.counters.node.element(world.counterRow(upperPlate)), uint(1));
-    atomicAdd(world.counters.node.element(world.counterRow(arrival.underPlate)), uint(1));
+
+  // The forces this meeting puts on the two plates (see `plates/forces.ts`).
+  // A cell stands for its own width of boundary, in thousands of km.
+  const boundary = world.cellKm / 1000;
+  If(squeeze.greaterThan(0), () => {
+    If(lowerLand.and(upperLand), () => {
+      // Land pressed on land: each holds the other back, in proportion to
+      // how fast they are moving past each other, sideways as well as head on.
+      const grip = cross(center, relative.div(PLATE_SIM_MAX_RATE)).mul(boundary).toVar();
+      addTorque(world, upperPlate, COUNTER_GRIP, grip);
+      addTorque(world, arrival.underPlate, COUNTER_GRIP, grip.negate());
+      atomicAdd(world.counters.node.element(world.counterRow(upperPlate)), uint(1));
+      atomicAdd(world.counters.node.element(world.counterRow(arrival.underPlate)), uint(1));
+    }).ElseIf(lowerLand.not(), () => {
+      // Sea floor going under: the sinking slab pulls the rest of its plate
+      // towards the trench, harder the older and denser it is.
+      const sinking = clamp(arrival.underCrust.w.div(80), 0.3, 1.5).mul(boundary).toVar();
+      addTorque(
+        world,
+        arrival.underPlate,
+        COUNTER_PULL,
+        cross(center, facing.div(max(length(facing), 1e-6))).mul(sinking),
+      );
+      atomicAdd(
+        world.counters.node.element(
+          world.counterRow(arrival.underPlate).add(uint(COUNTER_TRENCH)),
+        ),
+        uint(sinking.mul(FORCE_SCALE)),
+      );
+    });
   });
 }

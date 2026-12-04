@@ -15,6 +15,10 @@ export type PlateSimParams = {
   hotspots: number;
   /** Height gained per million years over a vent, with the plume at its usual strength. */
   hotspotRate: number;
+  /** How hard sinking sea floor pulls its plate along; 1 is the tuned strength, 0 none. */
+  slabPull: number;
+  /** How hard colliding continents hold each other back; 1 is the tuned strength. */
+  collisionGrip: number;
 };
 
 export const DEFAULT_PARAMS: PlateSimParams = {
@@ -25,6 +29,8 @@ export const DEFAULT_PARAMS: PlateSimParams = {
   shelfWidthKm: 300,
   hotspots: 5,
   hotspotRate: 0.12,
+  slabPull: 1,
+  collisionGrip: 1,
 };
 
 export const PLATE_SIM_VIEWS = [
@@ -72,6 +78,8 @@ export type PlateSimStatus = {
   steps: number;
   /** Share of the surface that is continental crust, 0 to 1 (updated now and then). */
   land: number;
+  /** How fast each plate is turning, as the speed of its fastest point on an Earth-sized planet. */
+  plateSpeedsCmPerYear: number[];
 };
 
 /** The crust at a point, blended between cells. All are shader nodes. */
@@ -171,14 +179,16 @@ export type Plate = {
   active: boolean;
   /** Rotation from rest positions to where the plate is now (x, y, z, w). */
   rotation: [number, number, number, number];
-  /** Angular velocity, radians per million years. */
+  /** Angular velocity, radians per million years. Worked out from the forces on the plate. */
   spin: [number, number, number];
-  /** Rate the plate was given; it is re-aimed once collisions have slowed it well below. */
-  cruise: number;
+  /** The mantle's flow beneath the plate, as an angular velocity: where it would drift left alone. */
+  flow: [number, number, number];
+  /** The flow the mantle beneath is easing towards. */
+  flowTarget: [number, number, number];
+  /** How close the plate is to tearing: it rifts at 1. */
+  strain: number;
   /** A rest position somewhere inside the plate, used to aim splits. */
   anchor: [number, number, number];
-  /** When it formed by a rift or last split, in million years; unset for the first plates. */
-  restedSince?: number;
 };
 
 /** The simulation's bookkeeping between steps. */
@@ -187,11 +197,13 @@ export type Clock = {
   time: number;
   steps: number;
   landShare: number;
-  /** When the next rift and the next change of course are due. */
+  /** The earliest the next rift may come, and when the mantle next shifts. */
   nextSplit: number;
   nextTurn: number;
   /** Per-plate counter totals at the last readback, and the step it was taken at. */
   lastCounters: Float64Array;
+  /** When the forces on the plates were last balanced, in million years. */
+  lastBalance: number;
   stepsAtLastRead: number;
 };
 
