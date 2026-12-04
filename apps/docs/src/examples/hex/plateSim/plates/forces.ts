@@ -41,6 +41,13 @@ export function balanceForces(world: World, census: Census, tuning: ForceTuning)
     const pullGain = (PULL_GAIN * tuning.slabPull * PLATE_SIM_MAX_RATE) / hold;
     const gripGain = (GRIP_GAIN * tuning.collisionGrip * PLATE_SIM_MAX_RATE) / hold;
     const stiffness = (GRIP_GAIN * tuning.collisionGrip * crashes * cellWidth) / hold;
+    // What the plate would do with nothing holding it back: this is how
+    // hard it presses on whatever it meets, which is what builds mountains.
+    for (let k = 0; k < 3; k++) plate.drive[k] = plate.flow[k] + pull[k] * pullGain;
+    const push = Math.hypot(...plate.drive);
+    if (push > PLATE_SIM_MAX_RATE) {
+      for (let k = 0; k < 3; k++) plate.drive[k] *= PLATE_SIM_MAX_RATE / push;
+    }
     for (let k = 0; k < 3; k++) {
       // The grip was measured at the spin the plate had; a change of spin
       // changes it by about `stiffness` times as much, the other way.

@@ -4,15 +4,17 @@ import type { Dice, Plate } from "../types";
 import type { World } from "../world";
 
 /**
- * A plate starting out: the mantle beneath it flows a random way at 20% to
- * 50% of top speed, and the plate drifts with it. Anything faster has to be
+ * A plate starting out: the mantle beneath it flows a random way at 25% to
+ * 60% of top speed, and the plate drifts with it. Anything faster has to be
  * earned by slab pull.
  */
-export function newFlow(dice: Dice): Pick<Plate, "spin" | "flow" | "flowTarget" | "strain"> {
+export function newFlow(
+  dice: Dice,
+): Pick<Plate, "spin" | "drive" | "flow" | "flowTarget" | "strain"> {
   const axis = randomDirection(dice);
-  const pace = PLATE_SIM_MAX_RATE * (0.2 + 0.3 * dice.next());
+  const pace = PLATE_SIM_MAX_RATE * (0.25 + 0.35 * dice.next());
   const flow: [number, number, number] = [axis[0] * pace, axis[1] * pace, axis[2] * pace];
-  return { spin: [...flow], flow, flowTarget: [...flow], strain: 0 };
+  return { spin: [...flow], drive: [...flow], flow, flowTarget: [...flow], strain: 0 };
 }
 
 /** Turn every plate by `dt` million years of its spin. */
@@ -36,13 +38,14 @@ export function turnPlates(plates: Plate[], dt: number) {
   }
 }
 
-/** Send every plate's rotation and spin to the GPU. */
+/** Send every plate's rotation, spin and drive to the GPU. */
 export function uploadPlates(world: World, plates: Plate[]) {
   const { data, attribute } = world.plates;
   for (let p = 0; p < PLATE_SIM_MAX_PLATES; p++) {
     const plate = plates[p];
-    data.set(plate ? plate.rotation : [0, 0, 0, 1], p * 8);
-    data.set(plate && plate.active ? [...plate.spin, 0] : [0, 0, 0, 0], p * 8 + 4);
+    data.set(plate ? plate.rotation : [0, 0, 0, 1], p * 12);
+    data.set(plate?.active ? [...plate.spin, 0] : [0, 0, 0, 0], p * 12 + 4);
+    data.set(plate?.active ? [...plate.drive, 0] : [0, 0, 0, 0], p * 12 + 8);
   }
   attribute.needsUpdate = true;
 }
