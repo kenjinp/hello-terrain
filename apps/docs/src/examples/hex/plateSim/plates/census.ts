@@ -3,11 +3,16 @@ import {
   COUNTER_AREA,
   COUNTER_CONTINENT,
   COUNTER_CRASHES,
+  COUNTER_CRUST_MOVED,
+  COUNTER_CRUST_SETTLED,
+  COUNTER_JOINS,
+  CRUST_COUNT_SCALE,
   COUNTER_GRIP,
   COUNTER_PULL,
   COUNTER_RESIST,
   COUNTER_TRENCH,
   FORCE_SCALE,
+  PLATE_SIM_MAX_PLATES,
 } from "../constants";
 import type { Clock, Plate } from "../types";
 
@@ -37,6 +42,13 @@ export type Census = {
   counts: PlateCount[];
   /** Continental cells on the whole planet. */
   landCells: number;
+  /**
+   * Per step, over the whole planet: continental crust before each move,
+   * after it, and the cells where two continents met.
+   */
+  crustSettled: number;
+  crustMoved: number;
+  joins: number;
 };
 
 /**
@@ -53,7 +65,10 @@ export function takeCensus(
 ): Census {
   const counts: PlateCount[] = [];
   let landCells = 0;
-  for (let index = 0; index < plates.length; index++) {
+  let crustSettled = 0;
+  let crustMoved = 0;
+  let joins = 0;
+  for (let index = 0; index < PLATE_SIM_MAX_PLATES; index++) {
     // Totals wrap at 2^32; the change since last time survives that, and
     // read as a signed number it is right for forces too.
     const since = (k: number) => {
@@ -75,13 +90,23 @@ export function takeCensus(
     const grip = force(COUNTER_GRIP);
     const resist = force(COUNTER_RESIST);
     landCells += continent;
+    // These wrap as unsigned, not signed: the totals are large.
+    const count = (k: number) => {
+      const at = index * COUNTERS_PER_PLATE + k;
+      const delta = (totals[at] - clock.lastCounters[at]) >>> 0;
+      clock.lastCounters[at] = totals[at];
+      return delta / stepped;
+    };
+    crustSettled += count(COUNTER_CRUST_SETTLED) / CRUST_COUNT_SCALE;
+    crustMoved += count(COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE;
+    joins += count(COUNTER_JOINS);
     const plate = plates[index];
-    if (!plate.active) continue;
+    if (!plate?.active) continue;
     if (area < 1) {
       plate.active = false;
       continue;
     }
     counts.push({ index, plate, crashes, area, continent, trench, pull, grip, resist });
   }
-  return { counts, landCells };
+  return { counts, landCells, crustSettled, crustMoved, joins };
 }

@@ -10,10 +10,12 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * land pressed on another plate's land; cells; continental cells; length of
  * trench its sea floor is sinking at; then the turning force (x, y, z) from
  * slab pull, from continents gripping each other, and from mountain belts
- * pushing back. Lengths and forces are
+ * pushing back; then its continental crust before each move and after it,
+ * and the cells where its continent met another's (see
+ * `plates/ledger.ts`). Lengths and forces are
  * whole numbers of 1/`FORCE_SCALE`.
  */
-export const COUNTERS_PER_PLATE = 13;
+export const COUNTERS_PER_PLATE = 16;
 export const COUNTER_CRASHES = 0;
 export const COUNTER_AREA = 1;
 export const COUNTER_CONTINENT = 2;
@@ -21,6 +23,11 @@ export const COUNTER_TRENCH = 3;
 export const COUNTER_PULL = 4;
 export const COUNTER_GRIP = 7;
 export const COUNTER_RESIST = 10;
+export const COUNTER_CRUST_SETTLED = 13;
+export const COUNTER_CRUST_MOVED = 14;
+export const COUNTER_JOINS = 15;
+/** Continental crust is counted in whole numbers of 1/`CRUST_COUNT_SCALE`. */
+export const CRUST_COUNT_SCALE = 16;
 export const FORCE_SCALE = 4096;
 
 /** Plates closing at this share of top speed or more squeeze the crust fully. */
@@ -38,13 +45,13 @@ export const OROGENY_STRESS = 3;
  * to real ones, set so that a large plate driven hard into another is held
  * by a belt about 5 km high, as India is by Tibet.
  */
-export const RESIST_GAIN = 10;
+export const RESIST_GAIN = 30;
 /**
  * How readily thick crust spreads sideways under its own weight, per million
  * years at full height. It goes as the cube of the height: low ground does
  * not move, a high plateau flattens and widens.
  */
-export const COLLAPSE_RATE = 0.06;
+export const COLLAPSE_RATE = 0.5;
 /** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
 export const CONTINENT_DRAG = 3;
 /**
@@ -62,16 +69,18 @@ export const GRIP_GAIN = 1500;
 
 /** Used to turn cells into kilometres, so the sliders read in Earth's units. */
 export const PLANET_RADIUS_KM = 6371;
-/** Squeeze (0..1) is stored in the same number as the kind of crust, scaled by this. */
-export const STRESS_SCALE = 0.45;
 /** Elevation of brand-new sea floor at a ridge (sea level is 0). */
 export const RIDGE_HEIGHT = -0.3;
 /** Time for new crust to lose about two thirds of its glow, in million years. */
 export const HEAT_FADE_YEARS = 12;
-/** Depth of the shallow end of a continental shelf (sea level is 0). */
-export const SHELF_TOP = -0.04;
-/** How much faster than erosion wears mountains it fills enclosed water. */
-export const SEDIMENT_FILL = 6;
+/**
+ * Erosion and sediment, as multiples of the erosion slider. Each million
+ * years an upland loses this share of its fall to a neighbour, as bedrock
+ * worn off and laid on that neighbour; loose sediment moves on downhill, in
+ * proportion to the slope beyond what it can rest at, several times faster.
+ */
+export const BEDROCK_EROSION = 10;
+export const SEDIMENT_TRANSPORT = 40;
 /** How many times finer the fold pattern is along the push than across it. */
 export const FOLD_STRETCH = 5;
 /** How high a volcanic island builds (continents sit at about 0.1 and up). */
@@ -96,6 +105,13 @@ export const NORMAL_CRUST_KM = 35;
 export const CRUST_KM_PER_HEIGHT = LAND_METRES / 1000 / (1 - CRUST_DENSITY / MANTLE_DENSITY);
 /** The thickness of crust standing at sea level, as the elevation that much extra crust would add. */
 export const SEA_LEVEL_CRUST = NORMAL_CRUST_KM / CRUST_KM_PER_HEIGHT;
+/**
+ * The least continental crust that makes a parcel continent: about 15 km.
+ * Thinner than this it is sea floor with a little continental rock in it.
+ * Between this and `SEA_LEVEL_CRUST` it is continent standing under water:
+ * a stretched margin.
+ */
+export const CONTINENT_MIN = 0.35;
 export const SEA_METRES = 8000;
 /** Elevation of untouched continent, which the ramp shows as low plains. */
 export const PLAINS = 0.08;

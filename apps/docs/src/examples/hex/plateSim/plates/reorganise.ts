@@ -3,6 +3,7 @@ import type { Clock, Dice, Plate } from "../types";
 import type { World } from "../world";
 import { takeCensus } from "./census";
 import { type ForceTuning, balanceForces } from "./forces";
+import { settleLedger } from "./ledger";
 import { stirMantle } from "./mantle";
 import { uploadPlates } from "./motion";
 import { buildStrain, riftStrainedPlate } from "./rifting";
@@ -34,6 +35,7 @@ export async function reorganisePlates(
   const census = takeCensus(totals, plates, clock, stepped);
   clock.landShare = census.landCells / world.cellCount;
   stirMantle(plates, clock, dice, years);
+  settleLedger(world, census, clock, stepped);
   balanceForces(world, census, tuning);
   buildStrain(world, census, years);
   await riftStrainedPlate(world, renderer, splitPass, plates, census, totals, clock, dice);

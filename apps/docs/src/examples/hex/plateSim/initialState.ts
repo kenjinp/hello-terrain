@@ -1,6 +1,6 @@
 import { hexCanonical, hexCenter } from "@hello-terrain/hex";
-import { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, RIDGE_HEIGHT } from "./constants";
-import { CONTINENT, SEA_FLOOR } from "./crust";
+import { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, SEA_LEVEL_CRUST } from "./constants";
+import { packDirectionCpu } from "./crust";
 import { newFlow, uploadPlates } from "./plates/motion";
 import { createNoise, mulberry32, randomDirection } from "./random";
 import type { Clock, Dice, Plate, PlateSimOptions, PlateSimParams } from "./types";
@@ -12,9 +12,10 @@ import type { World } from "./world";
  * - Plates: each cell joins the plate whose anchor is nearest, measured from
  *   a noise-bent position so that borders wander.
  * - Continents: the highest part of a noise field, however much is asked
- *   for. The field only decides where they are: they start low and nearly
- *   flat, so every range seen later is one the plates built.
- * - Sea floor starts deep and 80 to 160 million years old.
+ *   for. The field only decides where they are: they start as crust of
+ *   even thickness, low and nearly flat, so every range seen later is one
+ *   the plates built.
+ * - Sea floor starts with no continental crust, 80 to 160 million years old.
  * - Hotspots: all twelve are placed; `params.hotspots` says how many are lit.
  */
 export function layOutPlanet(
@@ -84,11 +85,15 @@ export function layOutPlanet(
     }
     const land = heights[slot] > shore;
     const detail = noise(center[0], center[1], center[2], 6, 3);
-    world.rest.data.set([center[0], center[1], center[2], best + 1], slot * 4);
+    // (rest position, sediment, plate) and (continental crust, squeeze, heat, age).
+    world.rest.data.set(
+      [...packDirectionCpu(center[0], center[1], center[2]), 0, best + 1],
+      slot * 4,
+    );
     world.crust.data.set(
       land
-        ? [0.12 + detail * 0.02, CONTINENT, 0, 500]
-        : [RIDGE_HEIGHT - 0.5, SEA_FLOOR, 0, 80 + (detail + 0.5) * 80],
+        ? [SEA_LEVEL_CRUST + 0.12 + detail * 0.02, 0, 0, 500]
+        : [0, 0, 0, 80 + (detail + 0.5) * 80],
       slot * 4,
     );
   });
@@ -104,6 +109,8 @@ export function layOutPlanet(
   clock.steps = 0;
   clock.stepsAtLastRead = 0;
   clock.lastBalance = 0;
+  clock.owed = 0;
+  world.uniforms.repay.value = 0;
   clock.landShare = options.land;
   clock.nextSplit = 60 + dice.next() * 80;
   clock.nextTurn = 30 + dice.next() * 40;

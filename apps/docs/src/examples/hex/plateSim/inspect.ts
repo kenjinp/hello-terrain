@@ -6,14 +6,14 @@ import {
   PLANET_RADIUS_KM,
   PLATE_SIM_MAX_HOTSPOTS,
   SEA_METRES,
-  STRESS_SCALE,
+  CONTINENT_MIN,
+  CRUST_KM_PER_HEIGHT,
 } from "./constants";
 import {
   CAUSE_COLLISION,
   CAUSE_UNDER_CONTINENT,
   CAUSE_UNDER_SEA_FLOOR,
-  CONTINENT,
-  ISLAND,
+  elevationCpu,
 } from "./crust";
 import type { Plate, TileCause, TileFeature, TileInfo } from "./types";
 import type { World } from "./world";
@@ -56,12 +56,12 @@ export function describeTile(
   cell: { i: number; j: number },
   records: Float32Array,
 ): TileInfo {
-  const [, , , plateWord, elevation, packedKind, heat, age, tag, , , pile] = records;
-  const kindNumber = Math.floor(packedKind + 0.25);
-  const kind =
-    kindNumber === CONTINENT ? "continent" : kindNumber === ISLAND ? "island" : "sea floor";
-  const land = kindNumber !== 0;
-  const squeeze = Math.max(0, Math.min(1, (packedKind - kindNumber) / STRESS_SCALE));
+  const [, , sediment, plateWord, continental, squeezed, heat, age, tag, , , pile] = records;
+  const elevation = elevationCpu(continental, age, sediment, pile);
+  const land = elevation > 0;
+  const continent = continental > CONTINENT_MIN;
+  const kind = continent ? "continent" : land ? "island" : "sea floor";
+  const squeeze = Math.max(0, Math.min(1, squeezed));
   const causeNumber = Math.floor(tag);
   const onOverlap = tag - causeNumber > 0.25;
   const cause = squeeze >= 0.03 ? (CAUSES[causeNumber] ?? null) : null;
@@ -111,6 +111,8 @@ export function describeTile(
     feature,
     hotspot,
     volcanicPileMetres: pile * (land ? LAND_METRES : SEA_METRES),
+    crustKm: continental * CRUST_KM_PER_HEIGHT,
+    sedimentMetres: sediment * (land ? LAND_METRES : SEA_METRES),
     erupting: pile > 0.03 && heat > 0.6,
   };
 }

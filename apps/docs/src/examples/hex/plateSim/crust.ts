@@ -1,24 +1,50 @@
-import { abs, cross, float, floor, max, select, sqrt, uint, vec2, vec3, vec4 } from "three/tsl";
+import {
+  abs,
+  cross,
+  exp,
+  float,
+  floor,
+  max,
+  normalize,
+  select,
+  sign,
+  sqrt,
+  uint,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
-import { STRESS_SCALE } from "./constants";
+import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST } from "./constants";
 
 /**
- * How a parcel of crust is packed into its buffers, and how to unpack it.
+ * The crust column: what a parcel of crust is made of, how that is packed
+ * into its three records, and what follows from it.
  *
- * `crust.y` holds two things in one number: the kind of crust as its whole
- * part, and how hard it is being squeezed (0..1, scaled by `STRESS_SCALE`)
- * as its fraction.
+ * A parcel is a column of rock. Three thicknesses are stored, all in the
+ * same unit (the height they add to the surface; see `SEA_LEVEL_CRUST`):
  *
- * `tag.x` holds what is doing the squeezing as its whole part, plus 0.5
- * while the parcel sits right on the overlap. `tag.yz` is the direction the
- * push came from, in the plate's rest frame so that it turns with the plate
- * (see `packPush`). `tag.w` is the volcanic rock piled on the parcel, as
- * height (see `behaviours/volcanism.ts`).
+ * - continental crust (none under the open ocean; about 0.8 where a
+ *   continent stands at sea level; more under mountains),
+ * - sediment lying on top,
+ * - volcanic rock piled on top,
+ *
+ * with the age of the plate underneath, which sets how deep bare sea floor
+ * lies. Height above sea level and the kind of crust are not stored: they
+ * are worked out from the column (`elevationOf`, `isContinent`), so no rule
+ * can set them and leave the column disagreeing.
+ *
+ * The records:
+ *
+ * - `rest`:  (rest position as two numbers, sediment, plate number + 1)
+ * - `crust`: (continental crust, squeeze 0..1, heat 0..1, age)
+ * - `tag`:   (what is squeezing it, + 0.5 while right on the overlap;
+ *            the direction the push came from as two numbers; volcanic rock)
  */
 
 export const SEA_FLOOR = 0;
 export const CONTINENT = 1;
-/** Volcanic land: islands built on sea floor by an arc or a hotspot. */
+/** Volcanic land: sea floor whose pile of volcanic rock breaks the surface. */
 export const ISLAND = 2;
 
 /** What is squeezing a parcel. */
@@ -26,11 +52,77 @@ export const CAUSE_COLLISION = 1;
 export const CAUSE_UNDER_CONTINENT = 2;
 export const CAUSE_UNDER_SEA_FLOOR = 3;
 
-export const kindOf = (packed: Node) => floor(packed.add(0.25));
-export const isLand = (packed: Node) => packed.greaterThan(0.5);
-export const isContinent = (packed: Node) => kindOf(packed).equal(CONTINENT);
-export const squeezeOf = (packed: Node) => packed.sub(kindOf(packed)).div(STRESS_SCALE);
-export const packKind = (kind: Node, squeeze: Node) => kind.add(squeeze.mul(STRESS_SCALE));
+/**
+ * A direction as two numbers and back (the octahedral map). The rest
+ * position never changes once a parcel exists, so nothing is lost by
+ * packing it; it frees the number the sediment is kept in.
+ */
+export const packDirection = (direction: Node) => {
+  const d = vec3(direction).toVar();
+  const p = d.xy.div(abs(d.x).add(abs(d.y)).add(abs(d.z))).toVar();
+  const side = (v: Node) => select(v.greaterThanEqual(0), float(1), float(-1));
+  return select(
+    d.z.greaterThanEqual(0),
+    p,
+    vec2(float(1).sub(abs(p.y)).mul(side(p.x)), float(1).sub(abs(p.x)).mul(side(p.y))),
+  );
+};
+export const unpackDirection = (packed: Node) => {
+  const p = vec2(packed).toVar();
+  const z = float(1).sub(abs(p.x)).sub(abs(p.y)).toVar();
+  const fold = max(z.negate(), 0).toVar();
+  return normalize(vec3(p.x.sub(sign(p.x).mul(fold)), p.y.sub(sign(p.y).mul(fold)), z));
+};
+/** The same two on the CPU. */
+export function packDirectionCpu(x: number, y: number, z: number): [number, number] {
+  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
+  const px = x / sum;
+  const py = y / sum;
+  if (z >= 0) return [px, py];
+  return [(1 - Math.abs(py)) * (px >= 0 ? 1 : -1), (1 - Math.abs(px)) * (py >= 0 ? 1 : -1)];
+}
+export function unpackDirectionCpu(px: number, py: number): [number, number, number] {
+  const z = 1 - Math.abs(px) - Math.abs(py);
+  const fold = Math.max(-z, 0);
+  const x = px - Math.sign(px) * fold;
+  const y = py - Math.sign(py) * fold;
+  const length = Math.hypot(x, y, z) || 1;
+  return [x / length, y / length, z / length];
+}
+
+/** A parcel's rest record, and the parts of one. */
+export const packRest = (position: Node, sediment: Node, plate: Node) =>
+  vec4(packDirection(position), sediment, plate);
+export const restPosition = (rest: Node) => unpackDirection(rest.xy);
+
+/** How deep bare sea floor of an age lies: new and hot at a ridge, sinking as it cools. */
+export const oceanDepth = (age: Node) =>
+  float(RIDGE_HEIGHT).sub(float(0.55).mul(float(1).sub(exp(age.div(-70)))));
+export const oceanDepthCpu = (age: number) => RIDGE_HEIGHT - 0.55 * (1 - Math.exp(-age / 70));
+
+/**
+ * Height above sea level, from the column. Crust floats: continental crust
+ * of the thickness that stands at sea level is `SEA_LEVEL_CRUST`, and more
+ * or less than that stands higher or lower by the difference, though never
+ * lower than bare sea floor of its age. Sediment and volcanic rock lie on
+ * top.
+ */
+export const elevationFrom = (continental: Node, age: Node, sediment: Node, volcanic: Node) =>
+  max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(sediment).add(volcanic);
+export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
+  elevationFrom(crust.x, crust.w, rest.z, tag.w);
+export const elevationCpu = (continental: number, age: number, sediment: number, volcanic: number) =>
+  Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + sediment + volcanic;
+
+/** Continent: enough continental crust that it floats and cannot sink into the mantle. */
+export const isContinent = (crust: Node) => crust.x.greaterThan(CONTINENT_MIN);
+/** 0 sea floor, 1 continent, 2 volcanic island. */
+export const kindFrom = (continent: Node, elevation: Node) =>
+  select(
+    continent,
+    float(CONTINENT),
+    select(elevation.greaterThan(0), float(ISLAND), float(SEA_FLOOR)),
+  );
 
 /** A tag as carried from step to step: the cause, without the "on the overlap" mark. */
 export const settledTag = (tag: Node) => vec4(floor(tag.x), tag.yzw);

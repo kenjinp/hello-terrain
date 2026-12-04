@@ -18,6 +18,7 @@ import {
   type PlateSim,
   type PlateSimParams,
 } from "./types";
+import { measurePlanet } from "./measure";
 import { createColorNode } from "./views/colorNode";
 import { sampleCrust } from "./views/crustSampler";
 import { createWorld } from "./world";
@@ -28,6 +29,7 @@ export { LAND_METRES, PLAINS, SEA_METRES } from "./constants";
 export { MERCATOR_MAX_LATITUDE, mercatorDirection } from "./views/colorNode";
 export type {
   CrustSample,
+  Measurements,
   PlateSim,
   PlateSimOptions,
   PlateSimParams,
@@ -80,6 +82,7 @@ export function createPlateSim(level: number): PlateSim {
     nextTurn: 0,
     lastCounters: new Float64Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE),
     lastBalance: 0,
+    owed: 0,
     stepsAtLastRead: 0,
   };
 
@@ -135,6 +138,7 @@ export function createPlateSim(level: number): PlateSim {
     },
     inspect: async (renderer, cell) =>
       describeTile(world, plates, cell, await probe.read(renderer, cell.slot)),
+    measure: (renderer) => measurePlanet(world, renderer, plates, clock),
     status: () => ({
       time: clock.time,
       plates: plates.filter((plate) => plate.active).length,

@@ -83,6 +83,33 @@ export type PlateSimStatus = {
   plateSpeedsCmPerYear: number[];
 };
 
+/**
+ * The planet in numbers, for checking that a change did what it was meant
+ * to. Volumes are in millions of cubic km.
+ */
+export type Measurements = {
+  /** Million years since the planet was laid out. */
+  time: number;
+  /** Share of the surface that is continental crust, and that stands above the sea. */
+  continentShare: number;
+  landShare: number;
+  /** Continental crust, sediment and volcanic rock on the whole planet. */
+  crustVolume: number;
+  sedimentVolume: number;
+  volcanicVolume: number;
+  /** Height of land above sea level in metres: mean, median, 90th and 99th percentile, highest. */
+  landHeight: { mean: number; median: number; p90: number; p99: number; max: number };
+  /** Share of land standing above 3000 m. */
+  landAbove3km: number;
+  /** Mean depth of the sea in metres. */
+  seaDepth: number;
+  /** Continent standing under water, as a share of all continent: the shelves. */
+  drownedContinent: number;
+  plates: number;
+  /** Plate speeds in cm per year: slowest, median, fastest. */
+  plateSpeed: { min: number; median: number; max: number };
+};
+
 /** The crust at a point, blended between cells. All are shader nodes. */
 export type CrustSample = {
   /** The simulation's elevation: sea level is 0, untouched continent about 0.1, high ranges near 1. */
@@ -137,6 +164,10 @@ export type TileInfo = {
   volcanicPileMetres: number;
   /** Whether that pile is being added to right now. */
   erupting: boolean;
+  /** Thickness of continental crust under the tile, in km (0 under open ocean). */
+  crustKm: number;
+  /** Sediment lying on the tile, as height in metres. */
+  sedimentMetres: number;
 };
 
 export type PlateSim = {
@@ -177,6 +208,8 @@ export type PlateSim = {
     cell: { i: number; j: number; slot: number },
   ) => Promise<TileInfo>;
   status: () => PlateSimStatus;
+  /** Read the whole state back and measure it. Slow: for checking, not for every frame. */
+  measure: (renderer: WebGPURenderer) => Promise<Measurements>;
   dispose: () => void;
 };
 
@@ -215,6 +248,8 @@ export type Clock = {
   lastCounters: Float64Array;
   /** When the forces on the plates were last balanced, in million years. */
   lastBalance: number;
+  /** Continental crust lost to the grid at joins and not yet handed back. */
+  owed: number;
   stepsAtLastRead: number;
 };
 
