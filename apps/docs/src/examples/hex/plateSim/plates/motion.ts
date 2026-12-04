@@ -41,3 +41,14 @@ export function uploadPlates(world: World, plates: Plate[]) {
   }
   attribute.needsUpdate = true;
 }
+
+/**
+ * The plates moving as one with a plate: itself, and any welded to it.
+ * Welding copies the spin exactly, so an identical spin is the mark.
+ */
+export function weldedTo(plates: Plate[], plate: Plate): Plate[] {
+  const [x, y, z] = plate.spin;
+  return plates.filter(
+    (other) => other.active && other.spin[0] === x && other.spin[1] === y && other.spin[2] === z,
+  );
+}

@@ -30,5 +30,5 @@ export async function reorganisePlates(
   weldCollidingPlates(census, dice);
   changeCourse(plates, clock, dice);
   clock.landShare = census.landCells / world.cellCount;
-  riftLargestPlate(world, renderer, splitPass, plates, census, totals, clock, dice);
+  await riftLargestPlate(world, renderer, splitPass, plates, census, totals, clock, dice);
 }
