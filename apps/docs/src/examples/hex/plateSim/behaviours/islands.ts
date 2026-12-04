@@ -1,10 +1,11 @@
-import { If, float, max, min, smoothstep } from "three/tsl";
+import { If, float, max, smoothstep } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { ISLAND_HEIGHT } from "../constants";
+import { ISLAND_HEIGHT, SEAMOUNT_HEIGHT } from "../constants";
 import { CONTINENT, SEA_FLOOR } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
+import { erupt } from "./volcanism";
 
 /**
  * Islands: what happens to volcanic land standing on sea floor.
@@ -25,16 +26,21 @@ export function shapeIsland(
   grain: Node,
 ) {
   const { years, arcRate, hotspotRate, erosionRate } = world.uniforms;
-  const { elevation, squeeze, heat, kind } = parcel;
+  const { elevation, squeeze, kind } = parcel;
   const feeding = squeeze
     .mul(arcRate)
     .mul(smoothstep(-0.05, 0.3, grain))
     .add(plume.mul(hotspotRate));
-  const eruption = feeding.mul(years).mul(max(float(1).sub(elevation.div(ISLAND_HEIGHT)), 0));
-  elevation.addAssign(eruption);
-  heat.assign(min(heat.add(eruption.mul(6)), max(heat, 0.9)));
+  erupt(
+    world,
+    parcel,
+    feeding,
+    SEAMOUNT_HEIGHT,
+    erosionRate,
+    max(float(1).sub(elevation.div(ISLAND_HEIGHT)), 0),
+  );
   If(squeeze.lessThan(0.05).and(plume.lessThan(0.05)), () => {
-    elevation.subAssign(years.mul(erosionRate).mul(2));
+    elevation.subAssign(years.mul(erosionRate));
     If(elevation.lessThan(0), () => {
       kind.assign(SEA_FLOOR);
     });

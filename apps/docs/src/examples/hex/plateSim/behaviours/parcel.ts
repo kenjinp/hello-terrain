@@ -22,6 +22,8 @@ export type Parcel = {
   age: Node;
   /** (cause of the squeeze, direction it came from). */
   tag: Node;
+  /** Volcanic rock piled here, as height. */
+  volcanism: Node;
 };
 
 /** Read a parcel from the in-between state, one step older and a little cooler. */
@@ -29,6 +31,7 @@ export function readParcel(world: World, slot: Node): Parcel {
   const { years } = world.uniforms;
   const crust = world.crust.read[1].element(slot).toVar();
   const kind = kindOf(crust.y).toVar();
+  const tag = world.tag.read[1].element(slot).toVar();
   return {
     rest: world.rest.read[1].element(slot).toVar(),
     elevation: crust.x.toVar(),
@@ -37,6 +40,7 @@ export function readParcel(world: World, slot: Node): Parcel {
     squeeze: crust.y.sub(kind).div(STRESS_SCALE).toVar(),
     age: crust.w.add(years).toVar(),
     heat: crust.z.mul(exp(years.div(-HEAT_FADE_YEARS))).toVar(),
-    tag: world.tag.read[1].element(slot).toVar(),
+    tag,
+    volcanism: tag.w.toVar(),
   };
 }

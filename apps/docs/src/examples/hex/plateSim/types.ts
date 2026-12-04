@@ -13,7 +13,7 @@ export type PlateSimParams = {
   shelfWidthKm: number;
   /** Number of hotspots, 0 to 12. */
   hotspots: number;
-  /** Height gained per million years by sea floor over a hotspot. */
+  /** Height gained per million years over a vent, with the plume at its usual strength. */
   hotspotRate: number;
 };
 
@@ -54,6 +54,8 @@ export const PLATE_SIM_FEATURES = [
     color: "#8a8f98",
     note: "plates barely moving against each other",
   },
+  { name: "old volcano", color: "#8d6aa8", note: "volcanic rock no longer being added to" },
+  { name: "active volcano", color: "#ff5fb0", note: "volcanic rock piling up right now" },
 ] as const;
 
 export type PlateSimOptions = {
@@ -97,7 +99,9 @@ export type TileFeature =
   | "island arc"
   | "continental arc"
   | "collision belt"
-  | "volcanic islands";
+  | "volcanic islands"
+  | "old volcano"
+  | "active volcano";
 
 /** One tile's state, unpacked and in Earth's units. */
 export type TileInfo = {
@@ -120,6 +124,8 @@ export type TileInfo = {
   /** Its label in the features view, if it has one. */
   feature: TileFeature | null;
   hotspot: boolean;
+  /** Volcanic rock piled on the tile, as height in metres. */
+  volcanicPileMetres: number;
 };
 
 export type PlateSim = {

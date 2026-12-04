@@ -17,6 +17,7 @@ import {
   CAUSE_COLLISION,
   isLand,
   kindOf,
+  packPush,
   packKind,
   plateRank,
   squeezeOf,
@@ -78,7 +79,8 @@ export function dock(world: World, center: Node, arrival: Arrival) {
         arrival.tag.assign(
           vec4(
             CAUSE_COLLISION + 0.5,
-            turnBack(otherRotation, facing.div(max(length(facing), 1e-6))),
+            packPush(turnBack(otherRotation, facing.div(max(length(facing), 1e-6)))),
+            arrival.tag.w,
           ),
         );
       });

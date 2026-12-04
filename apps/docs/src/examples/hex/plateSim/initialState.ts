@@ -94,7 +94,7 @@ export function layOutPlanet(
   });
 
   for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
-    world.hotspots.data.set([...randomDirection(dice), h < params.hotspots ? 1 : 0], h * 4);
+    world.hotspots.data.set([...randomDirection(dice), h < params.hotspots ? 2 : 0], h * 4);
   }
 
   world.counters.data.fill(0);

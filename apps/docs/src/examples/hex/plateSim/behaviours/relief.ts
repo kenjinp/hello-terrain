@@ -1,6 +1,7 @@
-import { dot, float, length, mx_noise_float, select } from "three/tsl";
+import { dot, float, mx_noise_float, select } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { FOLD_STRETCH } from "../constants";
+import { hasPush, unpackPush } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
@@ -20,8 +21,8 @@ import type { Parcel } from "./parcel";
 export function crustRelief(world: World, parcel: Parcel): { grain: Node; uplift: Node } {
   const position = parcel.rest.xyz;
   const grain = mx_noise_float(position.mul(world.grainFrequency)).toVar();
-  const pushFrom = parcel.tag.yzw.toVar();
-  const pushed = length(pushFrom).greaterThan(0.5);
+  const pushFrom = unpackPush(parcel.tag).toVar();
+  const pushed = hasPush(parcel.tag);
   const folded = position
     .mul(world.foldFrequency / FOLD_STRETCH)
     .add(pushFrom.mul(dot(position, pushFrom)).mul(world.foldFrequency * (1 - 1 / FOLD_STRETCH)));

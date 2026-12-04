@@ -68,6 +68,8 @@ The *features* view labels each place by what is happening to it. A legend appea
 | White | Collision belt | Continent squeezed by another continent (a Himalaya) |
 | Cyan | Hotspot | A fixed plume, drawn where it is whatever is above it |
 | Teal | Volcanic islands | Land built on sea floor by a hotspot or an arc |
+| Pink | Active volcano | Volcanic rock piling up right now, away from an arc |
+| Dusty purple | Old volcano | A pile of volcanic rock no longer being added to |
 | Green line | Transform boundary | Two plates side by side whose relative motion is mostly along the boundary, not across it |
 | Grey line | Other plate boundary | Two plates side by side that are barely moving against each other, or closing or parting too slowly or too recently to show as anything above |
 
@@ -146,7 +148,9 @@ Without this rule every volcano would be permanent land, and a plate sliding ove
 
 ### Hotspots
 
-A hotspot is a fixed point in space where the mantle wells up. The plates slide over it. Sea floor passing over one is built up into a volcano and glows; once the plate has carried it away, the island has nothing feeding it, so it wears down and drowns. The result is a chain of islands trailing away from the hotspot, youngest at the hot end, like Hawaii.
+A hotspot is a fixed point in space where the mantle wells up. The plates slide over it. Three things keep its trail from looking like a ruled line. The plume surges and rests, every 8 to 18 million years on a slower swell, so a trail comes in runs with gaps. It is strongest at its middle. And magma only breaks through where the crust lets it, at vents a hundred kilometres or so across that ride with the plate: one volcano builds while it sits over the plume, the plate carries it off, and the next vent along takes over.
+
+Each cell keeps count of the volcanic rock piled on it, and its elevation follows that count. Fed, the pile grows. Unfed, it wears away and the ground comes back down: quickly on a continent, which is left with a fading string of old volcanic fields, and slowly on the sea floor, where a seamount long outlasts the plume that built it. The result at sea is a chain of separate islands and seamounts trailing away from the hotspot, youngest at the hot end, like Hawaii.
 
 ### Tuning
 
@@ -184,7 +188,7 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | `world.ts` | The shared state: the grid, the GPU buffers, the uniforms |
 | `crust.ts` | How a parcel of crust is packed into those buffers |
 | `systems/` | The three compute passes: `moveCrust`, `ageCrust`, `splitPlate` |
-| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `hotspots`, `relief`, `mountains`, `islands`, `seaFloor` |
+| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `hotspots`, `volcanism`, `relief`, `mountains`, `islands`, `seaFloor` |
 | `plates/` | What the plates do, on the CPU: `motion`, `census`, `welding`, `wandering`, `rifting` |
 | `views/` | Turning the state into colours: one function per view |
 | `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |

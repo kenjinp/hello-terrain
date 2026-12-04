@@ -40,7 +40,7 @@ export function surveySqueeze(world: World, parcel: Parcel) {
       // Squeeze that arrived from next door brings its cause along with it,
       // unless this parcel is itself on the overlap.
       If(incoming.greaterThan(lingering).and(parcel.tag.x.fract().lessThan(0.25)), () => {
-        parcel.tag.assign(incomingTag);
+        parcel.tag.assign(vec4(incomingTag.xyz, parcel.tag.w));
       });
       parcel.squeeze.assign(clamp(max(lingering, incoming), 0, 1));
       If(parcel.squeeze.lessThan(0.03), () => {
