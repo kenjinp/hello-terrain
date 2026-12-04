@@ -56,7 +56,7 @@ export function describeTile(
   cell: { i: number; j: number },
   records: Float32Array,
 ): TileInfo {
-  const [, , , plateWord, elevation, packedKind, heat, age, tag] = records;
+  const [, , , plateWord, elevation, packedKind, heat, age, tag, , , pile] = records;
   const kindNumber = Math.floor(packedKind + 0.25);
   const kind =
     kindNumber === CONTINENT ? "continent" : kindNumber === ISLAND ? "island" : "sea floor";
@@ -92,6 +92,8 @@ export function describeTile(
   else if (cause && causeNumber === CAUSE_UNDER_SEA_FLOOR) feature = "island arc";
   else if (cause && causeNumber === CAUSE_UNDER_CONTINENT) feature = "continental arc";
   else if (cause && causeNumber === CAUSE_COLLISION) feature = "collision belt";
+  else if (pile > 0.03 && heat > 0.6) feature = "active volcano";
+  else if (pile > 0.05) feature = "old volcano";
   else if (kind === "island") feature = "volcanic islands";
 
   return {
@@ -108,5 +110,6 @@ export function describeTile(
     cause,
     feature,
     hotspot,
+    volcanicPileMetres: pile * (land ? LAND_METRES : SEA_METRES),
   };
 }

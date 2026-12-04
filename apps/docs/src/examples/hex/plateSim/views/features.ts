@@ -9,7 +9,7 @@ import {
   kindOf,
   rgb,
 } from "../crust";
-import { plumeAt } from "../behaviours/hotspots";
+import { overHotspot } from "../behaviours/hotspots";
 import { PLATE_SIM_FEATURES } from "../types";
 import type { World } from "../world";
 import type { Sample } from "./sample";
@@ -22,10 +22,23 @@ import type { Sample } from "./sample";
  * which the page also uses for its legend.
  */
 export function featuresColor(world: World, sample: Sample): Node {
-  const [ridge, front, continentalArc, islandArc, collision, hotspot, island, transform, boundary] =
-    PLATE_SIM_FEATURES.map((feature) => rgb(Number.parseInt(feature.color.slice(1), 16)));
+  const [
+    ridge,
+    front,
+    continentalArc,
+    islandArc,
+    collision,
+    hotspot,
+    island,
+    transform,
+    boundary,
+    oldVolcano,
+    activeVolcano,
+  ] = PLATE_SIM_FEATURES.map((feature) => rgb(Number.parseInt(feature.color.slice(1), 16)));
   const { land, age, nearest, second } = sample;
-  const tag = world.tag.read[0].element(sample.slot).x.toVar();
+  const record = world.tag.read[0].element(sample.slot).toVar();
+  const tag = record.x;
+  const pile = record.w;
   const cause = floor(tag);
   const onOverlap = tag.fract().greaterThan(0.25);
   const strength = clamp(sample.squeeze.mul(1.6).add(0.25), 0, 1);
@@ -56,6 +69,10 @@ export function featuresColor(world: World, sample: Sample): Node {
   paint(edge, select(sliding, transform, boundary));
 
   paint(kindOf(sample.packedKind).equal(ISLAND), island);
+  // Volcanoes: a pile of volcanic rock, warm if it is still growing. Drawn
+  // under the squeeze labels, so an arc's volcanoes read as the arc.
+  paint(pile.greaterThan(0.05), oldVolcano);
+  paint(pile.greaterThan(0.03).and(sample.heat.greaterThan(0.6)), activeVolcano);
   // Squeezed crust, tinted by what is squeezing it and how hard.
   tint(cause.equal(CAUSE_COLLISION), collision);
   tint(cause.equal(CAUSE_UNDER_CONTINENT), continentalArc);
@@ -64,6 +81,6 @@ export function featuresColor(world: World, sample: Sample): Node {
   paint(onOverlap.and(cause.greaterThan(1.5)), front);
   paint(land.not().and(age.lessThan(6)), ridge);
   // Hotspots are fixed in space, so they are drawn whatever is above them.
-  paint(plumeAt(world, sample.direction).greaterThan(0.5), hotspot);
+  paint(overHotspot(world, sample.direction), hotspot);
   return color;
 }

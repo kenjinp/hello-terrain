@@ -1,4 +1,5 @@
-import { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES } from "./constants";
+import { pulseHotspots } from "./behaviours/hotspots";
+import { PLATE_SIM_MAX_PLATES } from "./constants";
 import { layOutPlanet } from "./initialState";
 import { describeTile, pickCell } from "./inspect";
 import { turnPlates, uploadPlates } from "./plates/motion";
@@ -91,16 +92,14 @@ export function createPlateSim(level: number): PlateSim {
     },
     setParams(next) {
       Object.assign(params, next);
-      const { uniforms, hotspots } = world;
+      const { uniforms } = world;
       uniforms.mountainRate.value = params.mountainRate;
       uniforms.arcRate.value = params.arcRate;
       uniforms.erosionRate.value = params.erosionRate;
       uniforms.hotspotRate.value = params.hotspotRate;
       uniforms.shelfDrop.value = world.shelfStep(params.shelfWidthKm);
       uniforms.landCarry.value = world.landCarryFor(params.crumpleDepthKm);
-      for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++)
-        hotspots.data[h * 4 + 3] = h < params.hotspots ? 1 : 0;
-      hotspots.attribute.needsUpdate = true;
+      pulseHotspots(world, params.hotspots, clock.time);
     },
     reset(options) {
       layOutPlanet(world, options, params, plates, clock, dice);
@@ -113,6 +112,7 @@ export function createPlateSim(level: number): PlateSim {
         left -= dt;
         turnPlates(plates, dt);
         uploadPlates(world, plates);
+        pulseHotspots(world, params.hotspots, clock.time);
         world.uniforms.years.value = dt;
         renderer.compute(movePass as never);
         renderer.compute(agePass as never);

@@ -93,7 +93,7 @@ export function createWorld(level: number) {
     // needs is always in the cell itself or one of its six neighbours.
     maxStepYears: (0.3 * cellAngle) / PLATE_SIM_MAX_RATE,
     // A plume's footprint: about 150 km across, or one cell if cells are larger.
-    hotspotReach: Math.cos(Math.max(cellAngle * 0.75, 75 / PLANET_RADIUS_KM)),
+    hotspotReach: Math.cos(Math.max(cellAngle * 0.75, 110 / PLANET_RADIUS_KM)),
     // Crustal grain about 500 km across, whatever the level.
     grainFrequency: PLANET_RADIUS_KM / 500,
     // Ridges about 350 km apart, or four cells if cells are too coarse for that.

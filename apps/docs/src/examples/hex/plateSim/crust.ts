@@ -1,4 +1,4 @@
-import { cross, float, floor, select, uint, vec3, vec4 } from "three/tsl";
+import { abs, cross, float, floor, max, select, sqrt, uint, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { STRESS_SCALE } from "./constants";
 
@@ -10,8 +10,10 @@ import { STRESS_SCALE } from "./constants";
  * as its fraction.
  *
  * `tag.x` holds what is doing the squeezing as its whole part, plus 0.5
- * while the parcel sits right on the overlap. `tag.yzw` is the direction the
- * push came from, in the plate's rest frame so that it turns with the plate.
+ * while the parcel sits right on the overlap. `tag.yz` is the direction the
+ * push came from, in the plate's rest frame so that it turns with the plate
+ * (see `packPush`). `tag.w` is the volcanic rock piled on the parcel, as
+ * height (see `behaviours/volcanism.ts`).
  */
 
 export const SEA_FLOOR = 0;
@@ -32,6 +34,21 @@ export const packKind = (kind: Node, squeeze: Node) => kind.add(squeeze.mul(STRE
 
 /** A tag as carried from step to step: the cause, without the "on the overlap" mark. */
 export const settledTag = (tag: Node) => vec4(floor(tag.x), tag.yzw);
+
+/**
+ * A push direction as two numbers. Folds look the same pushed from either
+ * side, so only the line matters: the direction is stored pointing up
+ * (z >= 0) and z is left out. (0, 0) means no push.
+ */
+export const packPush = (direction: Node) => {
+  const d = vec3(direction).toVar();
+  const up = select(d.z.lessThan(0), d.negate(), d).toVar();
+  const flat = abs(up.x).add(abs(up.y)).lessThan(1e-3);
+  return vec2(select(flat, float(1e-3), up.x), up.y);
+};
+export const hasPush = (tag: Node) => abs(tag.y).add(abs(tag.z)).greaterThan(5e-4);
+export const unpackPush = (tag: Node) =>
+  vec3(tag.y, tag.z, sqrt(max(float(1).sub(tag.y.mul(tag.y)).sub(tag.z.mul(tag.z)), 0)));
 
 /**
  * Which plate is the upper one where two of the same kind meet. Decided per

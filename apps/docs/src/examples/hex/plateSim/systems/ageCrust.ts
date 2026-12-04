@@ -1,6 +1,6 @@
 import { hexCenter } from "@hello-terrain/hex/tsl";
-import { If, atomicAdd, int, max, uint, vec4 } from "three/tsl";
-import { plumeAt } from "../behaviours/hotspots";
+import { If, atomicAdd, int, max, min, uint, vec4 } from "three/tsl";
+import { plumeAt, ventAt } from "../behaviours/hotspots";
 import { shapeIsland } from "../behaviours/islands";
 import { shapeContinent } from "../behaviours/mountains";
 import { readParcel } from "../behaviours/parcel";
@@ -36,7 +36,9 @@ export function createAgeCrust(world: World) {
       });
       squeeze.settle();
 
-      const plume = plumeAt(world, center);
+      // What the plume under this cell gets through this piece of crust.
+      const reach = plumeAt(world, center).toVar();
+      const plume = reach.mul(ventAt(world, parcel.rest.xyz)).toVar();
       const { grain, uplift } = crustRelief(world, parcel);
 
       If(parcel.kind.equal(CONTINENT), () => {
@@ -49,7 +51,7 @@ export function createAgeCrust(world: World) {
           shapeSeaFloor(world, parcel, around, plume, grain);
         });
       // Crust over a plume glows whatever it is.
-      parcel.heat.assign(max(parcel.heat, plume.mul(0.8)));
+      parcel.heat.assign(max(parcel.heat, min(reach, 1).mul(0.5), min(plume, 1).mul(0.9)));
 
       world.rest.write[0].element(slot).assign(parcel.rest);
       world.crust.write[0]
@@ -57,7 +59,7 @@ export function createAgeCrust(world: World) {
         .assign(
           vec4(parcel.elevation, packKind(parcel.kind, parcel.squeeze), parcel.heat, parcel.age),
         );
-      world.tag.write[0].element(slot).assign(parcel.tag);
+      world.tag.write[0].element(slot).assign(vec4(parcel.tag.xyz, parcel.volcanism));
 
       // Census: every cell counts towards its plate's area, and continent
       // towards its continental area.

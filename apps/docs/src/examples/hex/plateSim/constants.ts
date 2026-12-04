@@ -21,6 +21,10 @@ export const SEDIMENT_FILL = 6;
 export const FOLD_STRETCH = 5;
 /** How high a volcanic island builds (continents sit at about 0.1 and up). */
 export const ISLAND_HEIGHT = 0.09;
+/** The tallest pile of volcanic rock the sea floor carries: enough to reach the surface from the deeps. */
+export const SEAMOUNT_HEIGHT = 1.2;
+/** The tallest volcanic field a hotspot builds on a continent. */
+export const VOLCANIC_FIELD_HEIGHT = 0.3;
 
 /** Metres per unit of elevation, above and below sea level, for the NOAA ramp. */
 export const LAND_METRES = 6500;

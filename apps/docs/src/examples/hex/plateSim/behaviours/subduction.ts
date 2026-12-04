@@ -21,6 +21,7 @@ import {
   isContinent,
   isLand,
   kindOf,
+  packPush,
   packKind,
   squeezeOf,
   turnBack,
@@ -74,7 +75,8 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
           select(lowerContinent, float(CAUSE_COLLISION + 0.5), float(CAUSE_UNDER_CONTINENT + 0.5)),
           float(CAUSE_UNDER_SEA_FLOOR + 0.5),
         ),
-        pushFrom,
+        packPush(pushFrom),
+        arrival.tag.w,
       ),
     );
   });
