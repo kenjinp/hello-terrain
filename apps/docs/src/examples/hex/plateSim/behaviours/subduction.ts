@@ -18,6 +18,7 @@ import {
   COUNTER_PULL,
   COUNTER_TRENCH,
   FORCE_SCALE,
+  OROGENY_STRESS,
   PLATE_SIM_MAX_RATE,
   TYPICAL_CLOSING,
 } from "../constants";
@@ -41,9 +42,9 @@ import { addTorque } from "./plateForces";
  * Subduction: where two plates overlap, the one underneath is lost and the
  * one on top is squeezed.
  *
- * How hard depends on how fast the lower plate is being driven under
- * (plates closing at 40% of top speed or more squeeze fully), and it is
- * hardest when continent meets continent. The squeeze is stored with the
+ * Under sea floor, how hard depends on how fast it is being driven under
+ * (40% of top speed or more squeezes fully). Between continents it depends
+ * on the stress across the join, and that is where squeeze is hardest. The squeeze is stored with the
  * upper parcel, along with what caused it and which way it came from; the
  * ageing pass spreads it inland and turns it into mountains or island arcs.
  *
@@ -65,19 +66,27 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
   );
   const upperLand = isLand(arrival.crust.y);
   const lowerLand = isLand(arrival.underCrust.y);
-  // Colliding continents hold each other nearly still, so how fast they
-  // close says little: what crumples them is how hard they are pressed,
-  // which is how fast they would be closing if nothing held them back.
-  const pressing = select(
+  // Sea floor going under is squeezed by how fast it goes: the faster, the
+  // more of it melts under the upper plate.
+  const byRate = closing.div(PLATE_SIM_MAX_RATE * TYPICAL_CLOSING);
+  // Colliding continents hold each other nearly still, so their speed says
+  // little. What crumples them is the stress across the join: the load each
+  // plate is putting on its collisions (see `plates/forces.ts`), taken
+  // across this boundary and averaged between the two.
+  const stress = select(
     length(facing).greaterThan(world.cellAngle * 0.05),
     dot(
-      cross(world.plateDrive(arrival.underPlate).sub(world.plateDrive(upperPlate)), center),
+      cross(world.plateLoad(arrival.underPlate).sub(world.plateLoad(upperPlate)), center),
       normalize(facing),
-    ),
+    ).mul(0.5),
     float(0),
   );
-  const force = select(lowerLand.and(upperLand), max(closing, pressing), closing);
-  const squeeze = clamp(force.div(PLATE_SIM_MAX_RATE * TYPICAL_CLOSING), 0, 1)
+  const force = select(
+    lowerLand.and(upperLand),
+    max(byRate, stress.div(OROGENY_STRESS)),
+    byRate,
+  );
+  const squeeze = clamp(force, 0, 1)
     .mul(select(lowerLand, float(1), float(0.7)))
     .toVar();
   const upperKind = kindOf(arrival.crust.y);

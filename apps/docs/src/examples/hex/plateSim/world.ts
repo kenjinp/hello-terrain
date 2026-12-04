@@ -53,8 +53,8 @@ export function createWorld(level: number) {
   const crust = pair();
   const tag = pair();
 
-  // Per plate: rotation quaternion, angular velocity, then the angular
-  // velocity it is being driven towards (see `plates/forces.ts`).
+  // Per plate: rotation quaternion, angular velocity, then the load it puts
+  // on its collisions (see `plates/forces.ts`).
   const plateData = new Float32Array(PLATE_SIM_MAX_PLATES * 12);
   const plateAttribute = new StorageBufferAttribute(plateData, 4);
   const plateInfo = storage(plateAttribute, "vec4", PLATE_SIM_MAX_PLATES * 3).toReadOnly();
@@ -139,8 +139,8 @@ export function createWorld(level: number) {
     plateRotation: (plate: Node) => plateInfo.element(plateRow(plate)),
     /** A plate's angular velocity, by plate number + 1. */
     plateSpin: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).xyz,
-    /** The angular velocity a plate would have if no collision held it back. */
-    plateDrive: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(2))).xyz,
+    /** The load a plate puts on its collisions, as a turning force per length of contact. */
+    plateLoad: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(2))).xyz,
     /** Where a plate's running totals start in the counters. */
     counterRow: (plate: Node) => uint(plate.sub(1)).mul(uint(COUNTERS_PER_PLATE)),
 

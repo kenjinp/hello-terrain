@@ -43,7 +43,7 @@ export function createAgeCrust(world: World) {
       const { grain, uplift } = crustRelief(world, parcel);
 
       If(parcel.kind.equal(CONTINENT), () => {
-        shapeContinent(world, parcel, around, plume, uplift);
+        shapeContinent(world, parcel, around, plume, uplift, grain);
       })
         .ElseIf(parcel.kind.equal(ISLAND), () => {
           shapeIsland(world, parcel, around, plume, grain);

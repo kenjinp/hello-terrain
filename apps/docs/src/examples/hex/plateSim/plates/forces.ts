@@ -2,6 +2,9 @@ import { CONTINENT_DRAG, GRIP_GAIN, PLATE_SIM_MAX_RATE, PULL_GAIN } from "../con
 import type { World } from "../world";
 import type { Census } from "./census";
 
+/** A collision front is never treated as shorter than this, in thousands of km: a first touch is not a point. */
+const SHORTEST_CONTACT = 0.5;
+
 /** The sliders that scale the forces; 1 is the tuned strength. */
 export type ForceTuning = { slabPull: number; collisionGrip: number };
 
@@ -25,6 +28,9 @@ export type ForceTuning = { slabPull: number; collisionGrip: number };
  *   settle to nearly the same motion along the join, and stay joined only
  *   for as long as nothing pulls them apart harder.
  *
+ * The same balance gives the stress in each collision (the `load` worked
+ * out below), which is what `behaviours/subduction.ts` turns into squeeze.
+ *
  * The GPU adds the last two up for each plate as it moves the crust. The
  * grip is measured at the speeds the plates had and gives way as they
  * change, which the balance allows for, and each plate moves half way to
@@ -41,12 +47,16 @@ export function balanceForces(world: World, census: Census, tuning: ForceTuning)
     const pullGain = (PULL_GAIN * tuning.slabPull * PLATE_SIM_MAX_RATE) / hold;
     const gripGain = (GRIP_GAIN * tuning.collisionGrip * PLATE_SIM_MAX_RATE) / hold;
     const stiffness = (GRIP_GAIN * tuning.collisionGrip * crashes * cellWidth) / hold;
-    // What the plate would do with nothing holding it back: this is how
-    // hard it presses on whatever it meets, which is what builds mountains.
-    for (let k = 0; k < 3; k++) plate.drive[k] = plate.flow[k] + pull[k] * pullGain;
-    const push = Math.hypot(...plate.drive);
-    if (push > PLATE_SIM_MAX_RATE) {
-      for (let k = 0; k < 3; k++) plate.drive[k] *= PLATE_SIM_MAX_RATE / push;
+    // Stress. A plate held back in a collision is being driven harder than
+    // it is moving, and the force it is not using goes into the collision:
+    // the mantle's hold on it times the speed it is short by. Spread along
+    // the contact, that is the stress that builds mountains. A big plate
+    // with a strong slab behind it, pressed on a short front, loads it
+    // enormously; a small drifting one barely does.
+    const contact = Math.max(crashes * cellWidth, SHORTEST_CONTACT);
+    for (let k = 0; k < 3; k++) {
+      const short = plate.flow[k] + pull[k] * pullGain - plate.spin[k];
+      plate.load[k] = crashes > 0 ? ((short / PLATE_SIM_MAX_RATE) * hold) / contact : 0;
     }
     for (let k = 0; k < 3; k++) {
       // The grip was measured at the spin the plate had; a change of spin
