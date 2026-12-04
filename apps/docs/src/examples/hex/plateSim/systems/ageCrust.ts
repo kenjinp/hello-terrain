@@ -27,7 +27,7 @@ export function createAgeCrust(world: World) {
       const center = hexCenter(cell, int(world.level)).toVar();
       const parcel = readParcel(world, slot);
 
-      const around = surveySurroundings();
+      const around = surveySurroundings(world, parcel.elevation);
       const squeeze = surveySqueeze(world, parcel);
       world.forEachNeighbour(cell, (found) => {
         const theirSlot = found.toVar();

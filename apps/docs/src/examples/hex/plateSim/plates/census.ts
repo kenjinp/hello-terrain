@@ -5,6 +5,7 @@ import {
   COUNTER_CRASHES,
   COUNTER_GRIP,
   COUNTER_PULL,
+  COUNTER_RESIST,
   COUNTER_TRENCH,
   FORCE_SCALE,
 } from "../constants";
@@ -27,6 +28,8 @@ export type PlateCount = {
   pull: Vec3;
   /** Turning force from continents gripping it, per unit of top speed. */
   grip: Vec3;
+  /** Turning force from mountain belts pushing back on it, per 1000 km of front at full height. */
+  resist: Vec3;
 };
 
 export type Census = {
@@ -70,6 +73,7 @@ export function takeCensus(
     const trench = since(COUNTER_TRENCH) / FORCE_SCALE;
     const pull = force(COUNTER_PULL);
     const grip = force(COUNTER_GRIP);
+    const resist = force(COUNTER_RESIST);
     landCells += continent;
     const plate = plates[index];
     if (!plate.active) continue;
@@ -77,7 +81,7 @@ export function takeCensus(
       plate.active = false;
       continue;
     }
-    counts.push({ index, plate, crashes, area, continent, trench, pull, grip });
+    counts.push({ index, plate, crashes, area, continent, trench, pull, grip, resist });
   }
   return { counts, landCells };
 }

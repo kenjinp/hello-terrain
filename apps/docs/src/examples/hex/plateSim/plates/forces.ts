@@ -1,4 +1,10 @@
-import { CONTINENT_DRAG, GRIP_GAIN, PLATE_SIM_MAX_RATE, PULL_GAIN } from "../constants";
+import {
+  CONTINENT_DRAG,
+  GRIP_GAIN,
+  PLATE_SIM_MAX_RATE,
+  PULL_GAIN,
+  RESIST_GAIN,
+} from "../constants";
 import type { World } from "../world";
 import type { Census } from "./census";
 
@@ -23,10 +29,13 @@ export type ForceTuning = { slabPull: number; collisionGrip: number };
  *   after it, harder the more trench there is and the older the floor.
  *   This is what makes a plate fast, and a plate whose trenches close
  *   slows back to a drift.
- * - Collision grip. Where continent presses on continent each holds the
- *   other back, sideways as well as head on. It is stiff: colliding plates
- *   settle to nearly the same motion along the join, and stay joined only
- *   for as long as nothing pulls them apart harder.
+ * - Collision. Continent cannot sink, so the crust carried into a collision
+ *   piles up there as mountains, and the mountains push back: high ground
+ *   bears outward with a force that goes as its height squared. The plates
+ *   keep closing, and the belt keeps rising, until that push matches what
+ *   is driving them. Nothing sets how high that is; it is where the forces
+ *   balance. There is friction along the join as well, in proportion to
+ *   how fast the two are moving past each other.
  *
  * The same balance gives the stress in each collision (the `load` worked
  * out below), which is what `behaviours/subduction.ts` turns into squeeze.
@@ -41,11 +50,12 @@ export function balanceForces(world: World, census: Census, tuning: ForceTuning)
   // A cell's area in millions of square km, and its width in thousands of km.
   const cellArea = (world.cellKm * world.cellKm) / 1e6;
   const cellWidth = world.cellKm / 1000;
-  for (const { plate, area, continent, crashes, pull, grip } of census.counts) {
+  for (const { plate, area, continent, crashes, pull, grip, resist } of census.counts) {
     const hold = (area + (CONTINENT_DRAG - 1) * continent) * cellArea;
     if (hold <= 0) continue;
     const pullGain = (PULL_GAIN * tuning.slabPull * PLATE_SIM_MAX_RATE) / hold;
     const gripGain = (GRIP_GAIN * tuning.collisionGrip * PLATE_SIM_MAX_RATE) / hold;
+    const resistGain = (RESIST_GAIN * tuning.collisionGrip * PLATE_SIM_MAX_RATE) / hold;
     const stiffness = (GRIP_GAIN * tuning.collisionGrip * crashes * cellWidth) / hold;
     // Stress. A plate held back in a collision is being driven harder than
     // it is moving, and the force it is not using goes into the collision:
@@ -62,7 +72,11 @@ export function balanceForces(world: World, census: Census, tuning: ForceTuning)
       // The grip was measured at the spin the plate had; a change of spin
       // changes it by about `stiffness` times as much, the other way.
       const balanced =
-        (plate.flow[k] + pull[k] * pullGain + grip[k] * gripGain + stiffness * plate.spin[k]) /
+        (plate.flow[k] +
+          pull[k] * pullGain +
+          resist[k] * resistGain +
+          grip[k] * gripGain +
+          stiffness * plate.spin[k]) /
         (1 + stiffness);
       plate.spin[k] += (balanced - plate.spin[k]) * 0.5;
     }
