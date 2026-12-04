@@ -171,6 +171,8 @@ export type Plate = {
   cruise: number;
   /** A rest position somewhere inside the plate, used to aim splits. */
   anchor: [number, number, number];
+  /** When it formed by a rift or last split, in million years; unset for the first plates. */
+  restedSince?: number;
 };
 
 /** The simulation's bookkeeping between steps. */
