@@ -111,5 +111,6 @@ export function describeTile(
     feature,
     hotspot,
     volcanicPileMetres: pile * (land ? LAND_METRES : SEA_METRES),
+    erupting: pile > 0.03 && heat > 0.6,
   };
 }

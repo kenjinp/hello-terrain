@@ -30,6 +30,7 @@ const VIEW_NOTES: Record<PlateSimView, string> = {
   stress: "where the crust is being squeezed by a plate pushing in",
   features: "what tectonics is doing to each place",
   land: "everything above sea level; all sea one blue",
+  volcanism: "volcanic rock: violet where old, orange to white where erupting, hotspots ringed cyan",
 };
 
 function Hud({
@@ -173,6 +174,19 @@ function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
       return [squeeze, cause, kind];
     case "features":
       return [feature, squeeze, cause, kind];
+    case "volcanism":
+      return [
+        [
+          "volcanic rock",
+          tile.volcanicPileMetres < 1 ? "none" : `${Math.round(tile.volcanicPileMetres)} m`,
+        ],
+        [
+          "activity",
+          tile.erupting ? "erupting" : tile.volcanicPileMetres < 1 ? "none" : "extinct",
+        ],
+        ["over a hotspot", tile.hotspot ? "yes" : "no"],
+        kind,
+      ];
   }
 }
 

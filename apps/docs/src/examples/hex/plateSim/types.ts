@@ -42,6 +42,7 @@ export const PLATE_SIM_VIEWS = [
   "stress",
   "features",
   "land",
+  "volcanism",
 ] as const;
 export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
 
@@ -134,6 +135,8 @@ export type TileInfo = {
   hotspot: boolean;
   /** Volcanic rock piled on the tile, as height in metres. */
   volcanicPileMetres: number;
+  /** Whether that pile is being added to right now. */
+  erupting: boolean;
 };
 
 export type PlateSim = {
