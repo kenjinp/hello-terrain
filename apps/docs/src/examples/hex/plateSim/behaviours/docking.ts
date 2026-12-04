@@ -15,12 +15,9 @@ import type { Node } from "three/webgpu";
 import { PLATE_SIM_MAX_RATE } from "../constants";
 import {
   CAUSE_COLLISION,
-  isLand,
-  kindOf,
   packPush,
-  packKind,
+  packRest,
   plateRank,
-  squeezeOf,
   turnBack,
 } from "../crust";
 import type { World } from "../world";
@@ -35,7 +32,7 @@ import { type Arrival, facingFrom } from "./arrivals";
  * bigger is judged locally, by counting each plate's land parcels in sight.
  */
 export function dock(world: World, center: Node, arrival: Arrival) {
-  If(isLand(arrival.crust.y), () => {
+  If(arrival.land.greaterThan(0.5), () => {
     const myPlate = arrival.rest.w;
     const otherPlate = float(0).toVar();
     for (const parcel of arrival.seen) {
@@ -63,19 +60,18 @@ export function dock(world: World, center: Node, arrival: Arrival) {
         .or(theirs.equal(mine).and(plateRank(otherPlate).greaterThan(plateRank(myPlate))));
       If(closing.greaterThan(0.05).and(theirs.greaterThan(1.5)).and(outnumbered), () => {
         const otherRotation = world.plateRotation(otherPlate);
-        // A real landmass arriving counts towards welding the two plates;
-        // an island or a sliver does not stop a plate.
+        // A real landmass arriving counts as a collision front (see
+        // `plates/forces.ts`); an island or a sliver does not.
         If(mine.greaterThan(2.5), () => {
           atomicAdd(world.counters.node.element(world.counterRow(myPlate)), uint(1));
           atomicAdd(world.counters.node.element(world.counterRow(otherPlate)), uint(1));
         });
         // Same place, new plate: the rest position is worked out afresh.
-        arrival.rest.assign(vec4(turnBack(otherRotation, arrival.at), otherPlate));
-        // The join is squeezed like any other collision.
-        const docked = kindOf(arrival.crust.y);
-        arrival.crust.y.assign(
-          packKind(docked, max(squeezeOf(arrival.crust.y), clamp(closing, 0, 1))),
+        arrival.rest.assign(
+          packRest(turnBack(otherRotation, arrival.at), arrival.rest.z, otherPlate),
         );
+        // The join is squeezed like any other collision.
+        arrival.crust.y.assign(max(arrival.crust.y, clamp(closing, 0, 1)));
         arrival.tag.assign(
           vec4(
             CAUSE_COLLISION + 0.5,

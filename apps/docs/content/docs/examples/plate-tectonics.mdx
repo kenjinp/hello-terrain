@@ -102,15 +102,21 @@ A step is one compute pass over all cells. A cell looks at the parcel it holds a
 
 Neighbours come from `hexNeighbor`, and cell centres from `hexCenter`, so there are no lookup tables: the whole state is two small buffers per cell.
 
-### Sediment: narrow seas fill, coasts grow shelves
+### The crust column
 
-Plates that slide past each other, or sit still side by side, have ragged edges, and those open gaps a cell wide. Every gap becomes sea floor, so two continents that are touching can end up with a one-cell sea between them. What removes it is the same thing that removes it on a real planet: it fills with sediment.
+Each cell holds a column of rock, and three thicknesses are stored for it: continental crust, sediment lying on top, and volcanic rock piled on top, with the age of the plate underneath. Height above sea level is not stored. It is worked out from the column: continental crust floats, so more of it stands higher; bare sea floor lies deeper the older it is; sediment and volcanic rock add what they are. The kind of crust is worked out too. A column with more than about 15 km of continental crust is continent, whether it stands above the sea or not. Anything else is sea floor, and an island is only sea floor with enough volcanic rock on it to break the surface.
 
-- **Enclosed water fills up.** A cell of sea with continent on four or more of its six sides catches sediment and rises, faster the more shut in it is. Once it clears sea level it is continent. At the default erosion rate a one-cell seam takes a few tens of millions of years to close.
-- **A rift that keeps opening wins.** Its middle is soon more than a cell from either shore, has no land beside it, and stays sea. So slow or stalled rifts heal into land, and active ones become oceans.
-- **Quiet coasts grow a shelf.** Sea floor beside a continent is built up to just below sea level, the next cell out a step deeper, and so on until it meets the ordinary sea floor. `shelf width (km)` sets how far that takes. No shelf forms where a plate is going under: the squeeze marks an active margin, and those drop straight into deep water.
+Because nothing can set a height directly, every rule has to say where the rock came from and where it went.
 
-Both follow the `erosion` slider: more erosion means more sediment, so seams close sooner and shelves build faster.
+### Erosion and sediment
+
+Uplands wear down in proportion to how steeply they fall to the cell next door, counting the fall only as far as the level of the plains: lowlands and coasts do not wear away, and flat ground does not erode however high it stands. What comes off is laid on the lower cell as sediment. Sediment then moves on downhill wherever the slope is steeper than it can rest at; rivers carry it across land on a tenth of the slope it holds under water. So rock leaves the mountains, crosses the plains, and is laid down off the coast, where it builds out into a shelf whose slope is the resting slope and whose width is however much has arrived. Where it builds the floor up above the sea, that cell becomes new continent.
+
+Both follow the `erosion` slider. `shelf width` sets the resting slope under water: the width over which a shelf would fall to the deep sea.
+
+### Nothing is lost at a join
+
+Moving crust on a fixed grid loses the part of one continent that another now covers. The simulation measures exactly how much: the GPU adds up the continental crust before each move and after it, and the difference is handed back, a share at a time, to the cells where continents are meeting. In a test run of 600 million years with erosion switched off, continental crust ended about 6% below where it started.
 
 ### Docking
 
@@ -149,9 +155,7 @@ Sea floor uses a plain noise "grain" instead, looked up at the parcel's rest pos
 
 ### Islands are not continents
 
-Land built by volcanoes on sea floor is kept apart from continental crust. Islands build only to a modest height, and only while something feeds them: squeeze from a sinking plate, or a hotspot. When that stops they wear down and sink back under the sea. An island arc caught in a collision beside a continent is welded on and becomes continent for good.
-
-Without this rule every volcano would be permanent land, and a plate sliding over a hotspot or along a subduction zone would draw an ever-growing stripe of land across the ocean.
+An island is sea floor whose pile of volcanic rock breaks the surface. It builds only to a modest height, and only while something feeds it: an arc close behind a trench, or a hotspot. When that stops the pile wears away and the island sinks back under the sea. An island arc caught hard against a continent becomes continental crust for good.
 
 ### Hotspots
 
@@ -168,8 +172,8 @@ The `geology` folder changes these while the simulation runs:
 | mountain building | How fast squeezed continent rises |
 | crumple depth (km) | How far inland the squeeze reaches before fading by about two thirds |
 | island arcs | How fast volcanoes build above a sinking plate |
-| erosion | How fast mountains wear down, islands drown, enclosed seas fill and shelves build |
-| shelf width (km) | How far a shelf reaches from a quiet coast; 0 for none |
+| erosion | How fast uplands wear down and how fast the sediment moves on; also how fast unfed volcanic rock wears away |
+| shelf width (km) | The width over which a shelf would fall to the deep sea at the slope sediment rests at under water |
 | hotspots | How many are active, 0 to 12 |
 | slab pull | How hard sinking sea floor pulls its plate along; 0 leaves plates drifting with the mantle |
 | collision grip | How hard colliding continents resist each other, both the push-back of their mountains and the stiffness of the join; low values let collisions run on and consume more land |
@@ -193,7 +197,7 @@ How high mountains stand is not a setting. A continent's height is its thickness
 - **Push-back.** The higher the belt, the harder it pushes the plates apart, until they stop closing. A big plate with a strong slab behind it needs a higher belt to stop it than two small plates drifting together.
 - **Spreading.** Thick crust flows towards thinner under its own weight, at a rate that goes as the cube of its height. Low ground stays put; a high pile becomes a belt and then a broad, level plateau.
 
-Erosion strips the top slowly, because the root floats up to replace most of what is removed. One number ties the simulation's forces to real ones, set so that a large plate driven hard into another is held by a belt about 5 km high.
+One number ties the simulation's forces to real ones, set so that a large plate driven hard into another is held by a belt a few km high.
 
 Sea floor going under a continent is different, because no continent arrives to thicken the crust: the range there rises towards the height its squeeze can hold up, and stays narrow and close to the trench. How hard sea floor is squeezed goes with how fast it sinks, because that sets how much of it melts, and that melt feeds volcanoes: island arcs at sea and volcanic arcs inland of a trench. Continents colliding build mountains but no volcanoes, since nothing is sinking to melt.
 
@@ -212,10 +216,11 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | Where | What |
 |---|---|
 | `world.ts` | The shared state: the grid, the GPU buffers, the uniforms |
-| `crust.ts` | How a parcel of crust is packed into those buffers |
+| `crust.ts` | The crust column: what a parcel is made of, how it is packed, and how height and kind follow from it |
+| `measure.ts` | The planet in numbers (volumes of crust and sediment, land area, heights, plate speeds), for checking a change |
 | `systems/` | The three compute passes: `moveCrust`, `ageCrust`, `splitPlate` |
-| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `hotspots`, `volcanism`, `relief`, `mountains`, `islands`, `seaFloor` |
-| `plates/` | What the plates do, on the CPU: `motion`, `census`, `forces`, `mantle`, `rifting` |
+| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `surroundings`, `hotspots`, `volcanism`, `relief`, `mountains`, `seaFloor` |
+| `plates/` | What the plates do, on the CPU: `motion`, `census`, `ledger`, `forces`, `mantle`, `rifting` |
 | `views/` | Turning the state into colours: one function per view |
 | `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |
 | `initialState.ts` | Laying out a new planet |
@@ -226,7 +231,8 @@ The behaviours are separate files but not separate passes. Each is a function th
 ## What this is not
 
 - **A force balance, not a mantle model.** Plates are rigid. Slab pull, collision grip and mantle drag are measured from the crust, but the flow of the mantle under each plate is still made up, and there is no ridge push: the mantle's flow stands in for it.
-- **Continental area shrinks.** A collision shortens both continents, and although the crust is kept as thickness, nothing yet spreads it back out as new land: eroded rock is simply removed, not laid down as sediment on the margins. In the latest test run continental area went from 29% to 22% over 600 million years.
+- **Rock is not conserved exactly.** Continental crust is handed back at joins, but sediment on sea floor that sinks at a trench is lost, and none of it is scraped off onto the upper plate yet. In test runs of 400 to 600 million years the planet's crust and sediment together fell by 8% to 15%, and land from 30% of the surface to about 23% to 26%.
+- **Shelves are thin.** They are now built only by sediment that has actually arrived, and in test runs that is not much: a rifted margin does not yet start out as stretched, sunken continental crust, which is what most real shelves are.
 - **Plates multiply.** A rift adds a plate, and a plate is only retired once it has been swallowed whole. The same run went from 9 plates to 17.
 - **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.
 - **Hotspots do not drift.** They surge and rest, but stay where they are and never die.

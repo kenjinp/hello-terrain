@@ -1,6 +1,6 @@
 import { float, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { kindOf, one, squeezeOf } from "../crust";
+import { elevationOf, one } from "../crust";
 import type { CrustSample } from "../types";
 import type { World } from "../world";
 
@@ -8,7 +8,7 @@ import type { World } from "../world";
  * Read the crust at any direction as smooth quantities, for building things
  * on top of the simulation (terrain, for one).
  *
- * The packed fields are unpacked cell by cell and only then blended between
+ * Height is worked out from each cell's column and only then blended between
  * the jittered cells around the point, so "how much of this is land" and
  * "how squeezed is it" vary smoothly from one cell to the next and the hex
  * lattice does not show. Call inside a `Fn`, from any shader stage.
@@ -18,11 +18,14 @@ export function sampleCrust(world: World, direction: Node): CrustSample {
   // (elevation, land, squeeze, age)
   const sum = vec4(0).toVar();
   for (const cell of world.jitterNodes.jitteredCells(direction)) {
-    const crust = world.crust.read[0].element(cell.slot);
+    const crust = world.crust.read[0].element(cell.slot).toVar();
+    const elevation = elevationOf(
+      world.rest.read[0].element(cell.slot),
+      crust,
+      world.tag.read[0].element(cell.slot),
+    ).toVar();
     sum.addAssign(
-      vec4(crust.x, one(kindOf(crust.y).greaterThan(0.5)), squeezeOf(crust.y), crust.w).mul(
-        cell.weight,
-      ),
+      vec4(elevation, one(elevation.greaterThan(0)), crust.y, crust.w).mul(cell.weight),
     );
     total.addAssign(cell.weight);
   }

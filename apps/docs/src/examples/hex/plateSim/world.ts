@@ -10,7 +10,6 @@ import {
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   PLATE_SIM_MAX_RATE,
-  SHELF_TOP,
 } from "./constants";
 import { DEFAULT_PARAMS } from "./types";
 
@@ -22,9 +21,11 @@ import { DEFAULT_PARAMS } from "./types";
  * State per cell, held twice because a step reads one copy and writes the
  * other (`[0]` is the settled state, `[1]` the state between the two passes):
  *
- * - `rest`:  (rest position on the plate, plate number + 1)
- * - `crust`: (elevation, kind + squeeze, heat, age) — see `crust.ts`
- * - `tag`:   (cause of the squeeze, direction it came from) — see `crust.ts`
+ * - `rest`:  (rest position on the plate, sediment, plate number + 1)
+ * - `crust`: (continental crust, squeeze, heat, age)
+ * - `tag`:   (cause of the squeeze, direction it came from, volcanic rock)
+ *
+ * See `crust.ts` for what these mean and how height follows from them.
  */
 export function createWorld(level: number) {
   const n = 2 ** level;
@@ -74,7 +75,7 @@ export function createWorld(level: number) {
   // Depth gained per cell going out across the shelf: from the shelf top down
   // to the deep sea floor over the shelf's width.
   const shelfStep = (widthKm: number) =>
-    widthKm <= 0 ? 10 : ((0.6 + SHELF_TOP) * cellKm) / widthKm;
+    widthKm <= 0 ? 10 : (0.56 * cellKm) / widthKm;
   // Share of the squeeze that survives crossing one cell of continent.
   const landCarryFor = (depthKm: number) => Math.exp(-cellKm / Math.max(depthKm, 1));
 
@@ -129,6 +130,8 @@ export function createWorld(level: number) {
       jitter: uniform(1),
       /** Slot of the tile under the pointer, or -1. */
       hoverSlot: uniform(-1, "int"),
+      /** Continental crust handed back to each cell of a join each step (see `plates/ledger.ts`). */
+      repay: uniform(0),
       splitFrom: uniform(0),
       splitTo: uniform(0),
       splitNormal: uniform(new Vector3(0, 0, 1)),

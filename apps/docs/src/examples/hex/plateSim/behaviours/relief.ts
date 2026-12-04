@@ -19,7 +19,7 @@ import type { Parcel } from "./parcel";
  *   of the push and slowly across it, with sharp crests and broad valleys.
  */
 export function crustRelief(world: World, parcel: Parcel): { grain: Node; uplift: Node } {
-  const position = parcel.rest.xyz;
+  const position = parcel.position;
   const grain = mx_noise_float(position.mul(world.grainFrequency)).toVar();
   const pushFrom = unpackPush(parcel.tag).toVar();
   const pushed = hasPush(parcel.tag);

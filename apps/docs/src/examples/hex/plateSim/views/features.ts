@@ -6,7 +6,6 @@ import {
   CAUSE_UNDER_CONTINENT,
   CAUSE_UNDER_SEA_FLOOR,
   ISLAND,
-  kindOf,
   rgb,
 } from "../crust";
 import { overHotspot } from "../behaviours/hotspots";
@@ -68,7 +67,7 @@ export function featuresColor(world: World, sample: Sample): Node {
     .and(along.greaterThan(across.mul(1.5)));
   paint(edge, select(sliding, transform, boundary));
 
-  paint(kindOf(sample.packedKind).equal(ISLAND), island);
+  paint(sample.kind.equal(ISLAND), island);
   // Volcanoes: a pile of volcanic rock, warm if it is still growing. Drawn
   // under the squeeze labels, so an arc's volcanoes read as the arc.
   paint(pile.greaterThan(0.05), oldVolcano);

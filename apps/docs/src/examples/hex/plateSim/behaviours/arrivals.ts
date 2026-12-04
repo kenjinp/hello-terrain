@@ -1,6 +1,14 @@
 import { If, dot, float, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { isContinent, isLand, one, plateRank, settledTag, turn } from "../crust";
+import {
+  elevationOf,
+  isContinent,
+  one,
+  plateRank,
+  restPosition,
+  settledTag,
+  turn,
+} from "../crust";
 import type { World } from "../world";
 
 /** A parcel in or beside the cell: where it is now, whose it is, whether it is land. */
@@ -15,10 +23,13 @@ export type Arrival = {
   crust: Node;
   tag: Node;
   at: Node;
+  /** 1 if it stands above sea level. */
+  land: Node;
   /** 1 if a parcel of another plate was also within reach, and lost. */
   under: Node;
   underCrust: Node;
   underPlate: Node;
+  underLand: Node;
   /** 1 if any parcel in sight belongs to a plate other than the cell's last owner. */
   strangers: Node;
   /** The nearest parcel of all, within reach or not. */
@@ -53,7 +64,9 @@ export function findArrivals(
   const bestAt = vec3(0).toVar();
   const bestGap = float(1e9).toVar();
   const bestLift = float(0).toVar();
+  const bestLand = float(0).toVar();
   const under = float(0).toVar();
+  const underLand = float(0).toVar();
   const underCrust = vec4(0).toVar();
   const underPlate = float(0).toVar();
   const strangers = float(0).toVar();
@@ -69,10 +82,12 @@ export function findArrivals(
     seen.push({ at: seenAt, plate: seenPlate, land: seenLand });
     If(rest.w.greaterThan(0.5), () => {
       const crust = world.crust.read[0].element(theirSlot).toVar();
-      const at = turn(world.plateRotation(rest.w), rest.xyz).toVar();
+      const tag = world.tag.read[0].element(theirSlot).toVar();
+      const at = turn(world.plateRotation(rest.w), restPosition(rest)).toVar();
+      const land = one(elevationOf(rest, crust, tag).greaterThan(0)).toVar();
       seenAt.assign(at);
       seenPlate.assign(rest.w);
-      seenLand.assign(one(isLand(crust.y)));
+      seenLand.assign(land);
       const offset = at.sub(center).toVar();
       const gap = dot(offset, offset).toVar();
       If(rest.w.notEqual(home), () => {
@@ -88,7 +103,7 @@ export function findArrivals(
         // holding the cell keeps it, and the boundary stays where it is
         // while the incoming crust piles up against it. Otherwise, between
         // two plates of the same kind, the plate with the higher rank.
-        const continent = isContinent(crust.y);
+        const continent = isContinent(crust);
         const lift = one(continent)
           .mul(8192)
           .add(one(continent.and(rest.w.equal(home))).mul(4096))
@@ -98,15 +113,17 @@ export function findArrivals(
           found.assign(1);
           bestRest.assign(rest);
           bestCrust.assign(crust);
-          bestTag.assign(settledTag(world.tag.read[0].element(theirSlot)));
+          bestTag.assign(settledTag(tag));
           bestAt.assign(at);
           bestGap.assign(gap);
           bestLift.assign(lift);
+          bestLand.assign(land);
         };
-        const sink = (crustDown: Node, plateDown: Node) => {
+        const sink = (crustDown: Node, plateDown: Node, landDown: Node) => {
           under.assign(1);
           underCrust.assign(crustDown);
           underPlate.assign(plateDown);
+          underLand.assign(landDown);
         };
         If(found.lessThan(0.5), take)
           .ElseIf(rest.w.equal(bestRest.w), () => {
@@ -114,11 +131,11 @@ export function findArrivals(
             If(gap.lessThan(bestGap), take);
           })
           .ElseIf(lift.greaterThan(bestLift), () => {
-            sink(bestCrust, bestRest.w);
+            sink(bestCrust, bestRest.w, bestLand);
             take();
           })
           .Else(() => {
-            sink(crust, rest.w);
+            sink(crust, rest.w, land);
           });
       });
     });
@@ -133,9 +150,11 @@ export function findArrivals(
     crust: bestCrust,
     tag: bestTag,
     at: bestAt,
+    land: bestLand,
     under,
     underCrust,
     underPlate,
+    underLand,
     strangers,
     nearestGap,
     nearestCrust,

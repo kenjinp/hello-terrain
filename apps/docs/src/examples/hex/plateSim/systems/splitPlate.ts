@@ -1,4 +1,5 @@
 import { Fn, If, dot, instanceIndex, mx_noise_float, vec4 } from "three/tsl";
+import { restPosition } from "../crust";
 import type { World } from "../world";
 
 /**
@@ -14,12 +15,13 @@ export function createSplitPlate(world: World) {
   return Fn(() => {
     const parcel = rest.element(instanceIndex).toVar();
     If(parcel.w.equal(splitFrom), () => {
+      const position = restPosition(parcel).toVar();
       // Broad bends, then kinks, then a ragged edge.
-      const wobble = mx_noise_float(parcel.xyz.mul(3))
+      const wobble = mx_noise_float(position.mul(3))
         .mul(0.22)
-        .add(mx_noise_float(parcel.xyz.mul(11)).mul(0.07))
-        .add(mx_noise_float(parcel.xyz.mul(37)).mul(0.02));
-      If(dot(parcel.xyz, splitNormal).add(wobble).greaterThan(splitOffset), () => {
+        .add(mx_noise_float(position.mul(11)).mul(0.07))
+        .add(mx_noise_float(position.mul(37)).mul(0.02));
+      If(dot(position, splitNormal).add(wobble).greaterThan(splitOffset), () => {
         rest.element(instanceIndex).assign(vec4(parcel.xyz, splitTo));
       });
     });

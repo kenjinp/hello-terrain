@@ -1,6 +1,6 @@
 import { atomicAdd, floor, int, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { FORCE_SCALE } from "../constants";
+import { CRUST_COUNT_SCALE, FORCE_SCALE } from "../constants";
 import type { World } from "../world";
 
 /**
@@ -17,4 +17,12 @@ export function addTorque(world: World, plate: Node, first: number, torque: Node
   atomicAdd(world.counters.node.element(row), uint(int(amount.x)));
   atomicAdd(world.counters.node.element(row.add(uint(1))), uint(int(amount.y)));
   atomicAdd(world.counters.node.element(row.add(uint(2))), uint(int(amount.z)));
+}
+
+/** Add a parcel's continental crust to one of its plate's running totals. */
+export function countCrust(world: World, plate: Node, continental: Node, counter: number) {
+  atomicAdd(
+    world.counters.node.element(world.counterRow(plate).add(uint(counter))),
+    uint(floor(continental.max(0).mul(CRUST_COUNT_SCALE).add(0.5))),
+  );
 }

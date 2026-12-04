@@ -1,31 +1,29 @@
-import { If, clamp, exp, float, max, min, select, smoothstep } from "three/tsl";
+import { If, clamp, float, max, select, smoothstep } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { RIDGE_HEIGHT, SEAMOUNT_HEIGHT, SEDIMENT_FILL } from "../constants";
-import { CONTINENT, ISLAND } from "../crust";
+import { ISLAND_HEIGHT, SEAMOUNT_HEIGHT, SEA_LEVEL_CRUST } from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
 import { erupt } from "./volcanism";
 
 /**
- * Sea floor: what happens to oceanic crust.
+ * Sea floor: what happens to crust with little or no continent in it.
  *
- * - Subsidence. It cools, shrinks and sinks as it ages, which is why oceans
- *   are deepest far from their ridges.
- * - Shelves. Sediment washed off the land builds a shelf: shallow beside the
- *   coast, each cell further out a step deeper, until it meets the ordinary
- *   sea floor. Not where a plate is going under: a trench swallows what
- *   reaches it.
- * - Sediment fill. Water nearly shut in by continent (a narrow rift, an
- *   inlet) catches far more and fills right up. A rift that keeps opening
- *   outruns this and becomes a sea.
- * - Accretion. Squeezed floor beside a continent slowly fills with what is
- *   scraped off the sinking plate, and joins the continent.
- * - Volcanoes. Above a sinking plate, and where a hotspot breaks through,
- *   volcanic rock piles up on the floor (see `volcanism.ts`): seamounts,
- *   and an arc of islands, not a wall.
- * - Emergence. What has built up above the waves is land: part of the
- *   continent if it silted up between continents, otherwise an island.
+ * The floor itself needs no rule: how deep it lies follows from its age
+ * (`oceanDepth`). What changes is what lies on it.
+ *
+ * - Volcanoes. Close behind a trench, and where a hotspot breaks through,
+ *   volcanic rock piles up (`volcanism.ts`): seamounts, and where a pile
+ *   breaks the surface, an island. An island is not a kind of crust here,
+ *   only sea floor with enough on it; it builds to a modest height while it
+ *   is fed and wears back under the sea when it is not.
+ * - Margins. A high range on a coast spreads continental crust onto the
+ *   floor beside it. Enough of it and the floor is continent, at first
+ *   still under water.
+ * - Joining a continent. Floor that sediment has built up above the sea
+ *   (see `surroundings.ts` for where the sediment comes from), and an
+ *   island arc caught hard against a continent, become continental crust
+ *   of the same height.
  */
 export function shapeSeaFloor(
   world: World,
@@ -34,53 +32,40 @@ export function shapeSeaFloor(
   plume: Node,
   grain: Node,
 ) {
-  const { years, arcRate, hotspotRate, erosionRate, shelfDrop } = world.uniforms;
-  const { elevation, squeeze, kind, age } = parcel;
+  const { arcRate, hotspotRate, erosionRate } = world.uniforms;
+  const { squeeze, sediment, volcanism, continental } = parcel;
 
-  const settled = float(RIDGE_HEIGHT).sub(float(0.55).mul(float(1).sub(exp(age.div(-70)))));
-  const apron = around.highest.sub(shelfDrop);
-  const shelved = apron.greaterThan(settled).and(squeeze.lessThan(0.1));
-  const enclosed = max(around.continents.sub(3), 0).div(3).toVar();
-  // An accretionary wedge: squeezed floor beside a continent is where the
-  // sediment scraped off a sinking plate piles up, and in time it becomes
-  // part of the continent.
-  const wedge = smoothstep(0.3, 0.7, squeeze).mul(min(around.continents.div(2), 1)).toVar();
-  // Anything building on the floor holds off its sinking.
-  const building = clamp(squeeze.mul(3).add(plume.mul(3)).add(enclosed.mul(3)), 0, 1);
-  // A seamount stands on the floor for as long as its pile lasts.
-  const floorHere = settled.add(parcel.volcanism);
-  const target = select(shelved, max(apron, floorHere), floorHere);
-  const pace = select(shelved, erosionRate.mul(10), float(0.06));
-  elevation.addAssign(
-    target
-      .sub(elevation)
-      .mul(min(years.mul(pace), 1))
-      .mul(building.oneMinus()),
-  );
-  elevation.addAssign(
-    enclosed.add(wedge.mul(0.5)).mul(erosionRate).mul(SEDIMENT_FILL).mul(years),
-  );
+  // Continental crust spilling off high ground next door (`surroundings.ts`).
+  continental.assign(max(continental.add(around.spreading), 0));
 
-  // An arc is a line of volcanoes close behind the trench, not a belt as
-  // wide as the squeeze reaches: only hard-squeezed floor erupts, and only
-  // in patches.
-  const volcano = smoothstep(0.25, 0.7, squeeze)
+  // Volcanoes: a line close behind the trench, in patches, and over vents.
+  const feed = smoothstep(0.25, 0.7, squeeze)
     .mul(arcRate)
-    .mul(smoothstep(0, 0.3, grain));
-  // The last climb to the surface is the slow part: most seamounts never
-  // make it, and it takes steady feeding to raise an island.
-  erupt(
-    world,
-    parcel,
-    volcano.add(plume.mul(hotspotRate)),
-    SEAMOUNT_HEIGHT,
-    erosionRate.mul(3),
-    clamp(elevation.negate().div(0.3), 0.3, 1),
+    .mul(smoothstep(0, 0.3, grain))
+    .add(plume.mul(hotspotRate))
+    .toVar();
+  const height = parcel.elevation().toVar();
+  // Under water the last climb to the surface is the slow part; above it an
+  // island builds only to a modest height.
+  const room = select(
+    height.greaterThan(0),
+    max(float(1).sub(height.div(ISLAND_HEIGHT)), 0),
+    clamp(height.negate().div(0.3), 0.3, 1),
   );
+  erupt(world, parcel, feed, SEAMOUNT_HEIGHT, erosionRate.mul(3), room);
 
-  If(elevation.greaterThan(0.02), () => {
-    kind.assign(
-      select(enclosed.greaterThan(0).or(wedge.greaterThan(0.5)), float(CONTINENT), float(ISLAND)),
-    );
+  // Joining a continent: what stands above the sea turns into continental
+  // crust that stands just as high.
+  const surfaced = parcel.elevation().toVar();
+  // Built up above the sea mostly by sediment: new coastal plain.
+  const silted = surfaced.greaterThan(0.02).and(sediment.greaterThan(volcanism));
+  const caught = surfaced
+    .greaterThan(0)
+    .and(around.continents.greaterThan(2.5))
+    .and(squeeze.greaterThan(0.3));
+  If(silted.or(caught), () => {
+    continental.assign(surfaced.add(SEA_LEVEL_CRUST));
+    sediment.assign(0);
+    volcanism.assign(0);
   });
 }

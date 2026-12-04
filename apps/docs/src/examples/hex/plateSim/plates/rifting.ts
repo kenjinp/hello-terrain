@@ -1,12 +1,13 @@
 import type { WebGPURenderer } from "three/webgpu";
 import {
+  CONTINENT_MIN,
   COUNTERS_PER_PLATE,
   PLANET_RADIUS_KM,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   PLATE_SIM_MAX_RATE,
 } from "../constants";
-import { CONTINENT } from "../crust";
+import { unpackDirectionCpu } from "../crust";
 import { randomDirection } from "../random";
 import type { Clock, Dice, Plate } from "../types";
 import type { World } from "../world";
@@ -128,8 +129,8 @@ export async function riftStrainedPlate(
   for (let slot = 0; slot < world.slotCount; slot++) {
     if (Math.round(rest[slot * 4 + 3]) !== largest + 1) continue;
     if (seen++ % stride !== 0) continue;
-    points.push(rest[slot * 4], rest[slot * 4 + 1], rest[slot * 4 + 2]);
-    continental.push(Math.floor(crust[slot * 4 + 1] + 0.25) === CONTINENT);
+    points.push(...unpackDirectionCpu(rest[slot * 4], rest[slot * 4 + 1]));
+    continental.push(crust[slot * 4] > CONTINENT_MIN);
   }
   const count = continental.length;
   if (count < 16) return;

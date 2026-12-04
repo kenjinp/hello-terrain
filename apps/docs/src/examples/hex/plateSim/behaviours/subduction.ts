@@ -15,6 +15,7 @@ import {
 import type { Node } from "three/webgpu";
 import {
   COUNTER_GRIP,
+  COUNTER_JOINS,
   COUNTER_PULL,
   COUNTER_RESIST,
   COUNTER_TRENCH,
@@ -29,11 +30,7 @@ import {
   CAUSE_UNDER_CONTINENT,
   CAUSE_UNDER_SEA_FLOOR,
   isContinent,
-  isLand,
-  kindOf,
   packPush,
-  packKind,
-  squeezeOf,
   turnBack,
 } from "../crust";
 import type { World } from "../world";
@@ -66,8 +63,8 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     dot(relative, normalize(facing)),
     float(0),
   );
-  const upperLand = isLand(arrival.crust.y);
-  const lowerLand = isLand(arrival.underCrust.y);
+  const upperLand = arrival.land.greaterThan(0.5);
+  const lowerLand = arrival.underLand.greaterThan(0.5);
   // Sea floor going under is squeezed by how fast it goes: the faster, the
   // more of it melts under the upper plate.
   const byRate = closing.div(PLATE_SIM_MAX_RATE * TYPICAL_CLOSING);
@@ -91,11 +88,10 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
   const squeeze = clamp(force, 0, 1)
     .mul(select(lowerLand, float(1), float(0.7)))
     .toVar();
-  const upperKind = kindOf(arrival.crust.y);
-  arrival.crust.y.assign(packKind(upperKind, max(squeezeOf(arrival.crust.y), squeeze)));
+  arrival.crust.y.assign(max(arrival.crust.y, squeeze));
 
-  const upperContinent = isContinent(arrival.crust.y);
-  const lowerContinent = isContinent(arrival.underCrust.y);
+  const upperContinent = isContinent(arrival.crust);
+  const lowerContinent = isContinent(arrival.underCrust);
   If(squeeze.greaterThan(0.02), () => {
     // Remember which way the push came from, in the plate's own frame so
     // that it turns with the plate. The extra 0.5 marks the overlap itself.
@@ -116,13 +112,16 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     );
   });
 
-  // Continent cannot sink, so what arrives at a collision stays: the crust
-  // carried into the join thickens the crust already there, and by
-  // isostasy that is what raises it. Each side of the join takes half.
-  If(lowerContinent.and(upperContinent).and(closing.greaterThan(0)), () => {
-    const cellsPerStep = clamp(closing.mul(world.uniforms.years).div(world.cellAngle), 0, 0.5);
-    const arriving = max(arrival.underCrust.x, 0).add(SEA_LEVEL_CRUST);
-    arrival.crust.x.addAssign(arriving.mul(cellsPerStep).mul(0.5));
+  // Continent cannot sink, so what arrives at a join stays. Moving crust
+  // on a grid loses the part of one continent that another now covers; the
+  // plates keep a ledger of exactly how much (`plates/ledger.ts`), and it
+  // is handed back here, to the crust at the join.
+  If(lowerContinent.and(upperContinent), () => {
+    arrival.crust.x.addAssign(world.uniforms.repay);
+    atomicAdd(
+      world.counters.node.element(world.counterRow(upperPlate).add(uint(COUNTER_JOINS))),
+      uint(1),
+    );
   });
 
   // The forces this meeting puts on the two plates (see `plates/forces.ts`).
@@ -142,7 +141,7 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       // And the belt pushes back: high ground bears outward on both plates
       // with a force that goes as its height squared. This is what brings a
       // collision to a halt, once the mountains are high enough.
-      const height = max(arrival.crust.x, 0);
+      const height = max(arrival.crust.x.sub(SEA_LEVEL_CRUST), 0);
       const outward = cross(center, towards)
         .mul(height.mul(height).mul(boundary))
         .toVar();

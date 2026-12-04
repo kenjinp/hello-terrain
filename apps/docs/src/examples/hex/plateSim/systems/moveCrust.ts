@@ -4,7 +4,9 @@ import { findArrivals } from "../behaviours/arrivals";
 import { dock } from "../behaviours/docking";
 import { fillGap } from "../behaviours/spreading";
 import { subduct } from "../behaviours/subduction";
+import { COUNTER_CRUST_MOVED, COUNTER_CRUST_SETTLED } from "../constants";
 import type { World } from "../world";
+import { countCrust } from "../behaviours/plateForces";
 
 /**
  * First pass of a step: move the crust.
@@ -22,6 +24,10 @@ export function createMoveCrust(world: World) {
       const center = hexCenter(cell, int(world.level)).toVar();
       // The plate that owned this cell before the step.
       const home = world.rest.read[0].element(slot).w.toVar();
+      // For the ledger: the continental crust here before anything moves.
+      If(home.greaterThan(0.5), () => {
+        countCrust(world, home, world.crust.read[0].element(slot).x, COUNTER_CRUST_SETTLED);
+      });
       const arrival = findArrivals(world, slot, cell, center, home);
 
       If(arrival.found.greaterThan(0.5), () => {
@@ -32,6 +38,7 @@ export function createMoveCrust(world: World) {
         world.rest.write[1].element(slot).assign(arrival.rest);
         world.crust.write[1].element(slot).assign(arrival.crust);
         world.tag.write[1].element(slot).assign(arrival.tag);
+        countCrust(world, arrival.rest.w, arrival.crust.x, COUNTER_CRUST_MOVED);
       }).Else(() => {
         fillGap(world, slot, center, home, arrival);
       });
