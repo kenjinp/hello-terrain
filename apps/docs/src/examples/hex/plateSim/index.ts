@@ -93,6 +93,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     lastBalance: 0,
     owed: 0,
     riverOwed: 0,
+    arcOwed: 0,
     repaying: 0,
     stepsAtLastRead: 0,
     dynamics: { forces: true, mantle: true, rifting: true },
@@ -173,7 +174,8 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       plates: plates.filter((plate) => plate.active).length,
       steps: clock.steps,
       land: clock.landShare,
-      inTransit: Math.max(clock.owed, 0) + Math.max(clock.riverOwed, 0),
+      inTransit:
+        Math.max(clock.owed, 0) + Math.max(clock.riverOwed, 0) + Math.max(clock.arcOwed, 0),
       plateSpeedsCmPerYear: plates
         .filter((plate) => plate.active)
         .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1),

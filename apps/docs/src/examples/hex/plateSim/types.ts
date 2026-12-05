@@ -342,6 +342,8 @@ export type Clock = {
   owed: number;
   /** Rock rivers have taken off the land and not yet laid down at a coast. */
   riverOwed: number;
+  /** Sediment that has gone down the trenches and not yet come back as arc crust. */
+  arcOwed: number;
   /** What is being handed back per step to a cell of collision belt at full squeeze. */
   repaying: number;
   stepsAtLastRead: number;

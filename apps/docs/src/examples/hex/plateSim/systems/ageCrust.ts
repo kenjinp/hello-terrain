@@ -3,6 +3,7 @@ import { If, atomicAdd, int, max, min, uint, vec4 } from "three/tsl";
 import { plumeAt, ventAt } from "../behaviours/hotspots";
 import { shapeContinent } from "../behaviours/mountains";
 import { readParcel } from "../behaviours/parcel";
+import { growArc } from "../behaviours/arcs";
 import { carryToSea } from "../behaviours/rivers";
 import { crustRelief } from "../behaviours/relief";
 import { shapeSeaFloor } from "../behaviours/seaFloor";
@@ -54,6 +55,7 @@ export function createAgeCrust(world: World) {
       const { grain, uplift } = crustRelief(world, parcel);
 
       If(parcel.continent.greaterThan(0.5), () => {
+        growArc(world, parcel);
         shapeContinent(world, parcel, around, plume, uplift, grain);
       }).Else(() => {
         shapeSeaFloor(world, parcel, around, plume, grain);

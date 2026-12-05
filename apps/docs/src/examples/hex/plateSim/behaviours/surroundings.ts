@@ -1,6 +1,6 @@
 import { If, float, max, min, select } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { PLAINS, SEA_LEVEL_CRUST, USUAL_EROSION } from "../constants";
+import { EROSION_MYR, PLAINS, SEA_LEVEL_CRUST, USUAL_EROSION } from "../constants";
 import { elevationOf, isContinent } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
@@ -15,7 +15,6 @@ import type { Parcel } from "./parcel";
  * from nowhere. Where a rate asks for more than this (fine grids, long
  * steps) it is slowed to it.
  */
-const MOST_WORN = 0.05;
 const MOST_CARRIED = 0.06;
 const MOST_SPREAD = 0.04;
 
@@ -62,7 +61,7 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
   const { years, erosionRate, shelfDrop } = world.uniforms;
   const continents = float(0).toVar();
   const spreading = float(0).toVar();
-  const eroded = float(0).toVar();
+
   const silting = float(0).toVar();
   const mine = parcel.elevation().toVar();
   const mineErodes = parcel.continent.greaterThan(0.5).and(mine.greaterThan(0)).toVar();
@@ -75,7 +74,14 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
   // that once made a parcel give to all six neighbours and receive from one.
   const share = years.mul(world.sharePerSpread).toVar();
   const erosion = erosionRate.div(USUAL_EROSION).toVar();
-  const wear = min(share.mul(erosion).mul(world.spreads.erosion), MOST_WORN).toVar();
+  // Erosion: land loses height above the plains at a rate that goes with
+  // that height (see `EROSION_MYR`). It does not depend on the neighbours,
+  // so it is the same at every level of the grid.
+  const eroded = select(
+    mineErodes,
+    max(mine.sub(PLAINS), 0).mul(min(years.mul(erosion).div(EROSION_MYR), 0.2)),
+    float(0),
+  ).toVar();
   const carry = min(share.mul(erosion).mul(world.spreads.sediment), MOST_CARRIED).toVar();
   return {
     continents,
@@ -101,13 +107,6 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
 
       const theirs = elevationOf(theirRest, theirCrust, theirTag).toVar();
       const fall = mine.sub(theirs).toVar();
-      // Bedrock: off whichever of the two is higher. Rivers cut uplands
-      // down towards the level of the plains and no further, so a fall is
-      // only counted above that: lowlands and coasts do not wear away.
-      const cut = max(mine, PLAINS).sub(max(theirs, PLAINS)).toVar();
-      If(cut.greaterThan(0).and(mineErodes), () => {
-        eroded.addAssign(cut.mul(wear));
-      });
       // Sediment: down any slope steeper than it rests at, and never more
       // than a sixth of what is there, so six neighbours cannot overdraw it.
       // Rivers carry it across land on a tenth of the slope it holds under

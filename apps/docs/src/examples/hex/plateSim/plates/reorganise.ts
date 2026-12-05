@@ -1,3 +1,4 @@
+import { settleArcs } from "./arcs";
 import { settleRivers } from "./rivers";
 import { rankPlates } from "./buoyancy";
 import type { WebGPURenderer } from "three/webgpu";
@@ -40,6 +41,7 @@ export async function reorganisePlates(
   if (clock.dynamics.mantle) stirMantle(plates, clock, dice, years);
   settleLedger(census, clock, stepped);
   settleRivers(world, census, clock, stepped);
+  settleArcs(world, census, clock, stepped);
   if (clock.dynamics.forces) balanceForces(world, census, tuning);
   if (clock.dynamics.rifting) {
     buildStrain(world, census, years);

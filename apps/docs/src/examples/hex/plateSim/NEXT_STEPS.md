@@ -59,21 +59,21 @@ Feature tests at level 8: 61 pass, 43 fail, 4 not modelled at that point (67 pas
 
 How each kind of range on Earth is made, what makes it here, and where it stands. Level 8 unless said.
 
-| Kind | Earth | Made here by | State |
-|---|---|---|---|
-| Collision chain | Himalaya, Alps, Zagros | Crust a plate loses where two continents overlap is handed back to that plate at the join, as squeeze^8 (`mountains.ts`, `plates/ledger.ts`) | **Works.** 5,390 m, 706 km wide above 2 km, 71 km crust |
-| Collision plateau | Tibet, Altiplano–Puna | Crust near 5.5 km takes no more, so the belt grows outward (`STRONGEST` in `mountains.ts`) | Rule in place, **no test of its own** (needs a long collision) |
-| Subduction range | Andes, Cascades | Nothing that works: plates are rigid and a margin cannot shorten | **Missing.** 690 m. Needs step B (parcels that move) |
-| Continental volcanic arc | Andes, Cascades | `erupt` over the slab | Present; too near the trench (72 km) |
-| Island arc | Marianas, Aleutians | `erupt` on the upper plate | 6 islands along 4,000 km; passes |
-| Accreted terranes | Western North America, Taiwan | Islands scraped onto the upper plate (`subduction.ts`) | Half kept (53%); never counted as continent |
-| Old belt wearing down | Appalachians, Urals | Rivers carry what erosion takes to the coasts (`rivers.ts`) | 30% of height left after 60 Myr (target 35%); stays narrow |
-| Foreland basin, fold-and-thrust belt | Ganges plain, Po basin | Nothing: river load goes to the coast, none stays inland | **Missing** |
-| Rift shoulders | East Africa, Red Sea flanks | Nothing | **Missing** |
-| Fault-block ranges | Basin and Range | Nothing: no extension inside a plate | **Missing** |
-| Ranges far from a boundary | Tien Shan, Rockies (Laramide) | Nothing: squeeze fades with distance and thickens nothing there | **Missing** |
-| Ranges along oblique transforms | Southern Alps (NZ), Transverse Ranges | Nothing | **Missing** |
-| Hotspot swells and shields | Hawaii, Yellowstone | `hotspots.ts`, `volcanism.ts` | Partial: piles are worn away under water |
+| Kind                                 | Earth                                 | Made here by                                                                                                                                 | State                                                          |
+| ------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Collision chain                      | Himalaya, Alps, Zagros                | Crust a plate loses where two continents overlap is handed back to that plate at the join, as squeeze^8 (`mountains.ts`, `plates/ledger.ts`) | **Works.** 5,390 m, 706 km wide above 2 km, 71 km crust        |
+| Collision plateau                    | Tibet, Altiplano–Puna                 | Crust near 5.5 km takes no more, so the belt grows outward (`STRONGEST` in `mountains.ts`)                                                   | Rule in place, **no test of its own** (needs a long collision) |
+| Subduction range                     | Andes, Cascades                       | Nothing that works: plates are rigid and a margin cannot shorten                                                                             | **Missing.** 690 m. Needs step B (parcels that move)           |
+| Continental volcanic arc             | Andes, Cascades                       | `erupt` over the slab                                                                                                                        | Present; too near the trench (72 km)                           |
+| Island arc                           | Marianas, Aleutians                   | `erupt` on the upper plate                                                                                                                   | 6 islands along 4,000 km; passes                               |
+| Accreted terranes                    | Western North America, Taiwan         | Islands scraped onto the upper plate (`subduction.ts`)                                                                                       | Half kept (53%); never counted as continent                    |
+| Old belt wearing down                | Appalachians, Urals                   | Rivers carry what erosion takes to the coasts (`rivers.ts`)                                                                                  | 30% of height left after 60 Myr (target 35%); stays narrow     |
+| Foreland basin, fold-and-thrust belt | Ganges plain, Po basin                | Nothing: river load goes to the coast, none stays inland                                                                                     | **Missing**                                                    |
+| Rift shoulders                       | East Africa, Red Sea flanks           | Nothing                                                                                                                                      | **Missing**                                                    |
+| Fault-block ranges                   | Basin and Range                       | Nothing: no extension inside a plate                                                                                                         | **Missing**                                                    |
+| Ranges far from a boundary           | Tien Shan, Rockies (Laramide)         | Nothing: squeeze fades with distance and thickens nothing there                                                                              | **Missing**                                                    |
+| Ranges along oblique transforms      | Southern Alps (NZ), Transverse Ranges | Nothing                                                                                                                                      | **Missing**                                                    |
+| Hotspot swells and shields           | Hawaii, Yellowstone                   | `hotspots.ts`, `volcanism.ts`                                                                                                                | Partial: piles are worn away under water                       |
 
 ### What changed to get chains instead of blobs
 

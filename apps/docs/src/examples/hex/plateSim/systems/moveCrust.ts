@@ -4,9 +4,14 @@ import { findArrivals } from "../behaviours/arrivals";
 import { dock } from "../behaviours/docking";
 import { fillGap } from "../behaviours/spreading";
 import { subduct } from "../behaviours/subduction";
-import { COUNTER_CRUST_MOVED, COUNTER_CRUST_SETTLED } from "../constants";
+import {
+  COUNTER_CRUST_MOVED,
+  COUNTER_CRUST_SETTLED,
+  COUNTER_SEA_SEDIMENT_MOVED,
+  COUNTER_SEA_SEDIMENT_SETTLED,
+} from "../constants";
 import type { World } from "../world";
-import { countCrust, rockOf } from "../behaviours/plateForces";
+import { countCrust, countSeaSediment, rockOf } from "../behaviours/plateForces";
 
 /**
  * First pass of a step: move the crust.
@@ -32,6 +37,13 @@ export function createMoveCrust(world: World) {
           rockOf(world.crust.read[0].element(slot), world.rest.read[0].element(slot)),
           COUNTER_CRUST_SETTLED,
         );
+        countSeaSediment(
+          world,
+          home,
+          world.crust.read[0].element(slot),
+          world.rest.read[0].element(slot),
+          COUNTER_SEA_SEDIMENT_SETTLED,
+        );
       });
       const arrival = findArrivals(world, slot, cell, center, home);
 
@@ -44,6 +56,13 @@ export function createMoveCrust(world: World) {
         world.crust.write[1].element(slot).assign(arrival.crust);
         world.tag.write[1].element(slot).assign(arrival.tag);
         countCrust(world, arrival.rest.w, rockOf(arrival.crust, arrival.rest), COUNTER_CRUST_MOVED);
+        countSeaSediment(
+          world,
+          arrival.rest.w,
+          arrival.crust,
+          arrival.rest,
+          COUNTER_SEA_SEDIMENT_MOVED,
+        );
       }).Else(() => {
         fillGap(world, slot, center, home, arrival);
       });

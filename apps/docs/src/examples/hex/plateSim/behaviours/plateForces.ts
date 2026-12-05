@@ -1,6 +1,6 @@
 import { atomicAdd, float, floor, int, select, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { CRUST_COUNT_SCALE, FORCE_SCALE } from "../constants";
+import { CRUST_COUNT_SCALE, SEA_SEDIMENT_SCALE, FORCE_SCALE } from "../constants";
 import { isContinent } from "../crust";
 import type { World } from "../world";
 
@@ -36,3 +36,22 @@ export function countCrust(world: World, plate: Node, continental: Node, counter
  */
 export const rockOf = (crust: Node, rest: Node) =>
   crust.x.add(select(isContinent(crust), rest.z, float(0)));
+
+/**
+ * Sediment lying on sea floor, counted before and after each move. What the
+ * move loses of it has gone down a trench, and comes back as arc crust
+ * (`behaviours/arcs.ts`).
+ */
+export function countSeaSediment(
+  world: World,
+  plate: Node,
+  crust: Node,
+  rest: Node,
+  counter: number,
+) {
+  const sediment = select(isContinent(crust), float(0), rest.z);
+  atomicAdd(
+    world.counters.node.element(world.counterRow(plate).add(uint(counter))),
+    uint(floor(sediment.max(0).mul(SEA_SEDIMENT_SCALE).add(0.5))),
+  );
+}
