@@ -33,6 +33,28 @@ Level 8, kenbox GPU: **62 pass, 42 fail, 4 not modelled**.
 
 Fixed and committed in this round: sediment arriving from one neighbour in six; exchanges overshooting on fine grids (capped); old floor stranded at ridges; the wrong plate subducting; trenches flipping where new floor was made at their ragged front; the transform letting in sea; the lopsided rift.
 
+## Stable point, 2026-12-05 (after a regression)
+
+Two of the move-pass rules added while chasing feature tests broke whole planets, and were taken out again:
+
+- **"No new sea floor among squeezed parcels"** (and the docking restriction beside it). It patched holes with copies of the crust next to them. In a rift between continents that made copies of continent, in strips ("string cheese"), and the extra crust cancelled what the ledger owed, so no collision belt was ever repaid: land topped out near 800 m. Continent area grew to 108%.
+- **"A gap opens only where the plates part"**. Same fault, milder: mountains a third lower.
+- **Age decided cell by cell** made plates interleave. Kept in a different form: the older floor still sinks, but decided per plate from the mean age of its sea floor (`plates/buoyancy.ts`).
+
+Kept: the sediment fix and exchange caps, holes patched with arriving crust (no stranded floor at ridges), per-plate buoyancy.
+
+Whole planet, level 6, seed 4, 200 Myr:
+
+| | Plate-edge cells | Continent area | Land p99 | Land max |
+|---|---|---|---|---|
+| Before any of this (`edd3081`) | 15.7% | 90% | 3,737 m | 4,727 m |
+| Broken (`587cbc2`) | 14.9% | 108% | 784 m | 1,252 m |
+| Now | 13.6% | 87% | 4,136 m | 4,546 m |
+
+Feature tests at level 8: 61 pass, 43 fail, 4 not modelled. The transform test fails two checks again (sea let in along the fault, volcanic rock made); that is the honest state.
+
+**Rule from now on:** every change to the move pass is measured on a whole planet (plate-edge share, continent area, land heights) as well as on the feature tests, before it is kept. A hole must never be patched with a copy of continental crust: it creates crust and silences the ledger.
+
 ## Open issues
 
 ### Bugs and weaknesses in the core
