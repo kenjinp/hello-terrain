@@ -1,3 +1,4 @@
+import { measureSeaAges, rankPlates } from "./plates/buoyancy";
 import { hexCanonical, hexCenter } from "@hello-terrain/hex";
 import {
   CRUST_KM_PER_HEIGHT,
@@ -133,6 +134,8 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   world.tag.attributes[0].needsUpdate = true;
   world.hotspots.attribute.needsUpdate = true;
   world.counters.attribute.needsUpdate = true;
+  measureSeaAges(world, plates);
+  rankPlates(plates);
   uploadPlates(world, plates);
 }
 

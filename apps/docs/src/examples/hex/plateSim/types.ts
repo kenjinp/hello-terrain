@@ -311,6 +311,11 @@ export type Plate = {
   flowTarget: [number, number, number];
   /** How close the plate is to tearing: it rifts at 1. */
   strain: number;
+  /** Mean age of its sea floor in million years, once counted. */
+  seaAge?: number;
+  /** The age its place among the plates was last decided from, and that place: higher rides over lower (`plates/buoyancy.ts`). */
+  rankAge?: number;
+  rank?: number;
   /** A rest position somewhere inside the plate, used to aim splits. */
   anchor: [number, number, number];
 };

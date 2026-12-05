@@ -6,6 +6,8 @@ import {
   COUNTER_CRUST_MOVED,
   COUNTER_CRUST_SETTLED,
   COUNTER_JOINS,
+  COUNTER_SEA_AGE,
+  SEA_AGE_UNIT,
   CRUST_COUNT_SCALE,
   COUNTER_GRIP,
   COUNTER_PULL,
@@ -101,12 +103,15 @@ export function takeCensus(
     crustSettled += count(COUNTER_CRUST_SETTLED) / CRUST_COUNT_SCALE;
     crustMoved += count(COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE;
     joins += count(COUNTER_JOINS) / JOIN_SCALE;
+    const seaAge = count(COUNTER_SEA_AGE) * SEA_AGE_UNIT;
     const plate = plates[index];
     if (!plate?.active) continue;
     if (area < 1) {
       plate.active = false;
       continue;
     }
+    // Rounded down cell by cell, so half a unit is added back.
+    if (area - continent >= 1) plate.seaAge = seaAge / (area - continent) + SEA_AGE_UNIT / 2;
     counts.push({ index, plate, crashes, area, continent, trench, pull, grip, resist });
   }
   return { counts, landCells, crustSettled, crustMoved, joins };

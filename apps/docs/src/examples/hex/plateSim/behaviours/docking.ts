@@ -13,7 +13,7 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_MAX_RATE } from "../constants";
-import { CAUSE_COLLISION, packPush, packRest, plateRank, turnBack } from "../crust";
+import { CAUSE_COLLISION, packPush, packRest, turnBack } from "../crust";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 
@@ -51,7 +51,9 @@ export function dock(world: World, center: Node, arrival: Arrival) {
         .toVar();
       const outnumbered = theirs
         .greaterThan(mine)
-        .or(theirs.equal(mine).and(plateRank(otherPlate).greaterThan(plateRank(myPlate))));
+        .or(
+          theirs.equal(mine).and(world.plateRank(otherPlate).greaterThan(world.plateRank(myPlate))),
+        );
       // Land riding over the other plate stays where it is: it is the other
       // plate's land that is being carried in underneath, and that is
       // scraped off onto this one (see `subduction.ts`), not the reverse.

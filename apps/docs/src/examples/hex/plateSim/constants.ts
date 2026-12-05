@@ -15,7 +15,7 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * `plates/ledger.ts`). Lengths and forces are
  * whole numbers of 1/`FORCE_SCALE`.
  */
-export const COUNTERS_PER_PLATE = 16;
+export const COUNTERS_PER_PLATE = 17;
 export const COUNTER_CRASHES = 0;
 export const COUNTER_AREA = 1;
 export const COUNTER_CONTINENT = 2;
@@ -26,6 +26,9 @@ export const COUNTER_RESIST = 10;
 export const COUNTER_CRUST_SETTLED = 13;
 export const COUNTER_CRUST_MOVED = 14;
 export const COUNTER_JOINS = 15;
+/** The ages of a plate's sea-floor cells added up, in units of `SEA_AGE_UNIT` million years. */
+export const COUNTER_SEA_AGE = 16;
+export const SEA_AGE_UNIT = 8;
 /** Collision belts are counted in whole numbers of 1/`JOIN_SCALE` of a cell. */
 export const JOIN_SCALE = 256;
 /** Continental crust is counted in whole numbers of 1/`CRUST_COUNT_SCALE`. */

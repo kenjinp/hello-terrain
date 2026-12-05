@@ -170,6 +170,8 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     plateRotation: (plate: Node) => plateInfo.element(plateRow(plate)),
     /** A plate's angular velocity, by plate number + 1. */
     plateSpin: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).xyz,
+    /** Higher rides over lower where two sea floors meet (`plates/buoyancy.ts`). */
+    plateRank: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).w,
     /** The load a plate puts on its collisions, as a turning force per length of contact. */
     plateLoad: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(2))).xyz,
     /** Where a plate's running totals start in the counters. */

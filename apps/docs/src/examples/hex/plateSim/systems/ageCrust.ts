@@ -7,7 +7,7 @@ import { crustRelief } from "../behaviours/relief";
 import { shapeSeaFloor } from "../behaviours/seaFloor";
 import { surveySqueeze } from "../behaviours/squeeze";
 import { surveySurroundings } from "../behaviours/surroundings";
-import { COUNTER_AREA, COUNTER_CONTINENT } from "../constants";
+import { COUNTER_AREA, COUNTER_CONTINENT, COUNTER_SEA_AGE, SEA_AGE_UNIT } from "../constants";
 import { isContinent } from "../crust";
 import type { World } from "../world";
 
@@ -71,6 +71,12 @@ export function createAgeCrust(world: World) {
       atomicAdd(world.counters.node.element(row.add(uint(COUNTER_AREA))), uint(1));
       If(isContinent(settled), () => {
         atomicAdd(world.counters.node.element(row.add(uint(COUNTER_CONTINENT))), uint(1));
+      }).Else(() => {
+        // For which plate rides over which (`plates/buoyancy.ts`).
+        atomicAdd(
+          world.counters.node.element(row.add(uint(COUNTER_SEA_AGE))),
+          uint(min(settled.w, 300).div(SEA_AGE_UNIT)),
+        );
       });
     })
     .setName(`plateSimAge${world.level}`);

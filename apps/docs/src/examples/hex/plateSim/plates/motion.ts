@@ -44,7 +44,8 @@ export function uploadPlates(world: World, plates: Plate[]) {
   for (let p = 0; p < PLATE_SIM_MAX_PLATES; p++) {
     const plate = plates[p];
     data.set(plate ? plate.rotation : [0, 0, 0, 1], p * 12);
-    data.set(plate?.active ? [...plate.spin, 0] : [0, 0, 0, 0], p * 12 + 4);
+    // With the spin: the plate's rank, which decides who rides over whom.
+    data.set(plate?.active ? [...plate.spin, plate.rank ?? 0] : [0, 0, 0, 0], p * 12 + 4);
     data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
   }
   attribute.needsUpdate = true;
