@@ -69,8 +69,9 @@ export function shapeContinent(
     world.counters.node.element(world.counterRow(parcel.plate).add(uint(COUNTER_JOINS))),
     uint(belt.mul(JOIN_SCALE).add(0.5)),
   );
-  // Folds run through spreading crust where it is being squeezed.
-  continental.addAssign(around.spreading.mul(float(1).add(uplift.sub(1).mul(squeeze).mul(0.5))));
+  // Each edge exchange must be identical from both ends: changing the net
+  // gain here by this parcel's fold pattern creates or destroys crust.
+  continental.addAssign(around.spreading);
   const arc = overSlab
     .mul(squeeze)
     .mul(arcRate)

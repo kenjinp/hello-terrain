@@ -172,6 +172,8 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       plates: plates.filter((plate) => plate.active).length,
       steps: clock.steps,
       land: clock.landShare,
+      owed: clock.owed,
+      repaying: clock.repaying,
       plateSpeedsCmPerYear: plates
         .filter((plate) => plate.active)
         .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1),

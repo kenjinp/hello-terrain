@@ -31,7 +31,8 @@ const VIEW_NOTES: Record<PlateSimView, string> = {
   stress: "where the crust is being squeezed by a plate pushing in",
   features: "what tectonics is doing to each place",
   land: "everything above sea level; all sea one blue",
-  volcanism: "volcanic rock: violet where old, orange to white where erupting, hotspots ringed cyan",
+  volcanism:
+    "volcanic rock: violet where old, orange to white where erupting, hotspots ringed cyan",
 };
 
 function Hud({
@@ -76,7 +77,9 @@ function Hud({
             type="button"
             onClick={() => onMap(flat)}
             className={`rounded px-1.5 py-1 transition-colors ${
-              map === flat ? "bg-white/90 text-black" : "bg-white/10 text-white/85 hover:bg-white/20"
+              map === flat
+                ? "bg-white/90 text-black"
+                : "bg-white/10 text-white/85 hover:bg-white/20"
             }`}
           >
             {flat ? "Mercator map" : "Globe"}
@@ -197,10 +200,7 @@ function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
           "volcanic rock",
           tile.volcanicPileMetres < 1 ? "none" : `${Math.round(tile.volcanicPileMetres)} m`,
         ],
-        [
-          "activity",
-          tile.erupting ? "erupting" : tile.volcanicPileMetres < 1 ? "none" : "extinct",
-        ],
+        ["activity", tile.erupting ? "erupting" : tile.volcanicPileMetres < 1 ? "none" : "extinct"],
         ["over a hotspot", tile.hotspot ? "yes" : "no"],
         kind,
       ];
@@ -529,7 +529,7 @@ export default function PlateTectonicsScene() {
         hotspotRate: {
           value: DEFAULT_PARAMS.hotspotRate,
           min: 0,
-          max: 0.5,
+          max: 1.5,
           step: 0.01,
           label: "hotspot strength",
         },

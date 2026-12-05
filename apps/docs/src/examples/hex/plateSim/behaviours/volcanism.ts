@@ -8,9 +8,9 @@ import type { Parcel } from "./parcel";
  *
  * - Fed (by a plume through a vent, or by an arc), the pile grows, slower as
  *   it nears the most that kind of crust can carry.
- * - Unfed, it wears away at its own pace. So a continent that has passed
- *   over a hotspot is left with a fading string of old volcanoes, and a
- *   seamount outlasts the plume that built it but not for ever.
+ * - Unfed, it wears away at the rate its environment allows. Continental
+ *   volcanic fields erode; sea-floor callers limit wear to exposed rock,
+ *   preserving submerged seamounts after the plume has passed.
  * - A pile that is growing is warm: that, with the pile, is how the views
  *   tell an active volcano from an old one.
  *

@@ -106,6 +106,8 @@ Neighbours come from `hexNeighbor`, and cell centres from `hexCenter`, so there 
 
 Each cell holds a column of rock, and three thicknesses are stored for it: continental crust, sediment lying on top, and volcanic rock piled on top, with the age of the plate underneath. Height above sea level is not stored. It is worked out from the column: continental crust floats, so more of it stands higher; bare sea floor lies deeper the older it is; sediment and volcanic rock add what they are. The kind of crust is worked out too. A column with more than about 15 km of continental crust is continent, whether it stands above the sea or not. Anything else is sea floor, and an island is only sea floor with enough volcanic rock on it to break the surface.
 
+Under water, sediment also loads the basement: it sinks by half the submerged pile's thickness. The rock remains in the column. The calculation includes the extra space created by that sinking, and stops counting displacement of water once the pile reaches sea level.
+
 Because nothing can set a height directly, every rule has to say where the rock came from and where it went.
 
 ### Erosion and sediment
@@ -121,6 +123,10 @@ Not everything riding on a sinking plate goes down with it. Half its sediment is
 ### Nothing is lost at a join
 
 Moving crust on a fixed grid loses the part of one continent that another now covers. The simulation measures exactly how much: the GPU adds up the rock before each move and after it, and the difference is handed back, a share at a time, across the belt each collision is squeezing, most of it within a couple of hundred km of the join. Sediment riding on a continent is counted with it. Sediment on sea floor is not, so what goes down a trench is gone: that is the planet's one way of losing rock, against the new crust that volcanic arcs add.
+
+`sim.status()` exposes `owed` and `repaying`, updated by `sim.reorganise(renderer)`. `owed` is the remaining move-pass deficit summed over cell columns; a negative value reveals rock created during movement. `repaying` is the amount returned per step to a fully squeezed collision-belt cell. Both use the simulation's column units, not kilometres or cubic kilometres, and the GPU counters are quantised. Use snapshots for physical-volume comparisons.
+
+Crust spreading uses the same exchange at both ends of every edge. The fold pattern no longer multiplies one cell's gain independently of its neighbour's loss.
 
 ### The same at every level
 
@@ -169,7 +175,9 @@ An island is sea floor whose pile of volcanic rock breaks the surface. It builds
 
 A hotspot is a fixed point in space where the mantle wells up. The plates slide over it. Three things keep its trail from looking like a ruled line. The plume surges and rests, every 8 to 18 million years on a slower swell, so a trail comes in runs with gaps. It is strongest at its middle. And magma only breaks through where the crust lets it, at vents a hundred kilometres or so across that ride with the plate: one volcano builds while it sits over the plume, the plate carries it off, and the next vent along takes over.
 
-Each cell keeps count of the volcanic rock piled on it, and its elevation follows that count. Fed, the pile grows. Unfed, it wears away and the ground comes back down: quickly on a continent, which is left with a fading string of old volcanic fields, and slowly on the sea floor, where a seamount long outlasts the plume that built it. The result at sea is a chain of separate islands and seamounts trailing away from the hotspot, youngest at the hot end, like Hawaii.
+Each cell keeps count of the volcanic rock piled on it, and its elevation follows that count. Fed, the pile grows. Unfed volcanic fields on a continent erode. At sea, waves remove only rock above sea level; the submerged pedestal survives as its plate cools and sinks. This preserves old seamounts instead of erasing the chain by underwater erosion. The scenario measurements below track how closely the resulting chains meet their targets.
+
+The default hotspot supply is one column unit per million years, before the plume's footprint, pulse and vent permeability reduce it. A plate moving at 8 cm/year crosses the 220 km plume in 2.75 million years; the previous 0.12 supply could not build an island from deep sea floor in that time even at its maximum pulse. Magma can now build through sea level without an imposed island-height ceiling. Volcanic heat fades over 9 million years, separately from the 12-million-year cooling signal of newly formed ocean floor. Exposed volcanic islands erode at twice the rate of continental volcanic fields; submerged volcanic rock is retained.
 
 ### Tuning
 
@@ -189,7 +197,7 @@ The `geology` folder changes these while the simulation runs:
 
 ### Ageing
 
-A second pass ages every parcel. Sea floor cools and sinks towards its old-age depth, which is why oceans are deepest far from their ridges. Mountains slump into the land beside them and wear down. Heat fades.
+A second pass ages every parcel. Sea-floor depth follows the [GDH1 plate-cooling model](https://doi.org/10.1038/359123a0): square-root cooling for the first 20 million years, then a finite-plate curve approaching 5,651 m. CPU measurements and GPU rendering use the same curve. Mountains slump into the land beside them and wear down. Heat fades.
 
 ## The plates themselves
 
