@@ -1,7 +1,17 @@
-import { If, cross, dot, float, floor, max, min, select, vec3, vec4 } from "three/tsl";
+import { If, cross, dot, float, floor, max, min, normalize, select, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { elevationOf, isContinent, one, plateRank, restPosition, settledTag, turn } from "../crust";
+import {
+  elevationOf,
+  isContinent,
+  one,
+  packDirection,
+  plateRank,
+  restPosition,
+  settledTag,
+  turn,
+} from "../crust";
 import type { World } from "../world";
+import { shorteningVelocity } from "./transport";
 
 /** A parcel in or beside the cell: where it is now, whose it is, whether it is land. */
 export type Seen = { at: Node; plate: Node; land: Node };
@@ -89,6 +99,10 @@ export function findArrivals(
     If(rest.w.greaterThan(0.5), () => {
       const crust = world.crust.read[0].element(theirSlot).toVar();
       const tag = world.tag.read[0].element(theirSlot).toVar();
+      const shortening = shorteningVelocity(world, crust, tag).mul(world.uniforms.years).toVar();
+      If(dot(shortening, shortening).greaterThan(0), () => {
+        rest.xy.assign(packDirection(normalize(restPosition(rest).add(shortening))));
+      });
       const at = turn(world.plateRotation(rest.w), restPosition(rest)).toVar();
       const land = one(elevationOf(rest, crust, tag).greaterThan(0)).toVar();
       seenAt.assign(at);
@@ -160,7 +174,7 @@ export function findArrivals(
         };
         If(found.lessThan(0.5), take)
           .ElseIf(rest.w.equal(bestRest.w), () => {
-            // Same plate: simply the nearer parcel.
+            // Nearest supplies material coordinates; transport adds the rock.
             If(gap.lessThan(bestGap), take);
           })
           .ElseIf(lift.greaterThan(bestLift), () => {

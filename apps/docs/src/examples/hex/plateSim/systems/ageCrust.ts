@@ -48,10 +48,10 @@ export function createAgeCrust(world: World) {
       // What the plume under this cell gets through this piece of crust.
       const reach = plumeAt(world, center).toVar();
       const plume = reach.mul(ventAt(world, parcel.position)).toVar();
-      const { grain, uplift } = crustRelief(world, parcel);
+      const { grain } = crustRelief(world, parcel);
 
       If(parcel.continent.greaterThan(0.5), () => {
-        shapeContinent(world, parcel, around, plume, uplift, grain);
+        shapeContinent(world, parcel, around, plume, grain);
       }).Else(() => {
         shapeSeaFloor(world, parcel, around, plume, grain);
       });
