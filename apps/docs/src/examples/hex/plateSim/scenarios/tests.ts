@@ -1277,6 +1277,15 @@ const planet: FeatureTest = {
         1.05,
         percent,
       ),
+      // Continents are neither made nor swallowed wholesale: rifts must not
+      // fill with copies of continent, and collisions must not eat it.
+      within(
+        "Area of continental crust against the start",
+        after.continent / before.continent,
+        0.85,
+        1.05,
+        percent,
+      ),
       within("Plates", measured.plates, 6, 20, plain),
       within(
         "Median plate speed",
