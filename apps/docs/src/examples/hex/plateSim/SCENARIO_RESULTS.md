@@ -624,3 +624,70 @@ The frozen `harness-b-checkpoint.js` bundle ran independently of subsequent sour
 | Rock kept: crust and sediment together | 96.0% | 95.0% to 105.0% | pass |
 | Plates | 11 | 6 to 20 | pass |
 | Median plate speed | 2.3 cm/yr | 2.0 cm/yr to 8.0 cm/yr | pass; fixed |
+
+## Conservative transport follow-up: sharp contacts
+
+B-only comparisons load every plateSim source from `6afd52c` except `behaviours/transport.ts`; neither exchange substeps nor rivers participates. The all-column smoothness hybrid scored 24 pass, 15 fail, 2 deferred in 343.09 s. Limiting continental crust and sediment monotonically, while retaining the bounded smooth quadratic option for volcanic piles, restores the sharp-margin checks: 27 pass, 12 fail, 2 deferred in 318.57 s. Andes swallowed floor returns from 83.1% to 90.1%, retained continent area from 95.6% to 98.2%, and its volcanic line is again measurable (176 km width). Transform retains all seven modelled passes. Collision height/root/crust and hotspot island height/continuous length remain mismatches; no completion claim is made.
+
+The selected reconstruction passes the independent ten-Myr, level-6 uniform and converging inventory checks. Maximum relative material error is 6.53e-9; all columns remain nonnegative. Uniform column variation is 2.12e-5. Evidence: `b-contacts-{uniform,converging}-level-6.json`, `b-contacts-level-8.json`, frozen `harness-b-contacts.js` and `build-b-contacts.mjs` under the task evidence directory.
+
+### Contact-limited transport: andes
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The sea floor goes under, not the continent (share of what was swallowed) | 90.1% | 85.0% to 110.0% | pass |
+| A trench runs along the boundary, deeper than the floor beside it | -0 m | 1,500 m to 5,000 m | fail |
+| A narrow shelf off the coast, as on an active margin | 0 km | 5 km to 120 km | fail |
+| Height of the range (averaged along it) | 640 m | 3,000 m to 5,500 m | fail |
+| Width of the range above 1,500 m | 0 km | 150 km to 700 km | fail |
+| Crest stands this far inland of the boundary | 143 km | 100 km to 500 km | pass |
+| Thickest crust under the range | 39 km | 50 km to 75 km | fail |
+| Volcanoes sit this far inland of the boundary | 33 km | 100 km to 400 km | fail |
+| The volcanic line is this wide | 176 km | at most 250 km | pass |
+| Sediment scraped off at the edge is thicker than what arrives by | 3.15× | at least 3.00× | pass |
+| The interior, 1,500 km and more inland, stays low | 300 m | at most 800 m | pass |
+| Area of continent kept | 98.2% | 97.0% to 108.0% | pass |
+| Continental crust kept | 97.8% | 98.0% to 106.0% | fail |
+
+### Contact-limited transport: collision
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor left between the continents | 0 km | at most 44 km | pass |
+| Joins between the two plates across the belt | 1 | 1 to 1 | pass |
+| Continental crust kept, whole planet | 92.7% | 97.0% to 103.0% | fail |
+| Crust kept on the line across the bench | 92.8% | 92.0% to 108.0% | pass |
+| Height of the belt (averaged along it) | 7,130 m | 4,000 m to 6,000 m | fail |
+| Highest single point | 7,210 m | at most 9,000 m | pass |
+| Width of the belt above 2,000 m | 948 km | 300 km to 1500 km | pass |
+| Thickest crust under the belt | 82 km | 55 km to 80 km | fail |
+| The interiors, 1,500 km and more from the join, stay low | 120 m | at most 800 m | pass |
+| The plates slow once the continents meet (closing speed against the start) | 9.8% | at most 60.0% | pass |
+| Sediment shed from the belt, thickest pile | 3,660 m | at least 1,000 m | pass |
+
+### Contact-limited transport: hotspot
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Length of the track against how far the plate travelled | 103.2% | 80.0% to 115.0% | pass |
+| Separate volcanoes along the track | 5 | at least 5 | pass |
+| Longest unbroken stretch of volcano | 507 km | at most 400 km | fail |
+| Width of the track | 176 km | at most 300 km | pass |
+| Eruptions reach no farther from the plume than | 282 km | at most 400 km | pass |
+| Height of the island over the plume | -730 m | 500 m to 4,500 m | fail |
+| The old end of the chain is lower: pile there against the young end | 62.5% | at most 80.0% | pass |
+| No island is left more than 1,500 km down the track | 0 km | at most 0 km | pass |
+| A flood of lava where the plume first arrived | not measurable | Plumes here have no beginning: no plume head, so no plateau at the old end of a track | not modelled |
+
+### Contact-limited transport: transform
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The two halves are out of line by | 1456 km | 1350 km to 1650 km | pass |
+| Area of continent kept | 101.2% | 98.0% to 102.0% | pass |
+| Continental crust kept | 98.8% | 98.0% to 102.0% | pass |
+| Highest ground within 300 km of the fault | 1,070 m | at most 1,200 m | pass |
+| Sea let in along the fault | 0.0% | at most 5.0% | pass |
+| The fault strays from its line by | 30 km | at most 44 km | pass |
+| Volcanic rock made, thickest | 0 m | at most 50 m | pass |
+| Basins and ranges where the fault bends | not measurable | A fault here is the edge between cells; it has no bends of its own to pull apart or press together | not modelled |

@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-05T22:45:47Z
+updated_at: 2026-12-05T23:02:10Z
 ---
+
 
 
 
@@ -46,3 +47,6 @@ Conservation checkpoint committed as 6afd52cc3dacd95a61cff60fea7606aac8504785; i
 C implementation is prepared but unvalidated on GPU: one maximum-crust word in the existing counter buffer chooses an odd number of exchange-only substeps, replacing the three fixed exchange caps. Existing buffers are reused, physical aging runs once, advance is awaited, and reset/disposal generations cancel obsolete readbacks. Typecheck and lint pass. Pending: targeted features, conservation, level agreement and before/after level-9 frame cost.
 
 D drainage graph is implemented but not wired into erosion. Actual erosion-fixture checks at levels8/9 have no cycles, conserve catchment area, and route 50.047%/50.005% west. Level9 graph uses80.9MB, builds in124ms, and warmed routing takes15–49ms on Node24 (CPU-only, while the SwiftShader suite runs). Browser transfer/full erosion costs remain to be measured. Benchmark sources/results remain in the task evidence directory.
+
+
+B follow-up selected monotone continental/sediment contacts and a bounded hybrid for smooth volcanic piles after isolated comparison: affected tests 27 pass/12 fail/2 deferred; both uniform/converging inventories pass below 6.53e-9 error. All margin regressions caused by quadratic continental reconstruction are recovered. Collision and hotspot mismatches remain. C frozen source is now measuring the L9 before/after cost. D river prototype conserves material below 5e-9 in CPU L8/L9 experiments; integration and scenario verification remain pending.
