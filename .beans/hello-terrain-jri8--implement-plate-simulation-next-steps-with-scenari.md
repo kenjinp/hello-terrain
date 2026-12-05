@@ -5,8 +5,10 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-05T22:18:06Z
+updated_at: 2026-12-05T22:45:47Z
 ---
+
+
 
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -37,3 +39,10 @@ Firstmate inbox 001 resolves the conservation block and directs independent iter
 
 
 Isolated B comparisons identify and correct continental ownership and a scalar-condition slope-limiter bug. Ownership-only subduction improves from 39.1% to 102.8% expected with conserved continental rock. Independent volcanic peak retention improves from 4.5% to 22.1%, then 29.5% with bounded quadratic reconstruction; volume and nonnegativity checks pass. Transform now passes all seven modelled checks. Hotspot island height/continuous length, collision height/root and Andes crust retention still mismatch. Experiments and exact measurements are recorded in SCENARIO_RESULTS.md; next capture the full conservative checkpoint and continue independent exchange-substep work. B and the feature are not marked complete.
+
+
+Conservation checkpoint committed as 6afd52cc3dacd95a61cff60fea7606aac8504785; its frozen full level-8 after-suite completed with 60 pass,44 fail,4 deferred in1385.71seconds, versus65/39/4 before B. Every result and regression is recorded in SCENARIO_RESULTS.md. It is a checkpoint, not a claim that B meets feature targets. Plain quadratic reconstruction regresses sharp continental margins in that full suite; a dimensionless smoothness/face-bound limiter is prepared as a separate B-only bundle for the next comparison. A cyclic-neighbour geometry optimization failed invariants and was rejected completely.
+
+C implementation is prepared but unvalidated on GPU: one maximum-crust word in the existing counter buffer chooses an odd number of exchange-only substeps, replacing the three fixed exchange caps. Existing buffers are reused, physical aging runs once, advance is awaited, and reset/disposal generations cancel obsolete readbacks. Typecheck and lint pass. Pending: targeted features, conservation, level agreement and before/after level-9 frame cost.
+
+D drainage graph is implemented but not wired into erosion. Actual erosion-fixture checks at levels8/9 have no cycles, conserve catchment area, and route 50.047%/50.005% west. Level9 graph uses80.9MB, builds in124ms, and warmed routing takes15–49ms on Node24 (CPU-only, while the SwiftShader suite runs). Browser transfer/full erosion costs remain to be measured. Benchmark sources/results remain in the task evidence directory.
