@@ -52,28 +52,39 @@ export function dock(world: World, center: Node, arrival: Arrival) {
       const outnumbered = theirs
         .greaterThan(mine)
         .or(theirs.equal(mine).and(plateRank(otherPlate).greaterThan(plateRank(myPlate))));
-      If(closing.greaterThan(0.05).and(theirs.greaterThan(1.5)).and(outnumbered), () => {
-        const otherRotation = world.plateRotation(otherPlate);
-        // A real landmass arriving counts as a collision front (see
-        // `plates/forces.ts`); an island or a sliver does not.
-        If(mine.greaterThan(2.5), () => {
-          atomicAdd(world.counters.node.element(world.counterRow(myPlate)), uint(1));
-          atomicAdd(world.counters.node.element(world.counterRow(otherPlate)), uint(1));
-        });
-        // Same place, new plate: the rest position is worked out afresh.
-        arrival.rest.assign(
-          packRest(turnBack(otherRotation, arrival.at), arrival.rest.z, otherPlate),
-        );
-        // The join is squeezed like any other collision.
-        arrival.crust.y.assign(max(arrival.crust.y, clamp(closing, 0, 1)));
-        arrival.tag.assign(
-          vec4(
-            CAUSE_COLLISION + 0.5,
-            packPush(turnBack(otherRotation, facing.div(max(length(facing), 1e-6)))),
-            arrival.tag.w,
-          ),
-        );
-      });
+      // Land riding over the other plate stays where it is: it is the other
+      // plate's land that is being carried in underneath, and that is
+      // scraped off onto this one (see `subduction.ts`), not the reverse.
+      const ridingOver = arrival.under.greaterThan(0.5).and(arrival.underPlate.equal(otherPlate));
+      If(
+        closing
+          .greaterThan(0.05)
+          .and(theirs.greaterThan(1.5))
+          .and(outnumbered)
+          .and(ridingOver.not()),
+        () => {
+          const otherRotation = world.plateRotation(otherPlate);
+          // A real landmass arriving counts as a collision front (see
+          // `plates/forces.ts`); an island or a sliver does not.
+          If(mine.greaterThan(2.5), () => {
+            atomicAdd(world.counters.node.element(world.counterRow(myPlate)), uint(1));
+            atomicAdd(world.counters.node.element(world.counterRow(otherPlate)), uint(1));
+          });
+          // Same place, new plate: the rest position is worked out afresh.
+          arrival.rest.assign(
+            packRest(turnBack(otherRotation, arrival.at), arrival.rest.z, otherPlate),
+          );
+          // The join is squeezed like any other collision.
+          arrival.crust.y.assign(max(arrival.crust.y, clamp(closing, 0, 1)));
+          arrival.tag.assign(
+            vec4(
+              CAUSE_COLLISION + 0.5,
+              packPush(turnBack(otherRotation, facing.div(max(length(facing), 1e-6)))),
+              arrival.tag.w,
+            ),
+          );
+        },
+      );
     });
   });
 }
