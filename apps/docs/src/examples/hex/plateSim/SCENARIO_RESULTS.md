@@ -771,3 +771,18 @@ Frozen C bundle SHA-256: `a51f2c7309457cfc54c1214d0c5a1579450a1a03026c1750e036ef
 | Sea floor under a continent: thickest crust | 38 at level 8, 38 at level 7 (0% apart) | within 15% | pass |
 | An old range wears down: share of height left | 0.23 at level 8, 0.23 at level 7 (2% apart) | within 15% | pass |
 | An old range wears down: width against the start | 5.86 at level 8, 5.86 at level 7 (0% apart) | within 15% | pass |
+
+## Measurement correction: reversed margin profiles
+
+The rift judge walks the east margin from the interior towards the sea, in descending x. `lengthOf` previously added signed endpoint differences, reporting negative widths (D measured −44 km on that side). Physical length now uses the absolute endpoint difference. The 50–400 km stretched-crust target, fixture and sampled columns are unchanged. Two executable regression checks reproduce the old failure and pass with the correction: `pnpm --filter docs test`. Docs uses the workspace's existing Vitest4.0.17 resolution.
+
+Re-evaluating the saved rift sections gives the following widths; original JSON and original tables above remain unchanged as historical measurements. This correction affects only the reversed rift-margin width in these suites.
+
+| Saved run | West km | East km | Existing target | Corrected result |
+|---|---:|---:|---|---|
+| Baseline | 110.276 | 22.055 | 50–400 km each | fail |
+| Before B | 110.276 | 22.055 | 50–400 km each | fail |
+| After B checkpoint | 88.221 | 66.166 | 50–400 km each | pass |
+| D river checkpoint | 66.166 | 88.221 | 50–400 km each | pass |
+
+The corrected after-B aggregate would therefore be61pass/43fail/4deferred. Final runs use the corrected physical-length calculation.
