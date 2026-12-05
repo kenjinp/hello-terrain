@@ -2,9 +2,7 @@ import { If, cross, dot, float, length, max, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { packRest, turnBack } from "../crust";
 import type { World } from "../world";
-import { COUNTER_CRUST_MOVED } from "../constants";
 import { type Arrival, facingFrom } from "./arrivals";
-import { countCrust } from "./plateForces";
 
 /** A gap counts as opening when the plates part at more than this share of their speed past each other. */
 const OPENING_SHARE = 0.3;
@@ -46,7 +44,6 @@ export function fillGap(world: World, slot: Node, center: Node, home: Node, arri
     .and(arrival.pressed.lessThan(PRESSED));
   If(parting.not().and(arrival.nearestGap.lessThan(1e8)), () => {
     world.crust.write[1].element(slot).assign(arrival.nearestCrust);
-    countCrust(world, max(home, 1), arrival.nearestCrust.x, COUNTER_CRUST_MOVED);
   }).Else(() => {
     // No continental crust, unsqueezed, hot, age zero.
     world.crust.write[1].element(slot).assign(vec4(0, 0, 1, 0));

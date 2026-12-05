@@ -1,6 +1,7 @@
 import {
   abs,
   cross,
+  dot,
   exp,
   float,
   floor,
@@ -54,9 +55,8 @@ export const CAUSE_UNDER_CONTINENT = 2;
 export const CAUSE_UNDER_SEA_FLOOR = 3;
 
 /**
- * A direction as two numbers and back (the octahedral map). The rest
- * position never changes once a parcel exists, so nothing is lost by
- * packing it; it frees the number the sediment is kept in.
+ * A direction as two numbers and back (the octahedral map). Packing the
+ * material coordinate frees the number the sediment is kept in.
  */
 export const packDirection = (direction: Node) => {
   const d = vec3(direction).toVar();
@@ -160,19 +160,17 @@ export const kindFrom = (continent: Node, elevation: Node) =>
 export const settledTag = (tag: Node) => vec4(floor(tag.x), tag.yzw);
 
 /**
- * A push direction as two numbers. Folds look the same pushed from either
- * side, so only the line matters: the direction is stored pointing up
- * (z >= 0) and z is left out. (0, 0) means no push.
+ * A signed push direction as two numbers. Shortening needs its direction,
+ * including the southern hemisphere. (0, 0) remains the no-push sentinel.
  */
 export const packPush = (direction: Node) => {
   const d = vec3(direction).toVar();
-  const up = select(d.z.lessThan(0), d.negate(), d).toVar();
-  const flat = abs(up.x).add(abs(up.y)).lessThan(1e-3);
-  return vec2(select(flat, float(1e-3), up.x), up.y);
+  const packed = packDirection(select(dot(d, d).greaterThan(1e-12), d, vec3(0, 0, 1))).toVar();
+  const polar = abs(packed.x).add(abs(packed.y)).lessThan(1e-3);
+  return vec2(select(polar, float(1e-3), packed.x), packed.y);
 };
 export const hasPush = (tag: Node) => abs(tag.y).add(abs(tag.z)).greaterThan(5e-4);
-export const unpackPush = (tag: Node) =>
-  vec3(tag.y, tag.z, sqrt(max(float(1).sub(tag.y.mul(tag.y)).sub(tag.z.mul(tag.z)), 0)));
+export const unpackPush = (tag: Node) => unpackDirection(tag.yz);
 
 /**
  * Which plate is the upper one where two of the same kind meet. Decided per

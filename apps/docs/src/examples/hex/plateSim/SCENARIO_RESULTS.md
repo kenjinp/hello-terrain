@@ -414,3 +414,24 @@ Full level-8 suite, after the sea-floor changes and both small fixes: **65 pass,
 | planet | -1110.590786 | 0.000000 |
 
 Validation: docs typecheck passes. Explicit-file lint passes on all 45 existing plate-simulation TypeScript files. Cooling/load numerical checks cover monotonic sinking, the old-age limit, the young/old curve join, negative-age handling, submerged loading, emergent sediment and filling to sea level.
+
+
+## Conservative transport: isolated diagnostics
+
+These diagnostics disable erosion, spreading, shortening and magma. Each uses the same level-8 grid and a 40 Myr duration. They separate changes to plate ownership from numerical spreading of volcanic columns; they are additional invariants, not replacements for any feature target.
+
+| Movement implementation | Volcanic peak retained | Gaussian width at end | Volume change at end | Subducted floor / expected | Continental rock retained |
+|---|---:|---:|---:|---:|---:|
+| Pre-B nearest parcel | 95.2% | 55.1 km | −1.69% (up to +8.61% during run) | 97.0% | 100.532% |
+| Conservative edges, initial limiter | 4.5% | 286.4 km | −0.000006% | 39.1% | 100.000% |
+| Correct continental donor ownership, otherwise same | — | — | — | 102.8% | 100.000% |
+| Limiter applied independently to each column | 22.1% | 106.2 km | −0.000002% | — | — |
+| Bounded quadratic reconstruction | 29.5% | 100.2 km | −0.000003% | — | — |
+
+The original peak has Gaussian sigma 55 km and amplitude 4,800 m. It rides eastward at 8 cm/yr, with snapshots every 10 Myr; peak retention compares against the analytic peak sampled at the destination grid. The ownership run uses the Andes setup with all rock-changing rates off. `runTransportDiagnostics(8, "peak", label)` and `runTransportDiagnostics(8, "ownership", label)` reproduce these additional checks in the task harness.
+
+Two specific errors were isolated. Continental material arriving in an ocean-owned cell could retain the ocean plate identity and create a false collision boundary; ownership now follows the largest arriving continental contribution when that cell becomes continent. Also, TSL `select` creates a scalar branch: using a vector condition made the volcanic slope limiter depend on the continental column, which is zero on sea floor. The per-column comparison established that error before trying the quadratic reconstruction.
+
+The finite-volume edge flux uses the difference in the rigid-rotation stream function at shared face vertices. On all 262,146 level-8 cells, the CPU geometry check gives a maximum rigid-flow divergence residual of 1.42e−13 per Myr; the flat-hex approximation had a maximum residual of 0.578 per Myr. A separate uniform-column GPU run at level 6 preserves uniformity to 2.13e−5 relative error and all three total columns to 4.28e−9 or better. A converging two-continent run retains each column to 2.41e−9 or better, without negative columns.
+
+Numerical diffusion remains measurable and is not claimed to be solved. The quadratic hotspot run retains five separate volcanoes and the correct track length, but its active island is −410 m (target 500–4,500 m) and its longest continuous volcanic stretch is 463 km (target at most 400 km). The transform passes all seven modelled checks: displacement 1,389 km, area 100.4%, crust 98.6%, highest ground 970 m. The combined ownership/linear-limiter run also exposes collision height/root regressions (7,100 m / 82 km) and an Andes crust-retention mismatch (97.8%). These remain open while exchange substeps and the remaining physical rules are implemented; no threshold has changed.

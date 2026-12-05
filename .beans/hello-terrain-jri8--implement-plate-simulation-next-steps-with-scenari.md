@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-05T19:02:15Z
+updated_at: 2026-12-05T22:18:06Z
 ---
+
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
 
@@ -28,4 +29,11 @@ Isolated worktree verified. Base head recorded in task evidence directory. Depen
 
 Baseline reproduced at 718db8004cd5cf65a3bae453edf199669e5b6985: 62 pass, 42 fail, 4 deferred, 598.84 seconds total on Chrome 145 SwiftShader. Full JSON, environment and reproducible harness are in /home/kenny/projects/firstmate/data/terrain-plate-scenarios/.
 
-A implementation is in progress. Level-8 hotspot improved from 4 pass / 4 fail to 8 pass / 0 fail; plume-head check remains deferred. Collision retains 9 passing checks after the spreading correction (belt 5,700 m; width 1,235 km). GDH1 cooling, sediment loading and submerged volcanic preservation are implemented. Margin subsidence currently regressed from 65.8% to 10.0% because its old pass was cooling rather than new sediment loading; the pile remains unchanged at 300 m. River/deposition work must resolve it before delivery. Planet depth remains outside target (5,470 m). Same-parameter level-9 hotspot run is in progress.
+A implementation is in progress. Level-8 hotspot improved from 4 pass / 4 fail to 8 pass / 0 fail; plume-head check remains deferred. Collision retains 9 passing checks after the spreading correction (belt 5,700 m; width 1,235 km). GDH1 cooling, sediment loading and submerged volcanic preservation are implemented. Margin subsidence currently regressed from 65.8% to 10.0% because its old pass was cooling rather than new sediment loading; the pile remains unchanged at 300 m. River/deposition work must resolve it before delivery. Planet depth remains outside target (5,470 m). Same-parameter level-9 hotspot run passed all eight modelled checks (199.74 s). Full pre-conservation suite: 65 pass, 39 fail, 4 deferred (596.03 s), recorded in SCENARIO_RESULTS.md and committed at b51acc33433a269ad63f684ced84ed319a2e9465.
+
+B is blocked after repeated feature regressions despite passing mass-conservation invariants. The uncommitted spherical transport experiment preserves all nine collision passes and adds the sediment pass, but regresses hotspot peaks, transform displacement/area, and subduction ownership/continental retention. Stopped for Firstmate under launch rule 5. Full evidence and reproduction: /home/kenny/projects/firstmate/data/terrain-plate-scenarios/blocked.txt. B is not committed; C–F and final validation/publication remain outstanding.
+
+Firstmate inbox 001 resolves the conservation block and directs independent iteration through A–F, validation and direct push. Resumed with isolated ownership and rotating-peak comparisons against the committed pre-B source; existing feature thresholds remain unchanged.
+
+
+Isolated B comparisons identify and correct continental ownership and a scalar-condition slope-limiter bug. Ownership-only subduction improves from 39.1% to 102.8% expected with conserved continental rock. Independent volcanic peak retention improves from 4.5% to 22.1%, then 29.5% with bounded quadratic reconstruction; volume and nonnegativity checks pass. Transform now passes all seven modelled checks. Hotspot island height/continuous length, collision height/root and Andes crust retention still mismatch. Experiments and exact measurements are recorded in SCENARIO_RESULTS.md; next capture the full conservative checkpoint and continue independent exchange-substep work. B and the feature are not marked complete.
