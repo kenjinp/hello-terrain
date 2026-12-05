@@ -1,5 +1,4 @@
 import type { Clock } from "../types";
-import type { World } from "../world";
 import type { Census } from "./census";
 
 /** The most crust a cell of collision belt is handed back in one step. */
@@ -27,13 +26,27 @@ const MOST_PER_STEP = 0.05;
  * what goes down a trench is gone, which is the planet's one way of losing
  * rock, against the new crust that volcanic arcs add.
  */
-export function settleLedger(world: World, census: Census, clock: Clock, stepped: number) {
-  clock.owed += (census.crustSettled - census.crustMoved) * stepped;
-  clock.owed -= clock.repaying * census.joins * stepped;
-  // Pay a third of what is owed over about as many steps again, spread over
-  // the belt there is now.
-  const due = census.joins * Math.max(stepped, 1) * 3;
-  clock.repaying =
-    clock.owed > 0 && census.joins >= 1 ? Math.min(clock.owed / due, MOST_PER_STEP) : 0;
-  world.uniforms.repay.value = clock.repaying;
+export function settleLedger(census: Census, clock: Clock, stepped: number) {
+  // Each plate keeps its own account, so crust lost in one collision is
+  // handed back in that collision and not in another across the planet.
+  let counted = 0;
+  for (const { plate, crustLost, joins } of census.counts) {
+    plate.owed = (plate.owed ?? 0) + crustLost * stepped - (plate.repaying ?? 0) * joins * stepped;
+    counted += crustLost;
+  }
+  // What plates that no longer exist lost is shared among the rest.
+  const orphaned =
+    ((census.crustSettled - census.crustMoved - counted) * stepped) /
+    Math.max(census.counts.length, 1);
+  clock.owed = 0;
+  clock.repaying = 0;
+  for (const { plate, joins } of census.counts) {
+    plate.owed = (plate.owed ?? 0) + orphaned;
+    // Pay a third of what is owed over about as many steps again, spread
+    // over the belt the plate has now.
+    const due = joins * Math.max(stepped, 1) * 3;
+    plate.repaying = plate.owed > 0 && joins >= 1 ? Math.min(plate.owed / due, MOST_PER_STEP) : 0;
+    clock.owed += plate.owed;
+    clock.repaying = Math.max(clock.repaying, plate.repaying);
+  }
 }

@@ -1,6 +1,6 @@
 import { hexCellCount } from "@hello-terrain/hex";
 import { hexCanonical, hexCellsEqual, hexNeighbor } from "@hello-terrain/hex/tsl";
-import { Fn, If, instanceIndex, int, ivec2, storage, uint, uniform } from "three/tsl";
+import { Fn, If, instanceIndex, int, ivec2, storage, uint, uniform, uniformArray } from "three/tsl";
 import { StorageBufferAttribute, Vector3 } from "three/webgpu";
 import type { Node } from "three/webgpu";
 import { createHexJitter } from "../hexJitter";
@@ -75,6 +75,10 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
   const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
+  const repayByPlate = uniformArray(
+    Array.from({ length: PLATE_SIM_MAX_PLATES }, () => 0),
+    "float",
+  );
   const counters = storage(
     counterAttribute,
     "uint",
@@ -147,6 +151,8 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       arcRate: uniform(DEFAULT_PARAMS.arcRate),
       erosionRate: uniform(DEFAULT_PARAMS.erosionRate),
       hotspotRate: uniform(DEFAULT_PARAMS.hotspotRate),
+      /** Sediment laid each step on a cell of coast with room for it (`plates/rivers.ts`). */
+      riverDrop: uniform(0),
       shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.shelfWidthKm)),
       landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
       view: uniform(0, "int"),
@@ -154,7 +160,6 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       /** Slot of the tile under the pointer, or -1. */
       hoverSlot: uniform(-1, "int"),
       /** Continental crust handed back to each cell of a join each step (see `plates/ledger.ts`). */
-      repay: uniform(0),
       splitFrom: uniform(0),
       splitTo: uniform(0),
       splitNormal: uniform(new Vector3(0, 0, 1)),
@@ -174,6 +179,13 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     plateRank: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).w,
     /** The load a plate puts on its collisions, as a turning force per length of contact. */
     plateLoad: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(2))).xyz,
+    /**
+     * Crust handed back each step to a unit of each plate's collision belt
+     * (`plates/ledger.ts`). A uniform, not part of the plates' buffer: the
+     * ageing pass reads it and has no storage buffer to spare.
+     */
+    repayByPlate,
+    plateRepay: (plate: Node) => repayByPlate.element(int(plate).sub(1)),
     /** Where a plate's running totals start in the counters. */
     counterRow: (plate: Node) => uint(plate.sub(1)).mul(uint(COUNTERS_PER_PLATE)),
 

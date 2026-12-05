@@ -108,9 +108,6 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
       If(cut.greaterThan(0).and(mineErodes), () => {
         eroded.addAssign(cut.mul(wear));
       });
-      If(cut.lessThan(0).and(isContinent(theirCrust)), () => {
-        silting.addAssign(cut.negate().mul(wear));
-      });
       // Sediment: down any slope steeper than it rests at, and never more
       // than a sixth of what is there, so six neighbours cannot overdraw it.
       // Rivers carry it across land on a tenth of the slope it holds under

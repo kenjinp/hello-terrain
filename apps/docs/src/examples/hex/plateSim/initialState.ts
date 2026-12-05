@@ -124,8 +124,13 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   clock.stepsAtLastRead = 0;
   clock.lastBalance = 0;
   clock.owed = 0;
+  clock.riverOwed = 0;
+  world.uniforms.riverDrop.value = 0;
   clock.repaying = 0;
-  world.uniforms.repay.value = 0;
+  for (const plate of plates) {
+    plate.owed = 0;
+    plate.repaying = 0;
+  }
   clock.nextSplit = 60 + dice.next() * 80;
   clock.nextTurn = 30 + dice.next() * 40;
 

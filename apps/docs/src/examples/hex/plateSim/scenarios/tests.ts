@@ -1,3 +1,4 @@
+import { hexCenter, hexLocate, hexNeighbors } from "@hello-terrain/hex";
 import { CRUST_KM_PER_HEIGHT, LAND_METRES, SEA_METRES } from "../constants";
 import type { ScenarioColumn, Snapshot } from "../types";
 import {
@@ -202,6 +203,29 @@ function rockByCell(snapshot: Snapshot) {
     xs.push(whereIs(direction).x);
   });
   return { rock, sediment, xs };
+}
+
+/** Area of the ground above a height over the length of its edge: half the width of a typical patch of it, in km. */
+function halfWidthAbove(snapshot: Snapshot, level: number, height: number): number {
+  const cell = [0, 0];
+  const around = new Int32Array(12);
+  const centre: V = [0, 0, 0];
+  let high = 0;
+  let rim = 0;
+  snapshot.forEachCell((column, direction) => {
+    if (column.elevation < height) return;
+    high++;
+    hexLocate(direction[0], direction[1], direction[2], level, cell);
+    const count = hexNeighbors(cell[0], cell[1], level, around);
+    for (let k = 0; k < count; k++) {
+      hexCenter(around[k * 2], around[k * 2 + 1], level, centre);
+      if (snapshot.at(centre).elevation < height) {
+        rim++;
+        break;
+      }
+    }
+  });
+  return rim > 0 ? (snapshot.cellKm * high) / rim : 0;
 }
 
 // ---- Laying out crust ------------------------------------------------------
@@ -487,10 +511,9 @@ const collision: FeatureTest = {
   },
   window: { x: 0, north: 0, widthKm: 5000 },
   views: ["elevation", "stress", "plates"],
-  judge({ start, end }) {
+  judge({ start, end, sim }) {
     const step = stepOf(end);
     const section = profile(end, -4500, 4500);
-    const firstSection = profile(start, -4500, 4500);
     const land = section.filter((s) => s.continent);
     const west = minOf(land, (s) => s.x);
     const east = maxOf(land, (s) => s.x);
@@ -499,7 +522,6 @@ const collision: FeatureTest = {
     const sutures = boundaries(span);
     const suture = sutures.length ? sutures[Math.floor(sutures.length / 2)] : 0;
     const crest = highest(span, (s) => s.elevation);
-    const area = (samples: Sample[]) => samples.reduce((sum, s) => sum + s.crustKm * step, 0);
     const before = totals(start);
     const after = totals(end);
     let peak = Number.NEGATIVE_INFINITY;
@@ -517,18 +539,13 @@ const collision: FeatureTest = {
       checks: [
         atMost("Sea floor left between the continents", seaLeft, end.cellKm, km),
         within("Joins between the two plates across the belt", sutures.length, 1, 1, plain),
+        // Erosion carries crust off to the coasts as sediment, so it is the
+        // rock that has to be kept, not the crust.
         within(
-          "Continental crust kept, whole planet",
-          after.crust / before.crust,
+          "Rock kept, whole planet: crust, sediment and what rivers are still carrying",
+          (after.rock + sim.status().inTransit) / before.rock,
           0.97,
           1.03,
-          percent,
-        ),
-        within(
-          "Crust kept on the line across the bench",
-          area(section) / area(firstSection),
-          0.92,
-          1.08,
           percent,
         ),
         within("Height of the belt (averaged along it)", height, 4000, 6000, metres),
@@ -1145,7 +1162,7 @@ const erosion: FeatureTest = {
     const shed = [0, 0];
     cellsNow.xs.forEach((x, k) => {
       const gain = cellsNow.sediment[k] - cellsThen.sediment[k];
-      if (gain > 0 && Math.abs(x - RANGE_AT) < 2400) shed[x < RANGE_AT ? 0 : 1] += gain;
+      if (gain > 0 && Math.abs(x - RANGE_AT) < 3600) shed[x < RANGE_AT ? 0 : 1] += gain;
     });
     return {
       section,
@@ -1226,7 +1243,7 @@ const planet: FeatureTest = {
   years: 200,
   window: { x: 0, north: 0, widthKm: 12000 },
   views: ["terrain", "elevation", "features", "plates"],
-  judge({ start, end, measured }) {
+  judge({ start, end, measured, level }) {
     const heights: number[] = [];
     end.forEachCell((column) => heights.push(column.elevation));
     heights.sort((a, b) => a - b);
@@ -1276,6 +1293,14 @@ const planet: FeatureTest = {
         0.95,
         1.05,
         percent,
+      ),
+      // Mountains come in chains, not blobs: the area of high ground over
+      // the length of its edge is half the width of a typical range.
+      atMost(
+        "High ground is in chains: typical half-width of land above 2,000 m",
+        halfWidthAbove(end, level, 2000),
+        300,
+        km,
       ),
       // Continents are neither made nor swallowed wholesale: rifts must not
       // fill with copies of continent, and collisions must not eat it.

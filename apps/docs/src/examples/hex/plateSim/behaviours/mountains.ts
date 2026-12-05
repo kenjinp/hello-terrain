@@ -1,4 +1,4 @@
-import { atomicAdd, float, floor, max, min, pow, smoothstep, uint } from "three/tsl";
+import { atomicAdd, clamp, float, floor, max, min, pow, smoothstep, uint } from "three/tsl";
 import type { Node } from "three/webgpu";
 import {
   COUNTER_JOINS,
@@ -13,6 +13,9 @@ import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
 import { erupt } from "./volcanism";
+
+/** The height crust can be stacked to before it gives way, as a height: about 5,500 m. */
+const STRONGEST = 0.85;
 
 /**
  * Mountains: what happens to continental crust.
@@ -57,14 +60,22 @@ export function shapeContinent(
       .mul(min(years.mul(mountainRate), 1))
       .mul(overSlab),
   );
-  // Collision. The crust two colliding continents lose where they overlap
-  // is handed back here (see `plates/ledger.ts`), across the belt being
-  // squeezed by the collision and most of all nearest the join (as the
-  // fourth power of the squeeze, which halves about every 150 km). Squeeze
-  // reaches a set distance inland whatever the size of a cell, so the belt
-  // is as wide in km at every level of the grid.
-  const belt = one(cause.equal(CAUSE_COLLISION)).mul(pow(squeeze, 4)).toVar();
-  continental.addAssign(belt.mul(world.uniforms.repay));
+  // Collision. The crust a plate loses where it overlaps another is handed
+  // back to it here (see `plates/ledger.ts`), in the belt its collisions
+  // are squeezing and sharply nearest the join: as the eighth power of the
+  // squeeze, which halves about every 75 km. So a collision first builds a
+  // narrow chain along the join. It widens into a plateau only once it is
+  // too high to hold itself up and spreads (`surroundings.ts`). Squeeze
+  // reaches a set distance inland whatever the size of a cell, so the
+  // chain is as wide in km at every level of the grid.
+  //
+  // Crust can only be stacked so high before it gives way: a cell that
+  // already stands near that limit takes no more, so what is still owed
+  // goes to the lower ground beside it and the belt grows outward instead
+  // of upward. That is how a long collision turns a chain into a plateau.
+  const room = clamp(float(STRONGEST).sub(height()).div(0.15), 0, 1);
+  const belt = one(cause.equal(CAUSE_COLLISION)).mul(pow(squeeze, 8)).mul(room).toVar();
+  continental.addAssign(belt.mul(world.plateRepay(parcel.plate)));
   atomicAdd(
     world.counters.node.element(world.counterRow(parcel.plate).add(uint(COUNTER_JOINS))),
     uint(belt.mul(JOIN_SCALE).add(0.5)),
