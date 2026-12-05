@@ -1,9 +1,22 @@
 import { hexCanonical, hexCenter } from "@hello-terrain/hex";
-import { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, SEA_LEVEL_CRUST } from "./constants";
+import {
+  CRUST_KM_PER_HEIGHT,
+  LAND_METRES,
+  PLATE_SIM_MAX_HOTSPOTS,
+  PLATE_SIM_MAX_PLATES,
+  SEA_LEVEL_CRUST,
+} from "./constants";
 import { packDirectionCpu } from "./crust";
 import { newFlow, uploadPlates } from "./plates/motion";
 import { createNoise, mulberry32, randomDirection } from "./random";
-import type { Clock, Dice, Plate, PlateSimOptions, PlateSimParams } from "./types";
+import type {
+  Clock,
+  Dice,
+  Plate,
+  PlateSimOptions,
+  PlateSimParams,
+  ScenarioSetup,
+} from "./types";
 import type { World } from "./world";
 
 /**
@@ -102,8 +115,15 @@ export function layOutPlanet(
     world.hotspots.data.set([...randomDirection(dice), h < params.hotspots ? 2 : 0], h * 4);
   }
 
-  world.counters.data.fill(0);
   world.tag.data.fill(0);
+  clock.landShare = options.land;
+  clock.dynamics = { forces: true, mantle: true, rifting: true };
+  startClock(world, plates, clock, dice);
+}
+
+/** Everything a new planet starts from zero, however it was laid out. */
+function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
+  world.counters.data.fill(0);
   clock.lastCounters.fill(0);
   clock.time = 0;
   clock.steps = 0;
@@ -112,7 +132,6 @@ export function layOutPlanet(
   clock.owed = 0;
   clock.repaying = 0;
   world.uniforms.repay.value = 0;
-  clock.landShare = options.land;
   clock.nextSplit = 60 + dice.next() * 80;
   clock.nextTurn = 30 + dice.next() * 40;
 
@@ -122,4 +141,79 @@ export function layOutPlanet(
   world.hotspots.attribute.needsUpdate = true;
   world.counters.attribute.needsUpdate = true;
   uploadPlates(world, plates);
+}
+
+/**
+ * Lay out a planet by hand, to look at one thing in isolation: the scenario
+ * says which plate and what crust is at every cell, how each plate turns,
+ * and where the hotspots are. Returns how many hotspots it lit.
+ */
+export function layOutScenario(
+  world: World,
+  setup: ScenarioSetup,
+  plates: Plate[],
+  clock: Clock,
+  dice: Dice,
+): number {
+  const { level, n, width, slotCount } = world;
+  dice.next = mulberry32(1);
+  plates.length = 0;
+  for (const { spin } of setup.plates) {
+    plates.push({
+      active: true,
+      rotation: [0, 0, 0, 1],
+      anchor: [0, 0, 1],
+      spin: [...spin],
+      load: [0, 0, 0],
+      // With forces on, a plate is driven towards the spin it was given.
+      flow: [...spin],
+      flowTarget: [...spin],
+      strain: 0,
+    });
+  }
+  world.rest.data.fill(0);
+  world.crust.data.fill(0);
+  world.tag.data.fill(0);
+  const center: [number, number, number] = [0, 0, 0];
+  const cell = [0, 0];
+  let land = 0;
+  let cells = 0;
+  for (let slot = 0; slot < slotCount; slot++) {
+    const i = (slot % width) - n;
+    const j = Math.floor(slot / width) - n;
+    hexCanonical(i, j, level, cell);
+    if (cell[0] !== i || cell[1] !== j) continue;
+    hexCenter(i, j, level, center);
+    const column = setup.paint(center);
+    const continental =
+      column.crustKm !== undefined
+        ? column.crustKm / CRUST_KM_PER_HEIGHT
+        : column.height === undefined
+          ? 0
+          : SEA_LEVEL_CRUST + column.height / LAND_METRES;
+    world.rest.data.set(
+      [
+        ...packDirectionCpu(center[0], center[1], center[2]),
+        (column.sediment ?? 0) / LAND_METRES,
+        Math.min(Math.max(Math.floor(column.plate), 0), plates.length - 1) + 1,
+      ],
+      slot * 4,
+    );
+    world.crust.data.set(
+      [continental, 0, 0, column.age ?? (continental > 0 ? 500 : 100)],
+      slot * 4,
+    );
+    world.tag.data[slot * 4 + 3] = (column.volcanic ?? 0) / LAND_METRES;
+    cells++;
+    if (continental > 0) land++;
+  }
+  const hotspots = setup.hotspots ?? [];
+  for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
+    const at = hotspots[h] ?? [0, 0, 1];
+    world.hotspots.data.set([at[0], at[1], at[2], h < hotspots.length ? 2 : 0], h * 4);
+  }
+  clock.landShare = land / Math.max(cells, 1);
+  clock.dynamics = { forces: false, mantle: false, rifting: false, ...setup.dynamics };
+  startClock(world, plates, clock, dice);
+  return Math.min(hotspots.length, PLATE_SIM_MAX_HOTSPOTS);
 }

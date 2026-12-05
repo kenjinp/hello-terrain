@@ -72,6 +72,45 @@ export type PlateSimOptions = {
   seed: number;
 };
 
+type Direction = [number, number, number];
+
+/** Which of the plates' own behaviours are switched on. All are, on a planet laid out by `reset`. */
+export type Dynamics = {
+  /** Plate speeds follow from the forces on them; off, each plate keeps the spin it was given. */
+  forces: boolean;
+  /** The mantle's flow under the plates shifts now and then. */
+  mantle: boolean;
+  /** Strained plates rift. */
+  rifting: boolean;
+};
+
+/** What a scenario puts at one place on the planet. Thicknesses are in metres of height they add. */
+export type ScenarioColumn = {
+  /** Index into the scenario's `plates`. */
+  plate: number;
+  /** Continental crust standing this far above sea level (negative: under water). Leave out for sea floor. */
+  height?: number;
+  /** Or continental crust of this thickness in km, to stand wherever that floats it (35 km is sea level). */
+  crustKm?: number;
+  /** Age of the sea floor, in million years. */
+  age?: number;
+  sediment?: number;
+  volcanic?: number;
+};
+
+/**
+ * A planet set up by hand, to look at one thing in isolation: which plate
+ * and what crust is where, how each plate turns, and where the hotspots are.
+ */
+export type ScenarioSetup = {
+  /** Each plate's angular velocity, in radians per million years. */
+  plates: { spin: Direction }[];
+  paint: (direction: Direction) => ScenarioColumn;
+  hotspots?: Direction[];
+  /** Anything left out is off: a scenario is as still as it can be unless it asks otherwise. */
+  dynamics?: Partial<Dynamics>;
+};
+
 export type PlateSimStatus = {
   /** Simulated time, in millions of years. */
   time: number;
@@ -105,9 +144,42 @@ export type Measurements = {
   seaDepth: number;
   /** Continent standing under water, as a share of all continent: the shelves. */
   drownedContinent: number;
+  /** Share of the sea that is shallower than 200 m. */
+  shallowSea: number;
   plates: number;
   /** Plate speeds in cm per year: slowest, median, fastest. */
   plateSpeed: { min: number; median: number; max: number };
+};
+
+/** One cell's column of crust, in plain units. */
+export type Column = {
+  /** Plate number, from 0; -1 where there is no cell. */
+  plate: number;
+  continent: boolean;
+  land: boolean;
+  /** Height above sea level in metres (negative under water). */
+  elevation: number;
+  /** Continental crust, in km. */
+  crustKm: number;
+  /** Sediment and volcanic rock, as metres of height they add. */
+  sediment: number;
+  volcanic: number;
+  /** Million years since the plate underneath formed. */
+  age: number;
+  squeeze: number;
+  heat: number;
+};
+
+/** The whole planet at one moment, read back from the GPU. */
+export type Snapshot = {
+  time: number;
+  /** Width of a cell in km, and its area in square km. */
+  cellKm: number;
+  cellAreaKm2: number;
+  /** Each plate's angular velocity, radians per million years, by plate number. */
+  spins: Direction[];
+  at: (direction: Direction) => Column;
+  forEachCell: (visit: (column: Column, direction: Direction) => void) => void;
 };
 
 /** The crust at a point, blended between cells. All are shader nodes. */
@@ -190,6 +262,14 @@ export type PlateSim = {
   /** Change how the crust responds. Takes effect from the next step. */
   setParams: (params: Partial<PlateSimParams>) => void;
   reset: (options: PlateSimOptions) => void;
+  /** Lay out a planet by hand instead (see `ScenarioSetup`). */
+  resetScenario: (setup: ScenarioSetup) => void;
+  /** The planet's colour for a square looking straight down on one place (see `setWindow`). */
+  windowColorNode: Node;
+  /** Aim that square: what is at its middle, which way is up, and how many km it is across. */
+  setWindow: (center: Direction, up: Direction, widthKm: number) => void;
+  /** Read the whole state back, to look things up in on the CPU. Slow. */
+  snapshot: (renderer: WebGPURenderer) => Promise<Snapshot>;
   /** Advance by `years` million years, in as many steps as stability needs. */
   advance: (renderer: WebGPURenderer, years: number) => void;
   /**
@@ -253,6 +333,7 @@ export type Clock = {
   /** What is being handed back per step to a cell of collision belt at full squeeze. */
   repaying: number;
   stepsAtLastRead: number;
+  dynamics: Dynamics;
 };
 
 /** A random number source that `reset` can reseed in place. */

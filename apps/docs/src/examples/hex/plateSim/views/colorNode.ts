@@ -48,23 +48,33 @@ export function mercatorDirection(u: number, v: number): [number, number, number
  * The colour of the planet: samples the simulation under each pixel and
  * colours it by whichever view is selected. As a globe it is for a unit
  * sphere at the origin, lit from one side; as a map it is for a square with
- * the usual texture coordinates, in the Mercator projection, unlit.
+ * the usual texture coordinates, in the Mercator projection, unlit; as a
+ * window it is for the same square, looking straight down on one place.
  */
-export function createColorNode(world: World, projection: "globe" | "mercator" = "globe"): Node {
+export function createColorNode(
+  world: World,
+  projection: "globe" | "mercator" | "window" = "globe",
+): Node {
   return Fn(() => {
     const globe = projection === "globe";
     const longitude = uv().x.sub(0.5).mul(2 * Math.PI);
     const latitude = atan(exp(uv().y.sub(0.5).mul(2 * Math.PI)))
       .mul(2)
       .sub(Math.PI / 2);
+    // The window looks straight down on one place: a flat square touching
+    // the planet there, each point of it seen from the planet's centre.
+    const { windowCenter, windowRight, windowUp, windowTan } = world.uniforms;
+    const across = uv().sub(0.5).mul(2).mul(windowTan);
     const direction = (
       globe
         ? normalize(positionLocal)
-        : vec3(
-            cos(latitude).mul(cos(longitude)),
-            cos(latitude).mul(sin(longitude)),
-            sin(latitude),
-          )
+        : projection === "window"
+          ? normalize(windowCenter.add(windowRight.mul(across.x)).add(windowUp.mul(across.y)))
+          : vec3(
+              cos(latitude).mul(cos(longitude)),
+              cos(latitude).mul(sin(longitude)),
+              sin(latitude),
+            )
     ).toVar();
     const sample = sampleWorld(world, direction);
     const views: Record<PlateSimView, Node> = {

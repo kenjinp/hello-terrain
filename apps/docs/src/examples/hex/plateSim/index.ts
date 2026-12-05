@@ -1,6 +1,7 @@
+import { Vector3 } from "three/webgpu";
 import { pulseHotspots } from "./behaviours/hotspots";
 import { COUNTERS_PER_PLATE, PLANET_RADIUS_KM, PLATE_SIM_MAX_PLATES } from "./constants";
-import { layOutPlanet } from "./initialState";
+import { layOutPlanet, layOutScenario } from "./initialState";
 import { describeTile, pickCell } from "./inspect";
 import { turnPlates, uploadPlates } from "./plates/motion";
 import { reorganisePlates } from "./plates/reorganise";
@@ -19,6 +20,7 @@ import {
   type PlateSimParams,
 } from "./types";
 import { measurePlanet } from "./measure";
+import { takeSnapshot } from "./snapshot";
 import type { Spreads } from "./world";
 import { createColorNode } from "./views/colorNode";
 import { sampleCrust } from "./views/crustSampler";
@@ -29,8 +31,13 @@ export { DEFAULT_PARAMS, PLATE_SIM_FEATURES, PLATE_SIM_VIEWS } from "./types";
 export { LAND_METRES, PLAINS, SEA_METRES } from "./constants";
 export { MERCATOR_MAX_LATITUDE, mercatorDirection } from "./views/colorNode";
 export type {
+  Column,
   CrustSample,
+  Dynamics,
   Measurements,
+  ScenarioColumn,
+  ScenarioSetup,
+  Snapshot,
   PlateSim,
   PlateSimOptions,
   PlateSimParams,
@@ -70,6 +77,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const probe = createProbe(world);
   const colorNode = createColorNode(world);
   const mapColorNode = createColorNode(world, "mercator");
+  const windowColorNode = createColorNode(world, "window");
 
   const params: PlateSimParams = { ...DEFAULT_PARAMS };
   const tuning = { slabPull: params.slabPull, collisionGrip: params.collisionGrip };
@@ -86,6 +94,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     owed: 0,
     repaying: 0,
     stepsAtLastRead: 0,
+    dynamics: { forces: true, mantle: true, rifting: true },
   };
 
   return {
@@ -93,6 +102,17 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     bytes: world.slotCount * 16 * 6,
     colorNode,
     mapColorNode,
+    windowColorNode,
+    setWindow(center, up, widthKm) {
+      const { windowCenter, windowRight, windowUp, windowTan } = world.uniforms;
+      const c = new Vector3(...center).normalize();
+      // East is up-cross-centre for a viewer outside the planet; then true up.
+      const right = new Vector3(...up).cross(c).normalize();
+      windowCenter.value.copy(c);
+      windowRight.value.copy(right);
+      windowUp.value.copy(c.clone().cross(right).normalize());
+      windowTan.value = Math.tan(widthKm / 2 / PLANET_RADIUS_KM);
+    },
     cellAngle: world.cellAngle,
     sampleCrust: (direction) => sampleCrust(world, direction),
     setView(name) {
@@ -117,6 +137,11 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     reset(options) {
       layOutPlanet(world, options, params, plates, clock, dice);
     },
+    resetScenario(setup) {
+      params.hotspots = layOutScenario(world, setup, plates, clock, dice);
+      pulseHotspots(world, params.hotspots, clock.time);
+    },
+    snapshot: (renderer) => takeSnapshot(world, renderer, plates, clock),
     advance(renderer, span) {
       // A long pause must not turn into one enormous catch-up.
       let left = Math.min(span, world.maxStepYears * 12);
