@@ -7,6 +7,7 @@ import {
   float,
   length,
   max,
+  min,
   normalize,
   select,
   uint,
@@ -22,7 +23,9 @@ import {
   FORCE_SCALE,
   OROGENY_STRESS,
   PLATE_SIM_MAX_RATE,
+  SEAMOUNT_HEIGHT,
   SEA_LEVEL_CRUST,
+  WEDGE_SHARE,
   TYPICAL_CLOSING,
 } from "../constants";
 import {
@@ -122,6 +125,22 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       world.counters.node.element(world.counterRow(upperPlate).add(uint(COUNTER_JOINS))),
       uint(1),
     );
+  });
+
+  // Scraped off. What rides on a sinking plate does not all go down with
+  // it. Sediment is partly scraped onto the edge of the upper plate, where
+  // it piles up as an accretionary wedge. A volcanic pile tall enough to be
+  // an island is too thick and too light to sink at all: the whole arc is
+  // plastered onto the upper plate. Both are passed across at the rate the
+  // lower plate is being consumed.
+  If(lowerContinent.not().and(closing.greaterThan(0)), () => {
+    const consumed = clamp(closing.mul(world.uniforms.years).div(world.cellAngle), 0, 0.5);
+    arrival.rest.z.addAssign(max(arrival.underSediment, 0).mul(consumed).mul(WEDGE_SHARE));
+    If(lowerLand, () => {
+      arrival.tag.w.assign(
+        min(arrival.tag.w.add(max(arrival.underVolcanic, 0).mul(consumed)), SEAMOUNT_HEIGHT),
+      );
+    });
   });
 
   // The forces this meeting puts on the two plates (see `plates/forces.ts`).

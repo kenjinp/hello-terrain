@@ -80,6 +80,8 @@ export const HEAT_FADE_YEARS = 12;
  * proportion to the slope beyond what it can rest at, several times faster.
  */
 export const BEDROCK_EROSION = 10;
+/** The share of the sediment on a sinking plate that is scraped onto the upper plate; the rest goes down. */
+export const WEDGE_SHARE = 0.5;
 export const SEDIMENT_TRANSPORT = 40;
 /** How many times finer the fold pattern is along the push than across it. */
 export const FOLD_STRETCH = 5;
