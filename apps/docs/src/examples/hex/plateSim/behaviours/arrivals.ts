@@ -1,4 +1,4 @@
-import { If, cross, dot, float, floor, min, select, vec3, vec4 } from "three/tsl";
+import { If, cross, dot, float, floor, max, min, select, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { elevationOf, isContinent, one, plateRank, restPosition, settledTag, turn } from "../crust";
 import type { World } from "../world";
@@ -29,6 +29,8 @@ export type Arrival = {
   strangers: Node;
   /** The plate of the nearest parcel that is not this cell's own plate's. */
   strangerPlate: Node;
+  /** The hardest squeeze on any parcel in sight. */
+  pressed: Node;
   /** The nearest parcel of all, within reach or not. */
   nearestGap: Node;
   nearestCrust: Node;
@@ -72,6 +74,7 @@ export function findArrivals(
   const underPlate = float(0).toVar();
   const strangers = float(0).toVar();
   const strangerPlate = float(0).toVar();
+  const pressed = float(0).toVar();
   const strangerGap = float(1e9).toVar();
   const nearestGap = float(1e9).toVar();
   const nearestCrust = vec4(0).toVar();
@@ -100,6 +103,7 @@ export function findArrivals(
           strangerPlate.assign(rest.w);
         });
       });
+      pressed.assign(max(pressed, crust.y));
       // For patching a hole: the nearest parcel, but one still on its way
       // here before one that has already gone past. A hole just behind a
       // plate's trailing edge is then filled with what is arriving, not
@@ -188,6 +192,7 @@ export function findArrivals(
     underVolcanic,
     strangers,
     strangerPlate,
+    pressed,
     nearestGap,
     nearestCrust,
     seen,
