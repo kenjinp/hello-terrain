@@ -87,8 +87,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
 
   // Depth gained per cell going out across the shelf: from the shelf top down
   // to the deep sea floor over the shelf's width.
-  const shelfStep = (widthKm: number) =>
-    widthKm <= 0 ? 10 : (0.56 * cellKm) / widthKm;
+  const shelfStep = (widthKm: number) => (widthKm <= 0 ? 10 : (0.56 * cellKm) / widthKm);
   // Share of the squeeze that survives crossing one cell of continent.
   const landCarryFor = (depthKm: number) => Math.exp(-cellKm / Math.max(depthKm, 1));
 

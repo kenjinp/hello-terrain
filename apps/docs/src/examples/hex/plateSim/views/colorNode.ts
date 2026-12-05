@@ -57,8 +57,16 @@ export function createColorNode(
 ): Node {
   return Fn(() => {
     const globe = projection === "globe";
-    const longitude = uv().x.sub(0.5).mul(2 * Math.PI);
-    const latitude = atan(exp(uv().y.sub(0.5).mul(2 * Math.PI)))
+    const longitude = uv()
+      .x.sub(0.5)
+      .mul(2 * Math.PI);
+    const latitude = atan(
+      exp(
+        uv()
+          .y.sub(0.5)
+          .mul(2 * Math.PI),
+      ),
+    )
       .mul(2)
       .sub(Math.PI / 2);
     // The window looks straight down on one place: a flat square touching

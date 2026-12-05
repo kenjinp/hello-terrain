@@ -1,14 +1,6 @@
-import { If, dot, float, vec3, vec4 } from "three/tsl";
+import { If, cross, dot, float, floor, min, select, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import {
-  elevationOf,
-  isContinent,
-  one,
-  plateRank,
-  restPosition,
-  settledTag,
-  turn,
-} from "../crust";
+import { elevationOf, isContinent, one, plateRank, restPosition, settledTag, turn } from "../crust";
 import type { World } from "../world";
 
 /** A parcel in or beside the cell: where it is now, whose it is, whether it is land. */
@@ -35,6 +27,8 @@ export type Arrival = {
   underVolcanic: Node;
   /** 1 if any parcel in sight belongs to a plate other than the cell's last owner. */
   strangers: Node;
+  /** The plate of the nearest parcel that is not this cell's own plate's. */
+  strangerPlate: Node;
   /** The nearest parcel of all, within reach or not. */
   nearestGap: Node;
   nearestCrust: Node;
@@ -77,6 +71,8 @@ export function findArrivals(
   const underCrust = vec4(0).toVar();
   const underPlate = float(0).toVar();
   const strangers = float(0).toVar();
+  const strangerPlate = float(0).toVar();
+  const strangerGap = float(1e9).toVar();
   const nearestGap = float(1e9).toVar();
   const nearestCrust = vec4(0).toVar();
   const seen: Seen[] = [];
@@ -99,21 +95,37 @@ export function findArrivals(
       const gap = dot(offset, offset).toVar();
       If(rest.w.notEqual(home), () => {
         strangers.assign(1);
+        If(gap.lessThan(strangerGap), () => {
+          strangerGap.assign(gap);
+          strangerPlate.assign(rest.w);
+        });
       });
-      If(gap.lessThan(nearestGap), () => {
-        nearestGap.assign(gap);
+      // For patching a hole: the nearest parcel, but one still on its way
+      // here before one that has already gone past. A hole just behind a
+      // plate's trailing edge is then filled with what is arriving, not
+      // with a second copy of what has left.
+      const gonePast = dot(offset, cross(world.plateSpin(rest.w), center)).greaterThan(0);
+      const patchGap = gap.add(one(gonePast).mul(world.reach * world.reach * 4)).toVar();
+      If(patchGap.lessThan(nearestGap), () => {
+        nearestGap.assign(patchGap);
         nearestCrust.assign(crust);
       });
       If(gap.lessThan(world.reach * world.reach), () => {
-        // What stays: continent always rides over sea floor. Continent
-        // cannot ride over continent, so where two meet the one already
-        // holding the cell keeps it, and the boundary stays where it is
-        // while the incoming crust piles up against it. Otherwise, between
-        // two plates of the same kind, the plate with the higher rank.
+        // What stays is what floats highest. Continent always rides over
+        // sea floor. Continent cannot ride over continent, so where two
+        // meet the one already holding the cell keeps it, and the boundary
+        // stays where it is while the incoming crust piles up against it.
+        // Between two sea floors the younger rides over the older, which
+        // is colder and denser: taken in steps of 25 million years, so
+        // that one plate goes under along a whole trench instead of the
+        // two interleaving cell by cell. Only between floors of the same
+        // age does the plates' fixed ranking decide.
         const continent = isContinent(crust);
+        const youth = select(continent, float(0), floor(float(300).sub(min(crust.w, 300)).div(25)));
         const lift = one(continent)
-          .mul(8192)
-          .add(one(continent.and(rest.w.equal(home))).mul(4096))
+          .mul(4194304)
+          .add(one(continent.and(rest.w.equal(home))).mul(2097152))
+          .add(youth.mul(4096))
           .add(plateRank(rest.w))
           .toVar();
         const take = () => {
@@ -175,6 +187,7 @@ export function findArrivals(
     underSediment,
     underVolcanic,
     strangers,
+    strangerPlate,
     nearestGap,
     nearestCrust,
     seen,

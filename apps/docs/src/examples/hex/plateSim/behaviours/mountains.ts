@@ -51,12 +51,11 @@ export function shapeContinent(
   const height = () => continental.sub(SEA_LEVEL_CRUST);
   const cause = floor(parcel.tag.x);
   const overSlab = one(cause.equal(CAUSE_UNDER_CONTINENT));
-  const supported = min(
-    float(PLAINS).add(pow(squeeze, 1.5).mul(SUPPORTED_HEIGHT).mul(uplift)),
-    1,
-  );
+  const supported = min(float(PLAINS).add(pow(squeeze, 1.5).mul(SUPPORTED_HEIGHT).mul(uplift)), 1);
   continental.addAssign(
-    max(supported.sub(height()), 0).mul(min(years.mul(mountainRate), 1)).mul(overSlab),
+    max(supported.sub(height()), 0)
+      .mul(min(years.mul(mountainRate), 1))
+      .mul(overSlab),
   );
   // Collision. The crust two colliding continents lose where they overlap
   // is handed back here (see `plates/ledger.ts`), across the belt being
@@ -71,10 +70,12 @@ export function shapeContinent(
     uint(belt.mul(JOIN_SCALE).add(0.5)),
   );
   // Folds run through spreading crust where it is being squeezed.
-  continental.addAssign(
-    around.spreading.mul(float(1).add(uplift.sub(1).mul(squeeze).mul(0.5))),
-  );
-  const arc = overSlab.mul(squeeze).mul(arcRate).mul(smoothstep(0.05, 0.4, grain)).mul(0.5);
+  continental.addAssign(around.spreading.mul(float(1).add(uplift.sub(1).mul(squeeze).mul(0.5))));
+  const arc = overSlab
+    .mul(squeeze)
+    .mul(arcRate)
+    .mul(smoothstep(0.05, 0.4, grain))
+    .mul(0.5);
   erupt(
     world,
     parcel,
