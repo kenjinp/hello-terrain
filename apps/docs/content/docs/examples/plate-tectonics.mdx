@@ -231,10 +231,18 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | `plates/` | What the plates do, on the CPU: `motion`, `census`, `ledger`, `forces`, `mantle`, `rifting` |
 | `views/` | Turning the state into colours: one function per view |
 | `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |
-| `initialState.ts` | Laying out a new planet |
+| `initialState.ts` | Laying out a new planet, or a scenario set up by hand |
+| `snapshot.ts` | The whole state read back once, to look columns of crust up in on the CPU |
+| `scenarios/` | The [feature tests](/docs/examples/tectonic-feature-tests): each tectonic feature set up alone and held against Earth |
 | `index.ts` | Wiring only |
 
 The behaviours are separate files but not separate passes. Each is a function that adds its part to a pass while the shader is being built, so a step is still two passes over the grid however many rules there are.
+
+## Testing one feature at a time
+
+A whole planet is a poor place to find out whether one rule is right. `sim.resetScenario` lays a planet out by hand instead: a spin for each plate, a function that says what crust is where, and switches for the plates' own behaviours (forces, mantle, rifting), all off unless asked for. `sim.snapshot` reads the result back in plain units, and `sim.setWindow` with `sim.windowColorNode` looks straight down on one place through a square window.
+
+The [tectonic feature tests](/docs/examples/tectonic-feature-tests) are built from these: a ridge, both kinds of subduction, a collision, a rift, a hotspot chain, a transform fault, an island arc reaching a continent and an old range wearing down, each on a planet of its own with a list of numbers from Earth to meet.
 
 ## What this is not
 

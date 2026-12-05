@@ -43,6 +43,7 @@ export async function measurePlanet(
   let sedimentSum = 0;
   let volcanicSum = 0;
   let depthSum = 0;
+  let shallow = 0;
   const heights: number[] = [];
   for (let slot = 0; slot < world.slotCount; slot++) {
     if (rest[slot * 4 + 3] < 0.5) continue;
@@ -59,7 +60,10 @@ export async function measurePlanet(
       if (elevation <= 0) drowned++;
     }
     if (elevation > 0) heights.push(elevation * LAND_METRES);
-    else depthSum -= elevation * SEA_METRES;
+    else {
+      depthSum -= elevation * SEA_METRES;
+      if (elevation * SEA_METRES > -200) shallow++;
+    }
   }
   heights.sort((a, b) => a - b);
   const at = (share: number) => heights[Math.min(heights.length - 1, Math.floor(heights.length * share))] ?? 0;
@@ -88,6 +92,7 @@ export async function measurePlanet(
     landAbove3km: heights.filter((h) => h > 3000).length / Math.max(heights.length, 1),
     seaDepth: depthSum / Math.max(sea, 1),
     drownedContinent: drowned / Math.max(continent, 1),
+    shallowSea: shallow / Math.max(sea, 1),
     plates: speeds.length,
     plateSpeed: {
       min: speeds[0] ?? 0,

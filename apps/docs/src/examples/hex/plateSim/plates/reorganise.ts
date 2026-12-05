@@ -34,10 +34,13 @@ export async function reorganisePlates(
 
   const census = takeCensus(totals, plates, clock, stepped);
   clock.landShare = census.landCells / world.cellCount;
-  stirMantle(plates, clock, dice, years);
+  // A scenario can switch any of the plates' own behaviours off (see `Dynamics`).
+  if (clock.dynamics.mantle) stirMantle(plates, clock, dice, years);
   settleLedger(world, census, clock, stepped);
-  balanceForces(world, census, tuning);
-  buildStrain(world, census, years);
-  await riftStrainedPlate(world, renderer, splitPass, plates, census, totals, clock, dice);
+  if (clock.dynamics.forces) balanceForces(world, census, tuning);
+  if (clock.dynamics.rifting) {
+    buildStrain(world, census, years);
+    await riftStrainedPlate(world, renderer, splitPass, plates, census, totals, clock, dice);
+  }
   uploadPlates(world, plates);
 }

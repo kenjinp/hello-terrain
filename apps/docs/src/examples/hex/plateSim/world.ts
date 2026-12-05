@@ -159,6 +159,11 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       splitFrom: uniform(0),
       splitTo: uniform(0),
       splitNormal: uniform(new Vector3(0, 0, 1)),
+      /** The square window of `views/colorNode.ts`: its middle, its right and up, and the tangent of half its width. */
+      windowCenter: uniform(new Vector3(0, -1, 0)),
+      windowRight: uniform(new Vector3(1, 0, 0)),
+      windowUp: uniform(new Vector3(0, 0, 1)),
+      windowTan: uniform(0.3),
       splitOffset: uniform(0),
     },
 
