@@ -82,11 +82,7 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     ).mul(0.5),
     float(0),
   );
-  const force = select(
-    lowerLand.and(upperLand),
-    max(byRate, stress.div(OROGENY_STRESS)),
-    byRate,
-  );
+  const force = select(lowerLand.and(upperLand), max(byRate, stress.div(OROGENY_STRESS)), byRate);
   const squeeze = clamp(force, 0, 1)
     .mul(select(lowerLand, float(1), float(0.7)))
     .toVar();
@@ -148,9 +144,7 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       // with a force that goes as its height squared. This is what brings a
       // collision to a halt, once the mountains are high enough.
       const height = max(arrival.crust.x.sub(SEA_LEVEL_CRUST), 0);
-      const outward = cross(center, towards)
-        .mul(height.mul(height).mul(boundary))
-        .toVar();
+      const outward = cross(center, towards).mul(height.mul(height).mul(boundary)).toVar();
       addTorque(world, upperPlate, COUNTER_RESIST, outward);
       addTorque(world, arrival.underPlate, COUNTER_RESIST, outward.negate());
       atomicAdd(world.counters.node.element(world.counterRow(upperPlate)), uint(1));
@@ -166,9 +160,7 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
         cross(center, facing.div(max(length(facing), 1e-6))).mul(sinking),
       );
       atomicAdd(
-        world.counters.node.element(
-          world.counterRow(arrival.underPlate).add(uint(COUNTER_TRENCH)),
-        ),
+        world.counters.node.element(world.counterRow(arrival.underPlate).add(uint(COUNTER_TRENCH))),
         uint(sinking.mul(FORCE_SCALE)),
       );
     });

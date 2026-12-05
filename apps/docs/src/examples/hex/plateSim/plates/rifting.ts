@@ -146,7 +146,12 @@ export async function riftStrainedPlate(
 
   // Lit hotspots under this plate's continents, in its rest frame.
   const parentNow = plates[largest];
-  const back = [-parentNow.rotation[0], -parentNow.rotation[1], -parentNow.rotation[2], parentNow.rotation[3]];
+  const back = [
+    -parentNow.rotation[0],
+    -parentNow.rotation[1],
+    -parentNow.rotation[2],
+    parentNow.rotation[3],
+  ];
   const near = Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM);
   const plumes: Vec3[] = [];
   for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {

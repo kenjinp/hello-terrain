@@ -9,14 +9,7 @@ import {
 import { packDirectionCpu } from "./crust";
 import { newFlow, uploadPlates } from "./plates/motion";
 import { createNoise, mulberry32, randomDirection } from "./random";
-import type {
-  Clock,
-  Dice,
-  Plate,
-  PlateSimOptions,
-  PlateSimParams,
-  ScenarioSetup,
-} from "./types";
+import type { Clock, Dice, Plate, PlateSimOptions, PlateSimParams, ScenarioSetup } from "./types";
 import type { World } from "./world";
 
 /**

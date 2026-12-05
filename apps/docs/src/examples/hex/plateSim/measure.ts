@@ -66,7 +66,8 @@ export async function measurePlanet(
     }
   }
   heights.sort((a, b) => a - b);
-  const at = (share: number) => heights[Math.min(heights.length - 1, Math.floor(heights.length * share))] ?? 0;
+  const at = (share: number) =>
+    heights[Math.min(heights.length - 1, Math.floor(heights.length * share))] ?? 0;
   // One unit of thickness over one cell, in millions of cubic km.
   const cellArea = (4 * Math.PI * PLANET_RADIUS_KM * PLANET_RADIUS_KM) / Math.max(cells, 1);
   const volume = (cellArea * CRUST_KM_PER_HEIGHT) / 1e6;

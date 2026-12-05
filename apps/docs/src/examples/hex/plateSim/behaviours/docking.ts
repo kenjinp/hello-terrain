@@ -13,13 +13,7 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_MAX_RATE } from "../constants";
-import {
-  CAUSE_COLLISION,
-  packPush,
-  packRest,
-  plateRank,
-  turnBack,
-} from "../crust";
+import { CAUSE_COLLISION, packPush, packRest, plateRank, turnBack } from "../crust";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 

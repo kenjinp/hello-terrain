@@ -158,7 +158,8 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         clock.steps++;
       }
     },
-    reorganise: (renderer) => reorganisePlates(world, renderer, splitPass, plates, clock, dice, tuning),
+    reorganise: (renderer) =>
+      reorganisePlates(world, renderer, splitPass, plates, clock, dice, tuning),
     pick: (direction) => pickCell(world, direction, world.uniforms.jitter.value > 0.5),
     setHover(cell) {
       world.uniforms.hoverSlot.value = cell ? cell.slot : -1;

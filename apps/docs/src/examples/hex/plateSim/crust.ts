@@ -111,8 +111,12 @@ export const elevationFrom = (continental: Node, age: Node, sediment: Node, volc
   max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(sediment).add(volcanic);
 export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
   elevationFrom(crust.x, crust.w, rest.z, tag.w);
-export const elevationCpu = (continental: number, age: number, sediment: number, volcanic: number) =>
-  Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + sediment + volcanic;
+export const elevationCpu = (
+  continental: number,
+  age: number,
+  sediment: number,
+  volcanic: number,
+) => Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + sediment + volcanic;
 
 /** Continent: enough continental crust that it floats and cannot sink into the mantle. */
 export const isContinent = (crust: Node) => crust.x.greaterThan(CONTINENT_MIN);
