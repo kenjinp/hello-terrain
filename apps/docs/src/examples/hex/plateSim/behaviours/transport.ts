@@ -8,9 +8,11 @@ import {
   int,
   ivec2,
   max,
+  min,
   normalize,
   pow,
   select,
+  sign,
   vec3,
   vec4,
 } from "three/tsl";
@@ -44,8 +46,8 @@ export function shorteningVelocity(world: World, crust: Node, tag: Node): Node {
  * receives rock from its neighbours, never a duplicate column.
  *
  * On a regular hexagon the edge-length/cell-area ratio is 2/(3*spacing).
- * A bounded quadratic reconstruction reduces the numerical spreading of
- * narrow volcanic columns while keeping every outgoing column nonnegative. Nothing here is a rate per
+ * A quadratic reconstruction with a monotone fallback at sharp contacts
+ * reduces numerical spreading while keeping outgoing columns nonnegative. Nothing here is a rate per
  * cell: velocity is angular distance per Myr and the edge distance supplies
  * the spatial scale.
  */
@@ -83,17 +85,36 @@ export function transportCrust(
       world.crust.read[0].element(backSlot),
       world.tag.read[0].element(backSlot),
     ).toVar();
-    // Integrate the quadratic through the donor cell over this swept face.
-    // At smooth extrema the curvature term preserves the peak instead of
-    // reverting to first-order upwind. The bound limits a single face's
-    // reconstruction to a nonnegative share of its donor column.
-    const slope = next.sub(previous).mul(0.25).mul(courant.oneMinus());
-    const curvature = next
-      .sub(column.mul(2))
-      .add(previous)
-      .mul(float(1).sub(courant.mul(3)).add(courant.mul(courant).mul(2)))
-      .div(12);
-    return column.add(slope).add(curvature).clamp(vec3(0), column.mul(1.5));
+    // Continental and sedimentary contacts use the monotone reconstruction.
+    // Smooth volcanic piles can retain curvature, with the same fallback at
+    // sharp contacts. Both choices exchange identical fluxes at each edge.
+    const reconstruct = (p: Node, c: Node, n: Node, smoothPile = false) => {
+      const left = c.sub(p).toVar();
+      const right = n.sub(c).toVar();
+      const curvature = right.sub(left).toVar();
+      const slope = select(
+        left.mul(right).greaterThan(0),
+        sign(left).mul(min(left.abs().mul(2), right.abs().mul(2), left.add(right).abs().mul(0.5))),
+        float(0),
+      ).toVar();
+      const linear = c.add(slope.mul(courant.oneMinus()).mul(0.5)).toVar();
+      if (!smoothPile) return linear;
+      const quadratic = c
+        .add(n.sub(p).mul(0.25).mul(courant.oneMinus()))
+        .add(curvature.mul(float(1).sub(courant.mul(3)).add(courant.mul(courant).mul(2))).div(12))
+        .toVar();
+      const smooth = curvature
+        .abs()
+        .lessThanEqual(p.abs().add(c.abs().mul(2)).add(n.abs()).mul(0.2))
+        .and(quadratic.greaterThanEqual(min(c, n)))
+        .and(quadratic.lessThanEqual(max(c, n)));
+      return select(smooth, quadratic, linear).clamp(0, c.mul(1.5));
+    };
+    return vec3(
+      reconstruct(previous.x, column.x, next.x),
+      reconstruct(previous.y, column.y, next.y),
+      reconstruct(previous.z, column.z, next.z, true),
+    );
   };
 
   const deposit = (r: Node, c: Node, t: Node, amount: Node) => {
