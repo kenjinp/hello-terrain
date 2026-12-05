@@ -30,6 +30,9 @@ export type Arrival = {
   underCrust: Node;
   underPlate: Node;
   underLand: Node;
+  /** The sediment and volcanic rock on the parcel that lost. */
+  underSediment: Node;
+  underVolcanic: Node;
   /** 1 if any parcel in sight belongs to a plate other than the cell's last owner. */
   strangers: Node;
   /** The nearest parcel of all, within reach or not. */
@@ -67,6 +70,10 @@ export function findArrivals(
   const bestLand = float(0).toVar();
   const under = float(0).toVar();
   const underLand = float(0).toVar();
+  const underSediment = float(0).toVar();
+  const underVolcanic = float(0).toVar();
+  const bestSediment = float(0).toVar();
+  const bestVolcanic = float(0).toVar();
   const underCrust = vec4(0).toVar();
   const underPlate = float(0).toVar();
   const strangers = float(0).toVar();
@@ -118,12 +125,22 @@ export function findArrivals(
           bestGap.assign(gap);
           bestLift.assign(lift);
           bestLand.assign(land);
+          bestSediment.assign(rest.z);
+          bestVolcanic.assign(tag.w);
         };
-        const sink = (crustDown: Node, plateDown: Node, landDown: Node) => {
+        const sink = (
+          crustDown: Node,
+          plateDown: Node,
+          landDown: Node,
+          sedimentDown: Node,
+          volcanicDown: Node,
+        ) => {
           under.assign(1);
           underCrust.assign(crustDown);
           underPlate.assign(plateDown);
           underLand.assign(landDown);
+          underSediment.assign(sedimentDown);
+          underVolcanic.assign(volcanicDown);
         };
         If(found.lessThan(0.5), take)
           .ElseIf(rest.w.equal(bestRest.w), () => {
@@ -131,11 +148,11 @@ export function findArrivals(
             If(gap.lessThan(bestGap), take);
           })
           .ElseIf(lift.greaterThan(bestLift), () => {
-            sink(bestCrust, bestRest.w, bestLand);
+            sink(bestCrust, bestRest.w, bestLand, bestSediment, bestVolcanic);
             take();
           })
           .Else(() => {
-            sink(crust, rest.w, land);
+            sink(crust, rest.w, land, rest.z, tag.w);
           });
       });
     });
@@ -155,6 +172,8 @@ export function findArrivals(
     underCrust,
     underPlate,
     underLand,
+    underSediment,
+    underVolcanic,
     strangers,
     nearestGap,
     nearestCrust,
