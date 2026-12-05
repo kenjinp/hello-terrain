@@ -565,8 +565,19 @@ const collision: FeatureTest = {
           percent,
         ),
         atLeast(
-          "Sediment shed from the belt, thickest pile",
+          "Sediment shed from the belt, thickest pile anywhere",
           maxOf(section, (s) => s.sediment),
+          1000,
+          metres,
+        ),
+        // The belt's weight bends the crust down beside it, and the trough
+        // fills with what the belt sheds.
+        atLeast(
+          "A foreland basin: sediment on the continent within 500 km of the belt's foot",
+          maxOf(
+            span.filter((s) => s.elevation < 1500 && Math.abs(s.x - suture) < width / 2 + 500),
+            (s) => s.sediment,
+          ),
           1000,
           metres,
         ),
@@ -654,6 +665,15 @@ const rift: FeatureTest = {
           0.97,
           1.03,
           percent,
+        ),
+        // Hot, thinned crust at a young rift stands high along its edges.
+        bothWithin(
+          "Rift shoulders: highest ground within 500 km of each coast, above the interior's 300 m",
+          westMargin.highest - 300,
+          eastMargin.highest - 300,
+          300,
+          1200,
+          metres,
         ),
         {
           name: "No mountains on either new coast (highest ground within 500 km)",
@@ -939,6 +959,283 @@ const hotspot: FeatureTest = {
         notModelled(
           "A flood of lava where the plume first arrived",
           "Plumes here have no beginning: no plume head, so no plateau at the old end of a track",
+        ),
+      ],
+    };
+  },
+};
+
+const PLATEAU_RATE = 4;
+const plateau: FeatureTest = {
+  id: "plateau",
+  title: "A long collision makes a plateau",
+  earth: "Tibet, the Altiplano and Puna, the Iranian plateau",
+  about:
+    "Two continents are driven together from 4 cm a year for 70 million years, long after they meet. Crust can only be stacked so high, so once the chain at the join is as tall as it can stand the belt should grow outward instead: a high, flat plateau hundreds of km across over crust about twice the usual thickness, with steep edges and low ground beyond.",
+  years: 70,
+  setup: {
+    plates: closing(PLATEAU_RATE),
+    // The push that thickens crust comes from the forces on the plates.
+    dynamics: { forces: true },
+    paint: painted((x, _n, plate) =>
+      plate === 0
+        ? x < -4200
+          ? seaFloor(0)
+          : x < -300
+            ? lowland(0)
+            : seaFloor(0, 80)
+        : x <= 3900
+          ? lowland(1)
+          : seaFloor(1),
+    ),
+  },
+  window: { x: 0, north: 0, widthKm: 5000 },
+  views: ["elevation", "crust", "stress"],
+  judge({ start, end, sim }) {
+    const step = stepOf(end);
+    const section = profile(end, -4500, 4500);
+    const top = section.filter((s) => s.elevation > 4000);
+    const heights = top.map((s) => s.elevation);
+    const before = totals(start);
+    const after = totals(end);
+    const edges = runs(section, (s) => s.elevation > 4000);
+    // The plateau's edge: how far it is from 4,000 m down to 1,500 m.
+    const edge = (from: number, towards: -1 | 1) => {
+      const beyond = section
+        .filter((s) => (towards < 0 ? s.x < from : s.x > from))
+        .sort((a, b) => (towards < 0 ? b.x - a.x : a.x - b.x));
+      const low = beyond.find((s) => s.elevation < 1500);
+      return low ? Math.abs(low.x - from) : Number.NaN;
+    };
+    const west = edges.length ? edge(edges[0][0], -1) : Number.NaN;
+    const east = edges.length ? edge(edges[edges.length - 1][1], 1) : Number.NaN;
+    return {
+      section,
+      checks: [
+        within("Width of the ground above 4,000 m", top.length * step, 400, 1500, km),
+        within("Mean height of that ground", mean(heights), 4300, 5500, metres),
+        atMost(
+          "It is flat: highest above lowest of it",
+          heights.length ? Math.max(...heights) - Math.min(...heights) : Number.NaN,
+          1500,
+          metres,
+        ),
+        atMost(
+          "Highest point of the section",
+          maxOf(section, (s) => s.elevation),
+          7000,
+          metres,
+        ),
+        within("Crust under the plateau, mean", mean(top.map((s) => s.crustKm)), 60, 75, km),
+        bothWithin("Each edge falls from 4,000 m to 1,500 m within", west, east, 40, 500, km),
+        atMost(
+          "Ground 2,500 km and more from the join stays low",
+          mean(section.filter((s) => s.continent && Math.abs(s.x) > 2500).map((s) => s.elevation)),
+          800,
+          metres,
+        ),
+        within(
+          "Rock kept: crust, sediment and what rivers are still carrying",
+          (after.rock + sim.status().inTransit) / before.rock,
+          0.97,
+          1.03,
+          percent,
+        ),
+        notModelled(
+          "Crust flowing out sideways round the ends of the collision",
+          "The bench is the same all along the boundary, so there is nowhere for crust to escape to; on Earth much of Tibet's crust leaves eastward",
+        ),
+      ],
+    };
+  },
+};
+
+const INLAND_RATE = 6;
+const OLD_BELT = 2700;
+const inland: FeatureTest = {
+  id: "inland-range",
+  title: "A range far from the boundary",
+  earth: "Tien Shan, the Laramide Rockies, the Atlas",
+  about:
+    "The same collision, but one continent carries the worn-down root of an old belt 1,500 km in from the join: a strip of slightly thicker, weaker crust. The push of a collision reaches far into a continent, and old weak belts give way to it first, so the old belt should rise again while the ground between it and the join stays low.",
+  years: 40,
+  setup: {
+    plates: closing(INLAND_RATE),
+    dynamics: { forces: true },
+    paint: painted((x, _n, plate) => {
+      if (plate === 0) return x < -3800 ? seaFloor(0) : x < -600 ? lowland(0) : seaFloor(0, 80);
+      if (x > 4400) return seaFloor(1);
+      return Math.abs(x - OLD_BELT) < 150 ? { plate: 1, height: 900 } : lowland(1);
+    }),
+  },
+  window: { x: 700, north: 0, widthKm: 5000 },
+  views: ["elevation", "stress", "crust"],
+  judge({ end }) {
+    const section = profile(end, -2500, 4500);
+    // The old belt has ridden in with its plate: it is the thickest crust
+    // more than 900 km east of the join.
+    const joins = boundaries(section);
+    const join = joins.length ? joins[Math.floor(joins.length / 2)] : 0;
+    const now =
+      highest(
+        section.filter((s) => s.x > join + 900 && s.continent),
+        (s) => s.crustKm,
+      )?.x ?? OLD_BELT;
+    const belt = between(section, now - 250, now + 250);
+    const gap = between(section, now - 700, now - 350);
+    const height = maxOf(belt, (s) => s.elevation);
+    return {
+      section,
+      marks: [{ x: now, label: "old belt" }],
+      checks: [
+        atLeast("Height of the old belt (it started at 900 m)", height, 1500, metres),
+        atLeast(
+          "It stands above the ground between it and the join by",
+          height - mean(gap.map((s) => s.elevation)),
+          800,
+          metres,
+        ),
+        atLeast(
+          "Crust under it (it started at 41 km)",
+          maxOf(belt, (s) => s.crustKm),
+          45,
+          km,
+        ),
+        notModelled(
+          "Old belts are weaker than the crust round them",
+          "Crust here has no strength of its own: no record of where it has broken before, so nothing for a far-off push to find",
+        ),
+      ],
+    };
+  },
+};
+
+const OBLIQUE_SLIDE = 4;
+const OBLIQUE_CLOSE = 1;
+const oblique: FeatureTest = {
+  id: "oblique",
+  title: "Sliding past with a squeeze",
+  earth: "Southern Alps of New Zealand, Transverse Ranges, the Dead Sea fault in Lebanon",
+  about:
+    "A continent is cut in two and the halves slide past each other at 4 cm a year while also closing at 1. The sliding should make nothing, as on a pure transform; the small closing should raise a narrow, steep range right along the fault, and no volcanoes.",
+  years: 30,
+  setup: {
+    plates: sliding(OBLIQUE_SLIDE).map(({ spin }, k) => ({
+      spin: spin.map((value, axis) => value + closing(OBLIQUE_CLOSE)[k].spin[axis]) as V,
+    })),
+    paint: painted((x, north, plate) =>
+      Math.abs(x) <= 2000 && Math.abs(north) <= 1500 ? lowland(plate) : seaFloor(plate),
+    ),
+  },
+  window: { x: 0, north: 0, widthKm: 4500 },
+  views: ["elevation", "stress", "features"],
+  judge({ start, end, sim }) {
+    const step = stepOf(end);
+    const reach = 1500 - (OBLIQUE_SLIDE * 10 * end.time) / 2 - 150;
+    const section = profile(end, -2200, 2200, Math.max(reach, end.cellKm));
+    const crest = highest(section, (s) => s.elevation);
+    const before = totals(start);
+    const after = totals(end);
+    return {
+      section,
+      marks: [{ x: crest?.x ?? 0, label: "crest" }],
+      checks: [
+        within(
+          "Height of the range along the fault (averaged along it)",
+          crest?.elevation ?? Number.NaN,
+          1500,
+          4000,
+          metres,
+        ),
+        within(
+          "Width of the range above 1,000 m",
+          widthWhere(section, step, (s) => s.elevation > 1000),
+          40,
+          350,
+          km,
+        ),
+        atMost("The crest is this far from the fault", Math.abs(crest?.x ?? Number.NaN), 200, km),
+        atMost(
+          "Ground 800 km and more from the fault stays low",
+          mean(section.filter((s) => s.continent && Math.abs(s.x) > 800).map((s) => s.elevation)),
+          600,
+          metres,
+        ),
+        atMost(
+          "Volcanic rock made, thickest",
+          maxOf(section, (s) => s.volcanic),
+          50,
+          metres,
+        ),
+        within(
+          "Rock kept: crust, sediment and what rivers are still carrying",
+          (after.rock + sim.status().inTransit) / before.rock,
+          0.97,
+          1.03,
+          percent,
+        ),
+      ],
+    };
+  },
+};
+
+const STRETCH_RATE = 1;
+const stretching: FeatureTest = {
+  id: "stretching",
+  title: "A continent stretched without breaking",
+  earth: "Basin and Range, the Aegean, the North Sea basin",
+  about:
+    "A continent is pulled apart at only 1 cm a year for 20 million years: 200 km in all. Crust pulled this slowly does not snap. It should thin over a zone hundreds of km wide, sag into a broad lowland or shallow sea, and make no ocean floor yet.",
+  years: 20,
+  setup: {
+    plates: closing(-STRETCH_RATE),
+    paint: painted((x, _n, plate) => (Math.abs(x) <= 2500 ? lowland(plate) : seaFloor(plate))),
+  },
+  window: { x: 0, north: 0, widthKm: 3000 },
+  views: ["elevation", "crust", "age"],
+  judge({ start, end }) {
+    const step = stepOf(end);
+    const section = profile(end, -2000, 2000);
+    const middle = between(section, -1200, 1200);
+    const usual = mean(between(section, -1900, -1400).map((s) => s.crustKm));
+    const before = totals(start);
+    const after = totals(end);
+    return {
+      section,
+      checks: [
+        atMost(
+          "Ocean floor made",
+          widthWhere(middle, step, (s) => !s.continent),
+          end.cellKm,
+          km,
+        ),
+        within(
+          "Width of the zone where the crust has thinned by 3 km or more",
+          widthWhere(middle, step, (s) => s.continent && s.crustKm < usual - 3),
+          300,
+          1200,
+          km,
+        ),
+        within(
+          "Thinnest crust in the zone",
+          minOf(
+            middle.filter((s) => s.continent),
+            (s) => s.crustKm,
+          ),
+          22,
+          33,
+          km,
+        ),
+        atMost(
+          "The zone has sagged: its lowest ground",
+          minOf(middle, (s) => s.elevation),
+          100,
+          metres,
+        ),
+        within("Continental crust kept", after.crust / before.crust, 0.98, 1.02, percent),
+        notModelled(
+          "Tilted blocks: ranges and basins tens of km apart",
+          "They are narrower than a cell at every level this runs at",
         ),
       ],
     };
@@ -1320,6 +1617,16 @@ const planet: FeatureTest = {
         (value) => `${value.toFixed(1)} cm/yr`,
       ),
     ];
+    checks.push(
+      notModelled(
+        "New trenches start in old sea floor",
+        "A trench here exists only where two plates already meet and close; old floor never founders on its own, so trenches can only be lost",
+      ),
+      notModelled(
+        "Continents drift into one and break up again",
+        "Would need runs of 500 million years and more, and a mantle that warms under a supercontinent",
+      ),
+    );
     return { checks, heights };
   },
 };
@@ -1329,10 +1636,14 @@ export const FEATURE_TESTS: FeatureTest[] = [
   andes,
   marianas,
   collision,
+  plateau,
+  inland,
   rift,
+  stretching,
   margin,
   hotspot,
   transform,
+  oblique,
   accretion,
   erosion,
   levels,
