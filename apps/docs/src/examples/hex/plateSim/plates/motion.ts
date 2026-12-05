@@ -47,6 +47,7 @@ export function uploadPlates(world: World, plates: Plate[]) {
     // With the spin: the plate's rank, which decides who rides over whom.
     data.set(plate?.active ? [...plate.spin, plate.rank ?? 0] : [0, 0, 0, 0], p * 12 + 4);
     data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
+    world.repayByPlate.array[p] = plate?.active ? (plate.repaying ?? 0) : 0;
   }
   attribute.needsUpdate = true;
 }

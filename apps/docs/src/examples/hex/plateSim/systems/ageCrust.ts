@@ -3,6 +3,7 @@ import { If, atomicAdd, int, max, min, uint, vec4 } from "three/tsl";
 import { plumeAt, ventAt } from "../behaviours/hotspots";
 import { shapeContinent } from "../behaviours/mountains";
 import { readParcel } from "../behaviours/parcel";
+import { carryToSea } from "../behaviours/rivers";
 import { crustRelief } from "../behaviours/relief";
 import { shapeSeaFloor } from "../behaviours/seaFloor";
 import { surveySqueeze } from "../behaviours/squeeze";
@@ -40,10 +41,12 @@ export function createAgeCrust(world: World) {
       // Erosion and sediment: bedrock worn off, sediment arriving and leaving.
       // What erosion takes comes off the sediment first, and off the
       // bedrock only where that has run out.
+      // What is taken is carried off to the coasts by rivers (`rivers.ts`).
       parcel.sediment.assign(max(parcel.sediment.add(around.silting), 0));
-      const fromSediment = min(parcel.sediment, around.eroded).toVar();
+      const taken = carryToSea(world, parcel, around.eroded, around.continents.greaterThan(0.5));
+      const fromSediment = min(parcel.sediment, taken).toVar();
       parcel.sediment.subAssign(fromSediment);
-      parcel.continental.assign(max(parcel.continental.sub(around.eroded.sub(fromSediment)), 0));
+      parcel.continental.assign(max(parcel.continental.sub(taken.sub(fromSediment)), 0));
 
       // What the plume under this cell gets through this piece of crust.
       const reach = plumeAt(world, center).toVar();

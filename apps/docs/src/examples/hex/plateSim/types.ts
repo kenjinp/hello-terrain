@@ -120,6 +120,8 @@ export type PlateSimStatus = {
   land: number;
   /** How fast each plate is turning, as the speed of its fastest point on an Earth-sized planet. */
   plateSpeedsCmPerYear: number[];
+  /** Rock in the books and not on the map: crust collisions have yet to be handed back, and river load not yet laid at a coast (as heights summed over cells). */
+  inTransit: number;
 };
 
 /**
@@ -311,6 +313,9 @@ export type Plate = {
   flowTarget: [number, number, number];
   /** How close the plate is to tearing: it rifts at 1. */
   strain: number;
+  /** Continental crust its moves have lost and not yet been handed back, and how much each unit of its collision belt is handed back a step. */
+  owed?: number;
+  repaying?: number;
   /** Mean age of its sea floor in million years, once counted. */
   seaAge?: number;
   /** The age its place among the plates was last decided from, and that place: higher rides over lower (`plates/buoyancy.ts`). */
@@ -335,6 +340,8 @@ export type Clock = {
   lastBalance: number;
   /** Continental crust lost to the grid at joins and not yet handed back. */
   owed: number;
+  /** Rock rivers have taken off the land and not yet laid down at a coast. */
+  riverOwed: number;
   /** What is being handed back per step to a cell of collision belt at full squeeze. */
   repaying: number;
   stepsAtLastRead: number;

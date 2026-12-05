@@ -45,15 +45,46 @@ Kept: the sediment fix and exchange caps, holes patched with arriving crust (no 
 
 Whole planet, level 6, seed 4, 200 Myr:
 
-| | Plate-edge cells | Continent area | Land p99 | Land max |
-|---|---|---|---|---|
-| Before any of this (`edd3081`) | 15.7% | 90% | 3,737 m | 4,727 m |
-| Broken (`587cbc2`) | 14.9% | 108% | 784 m | 1,252 m |
-| Now | 13.6% | 87% | 4,136 m | 4,546 m |
+|                                | Plate-edge cells | Continent area | Land p99 | Land max |
+| ------------------------------ | ---------------- | -------------- | -------- | -------- |
+| Before any of this (`edd3081`) | 15.7%            | 90%            | 3,737 m  | 4,727 m  |
+| Broken (`587cbc2`)             | 14.9%            | 108%           | 784 m    | 1,252 m  |
+| Now                            | 13.6%            | 87%            | 4,136 m  | 4,546 m  |
 
-Feature tests at level 8: 61 pass, 43 fail, 4 not modelled. The transform test fails two checks again (sea let in along the fault, volcanic rock made); that is the honest state.
+Feature tests at level 8: 61 pass, 43 fail, 4 not modelled at that point (67 pass, 38 fail after the mountain-building work below). The transform test fails two checks again (sea let in along the fault, volcanic rock made); that is the honest state.
 
 **Rule from now on:** every change to the move pass is measured on a whole planet (plate-edge share, continent area, land heights) as well as on the feature tests, before it is kept. A hole must never be patched with a copy of continental crust: it creates crust and silences the ledger.
+
+## Mountain building: catalogue and state (2026-12-05)
+
+How each kind of range on Earth is made, what makes it here, and where it stands. Level 8 unless said.
+
+| Kind | Earth | Made here by | State |
+|---|---|---|---|
+| Collision chain | Himalaya, Alps, Zagros | Crust a plate loses where two continents overlap is handed back to that plate at the join, as squeeze^8 (`mountains.ts`, `plates/ledger.ts`) | **Works.** 5,390 m, 706 km wide above 2 km, 71 km crust |
+| Collision plateau | Tibet, Altiplano–Puna | Crust near 5.5 km takes no more, so the belt grows outward (`STRONGEST` in `mountains.ts`) | Rule in place, **no test of its own** (needs a long collision) |
+| Subduction range | Andes, Cascades | Nothing that works: plates are rigid and a margin cannot shorten | **Missing.** 690 m. Needs step B (parcels that move) |
+| Continental volcanic arc | Andes, Cascades | `erupt` over the slab | Present; too near the trench (72 km) |
+| Island arc | Marianas, Aleutians | `erupt` on the upper plate | 6 islands along 4,000 km; passes |
+| Accreted terranes | Western North America, Taiwan | Islands scraped onto the upper plate (`subduction.ts`) | Half kept (53%); never counted as continent |
+| Old belt wearing down | Appalachians, Urals | Rivers carry what erosion takes to the coasts (`rivers.ts`) | 30% of height left after 60 Myr (target 35%); stays narrow |
+| Foreland basin, fold-and-thrust belt | Ganges plain, Po basin | Nothing: river load goes to the coast, none stays inland | **Missing** |
+| Rift shoulders | East Africa, Red Sea flanks | Nothing | **Missing** |
+| Fault-block ranges | Basin and Range | Nothing: no extension inside a plate | **Missing** |
+| Ranges far from a boundary | Tien Shan, Rockies (Laramide) | Nothing: squeeze fades with distance and thickens nothing there | **Missing** |
+| Ranges along oblique transforms | Southern Alps (NZ), Transverse Ranges | Nothing | **Missing** |
+| Hotspot swells and shields | Hawaii, Yellowstone | `hotspots.ts`, `volcanism.ts` | Partial: piles are worn away under water |
+
+### What changed to get chains instead of blobs
+
+Measured on a whole planet (level 7, 200 Myr): land above 3 km was 9.2% of all land in patches about 830 km across; it is now 1.4% at level 8, and patches are about 400 km across at level 7.
+
+1. **Rivers** (`behaviours/rivers.ts`, `plates/rivers.ts`). Eroded rock used to be handed to the next cell downhill as sediment. It could not get away (the exchange caps bind at every level), so it piled a kilometre deep on a range's flanks and turned every chain into a swell. It now goes into one account and is laid down along the coasts, up to sea level. Exact: both ends are counted.
+2. **Erosion rate** 3000 → 150 km²/Myr. The old value was tuned while eroded rock stayed on the range. With rock leaving, it flattened everything within 40 Myr.
+3. **Each plate has its own ledger.** Crust lost in a collision was handed back across every collision belt on the planet; now only on the plate that lost it.
+4. **Sharper belt** (squeeze^8, was ^4) with a **strength limit**: first a narrow chain at the join, then outward growth once it is as high as crust can stand.
+
+Known weak points: rivers are one account for the planet, so a range's sediment lands on every coast, not its own (routing is step D); the collision test keeps 94.7% of its rock, so about 5% is still being lost somewhere; continents shrink to about 85% of their area over 200 Myr.
 
 ## Open issues
 

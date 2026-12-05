@@ -6,7 +6,11 @@ import {
   COUNTER_CRUST_MOVED,
   COUNTER_CRUST_SETTLED,
   COUNTER_JOINS,
+  COUNTER_COAST,
+  COUNTER_RIVER_LAID,
+  COUNTER_RIVER_LOAD,
   COUNTER_SEA_AGE,
+  RIVER_SCALE,
   SEA_AGE_UNIT,
   CRUST_COUNT_SCALE,
   COUNTER_GRIP,
@@ -38,6 +42,9 @@ export type PlateCount = {
   grip: Vec3;
   /** Turning force from mountain belts pushing back on it, per 1000 km of front at full height. */
   resist: Vec3;
+  /** Continental crust the last moves lost from this plate, per step, and the weight of collision belt it has to take it back. */
+  crustLost: number;
+  joins: number;
 };
 
 export type Census = {
@@ -52,6 +59,10 @@ export type Census = {
   crustSettled: number;
   crustMoved: number;
   joins: number;
+  /** Rock rivers took off the land, sediment they laid at coasts, and cells of coast with room, per step, as heights. */
+  riverLoad: number;
+  riverLaid: number;
+  coast: number;
 };
 
 /**
@@ -71,6 +82,9 @@ export function takeCensus(
   let crustSettled = 0;
   let crustMoved = 0;
   let joins = 0;
+  let riverLoad = 0;
+  let riverLaid = 0;
+  let coast = 0;
   for (let index = 0; index < PLATE_SIM_MAX_PLATES; index++) {
     // Totals wrap at 2^32; the change since last time survives that, and
     // read as a signed number it is right for forces too.
@@ -100,10 +114,16 @@ export function takeCensus(
       clock.lastCounters[at] = totals[at];
       return delta / stepped;
     };
-    crustSettled += count(COUNTER_CRUST_SETTLED) / CRUST_COUNT_SCALE;
-    crustMoved += count(COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE;
-    joins += count(COUNTER_JOINS) / JOIN_SCALE;
+    const settled = count(COUNTER_CRUST_SETTLED) / CRUST_COUNT_SCALE;
+    const moved = count(COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE;
+    const plateJoins = count(COUNTER_JOINS) / JOIN_SCALE;
+    crustSettled += settled;
+    crustMoved += moved;
+    joins += plateJoins;
     const seaAge = count(COUNTER_SEA_AGE) * SEA_AGE_UNIT;
+    riverLoad += count(COUNTER_RIVER_LOAD) / RIVER_SCALE;
+    riverLaid += count(COUNTER_RIVER_LAID) / RIVER_SCALE;
+    coast += count(COUNTER_COAST);
     const plate = plates[index];
     if (!plate?.active) continue;
     if (area < 1) {
@@ -112,7 +132,19 @@ export function takeCensus(
     }
     // Rounded down cell by cell, so half a unit is added back.
     if (area - continent >= 1) plate.seaAge = seaAge / (area - continent) + SEA_AGE_UNIT / 2;
-    counts.push({ index, plate, crashes, area, continent, trench, pull, grip, resist });
+    counts.push({
+      index,
+      plate,
+      crashes,
+      area,
+      continent,
+      trench,
+      pull,
+      grip,
+      resist,
+      crustLost: settled - moved,
+      joins: plateJoins,
+    });
   }
-  return { counts, landCells, crustSettled, crustMoved, joins };
+  return { counts, landCells, crustSettled, crustMoved, joins, riverLoad, riverLaid, coast };
 }
