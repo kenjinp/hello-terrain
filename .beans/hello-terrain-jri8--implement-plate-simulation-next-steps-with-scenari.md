@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-05T23:02:10Z
+updated_at: 2026-12-05T23:15:50Z
 ---
+
 
 
 
@@ -50,3 +51,10 @@ D drainage graph is implemented but not wired into erosion. Actual erosion-fixtu
 
 
 B follow-up selected monotone continental/sediment contacts and a bounded hybrid for smooth volcanic piles after isolated comparison: affected tests 27 pass/12 fail/2 deferred; both uniform/converging inventories pass below 6.53e-9 error. All margin regressions caused by quadratic continental reconstruction are recovered. Collision and hotspot mismatches remain. C frozen source is now measuring the L9 before/after cost. D river prototype conserves material below 5e-9 in CPU L8/L9 experiments; integration and scenario verification remain pending.
+
+
+C GPU validation completed: spherical-harmonic diffusion passes mass/bounds/amplitude at levels8/9; all four original level-agreement checks now pass. L9 mean frame cost rises1466.925→3977.183ms on SwiftShader. Targeted suite22/13/1: collision height/root recover but crust retention still fails; Andes crest position regresses; old range consistently too low/wide. Full details recorded. C is not marked complete while regressions remain.
+
+D integrated frozen bundle is running its L9 benchmark and collision/rift/margin/erosion/levels tests. CPU-only rivers conserve total material below1e-8 and pass the seven physical erosion checks at L8/L9, but cross-resolution crest agreement fails strongly (L7/8/9 height shares28.1/47.2/73.6%). This remains open.
+
+E and F experiments are prepared but unvalidated: exact Float32 boundary metadata carries trench distance and closing supply; age-dependent elastic flexure affects lower-plate basement consistently on CPU/GPU; arc feed derives from slab-depth geometry and boundary flux; distributed extensional transport thins bridging continent; coastal/arc conversion transfers existing cover instead of creating a root. Separate frozen D/E/arc/extension bundles preserve comparisons. Typecheck and focused lint pass; no feature-completion claim.
