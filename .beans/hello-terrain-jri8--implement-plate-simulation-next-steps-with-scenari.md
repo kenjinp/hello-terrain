@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-05T23:15:50Z
+updated_at: 2026-12-05T23:24:10Z
 ---
+
 
 
 
@@ -58,3 +59,6 @@ C GPU validation completed: spherical-harmonic diffusion passes mass/bounds/ampl
 D integrated frozen bundle is running its L9 benchmark and collision/rift/margin/erosion/levels tests. CPU-only rivers conserve total material below1e-8 and pass the seven physical erosion checks at L8/L9, but cross-resolution crest agreement fails strongly (L7/8/9 height shares28.1/47.2/73.6%). This remains open.
 
 E and F experiments are prepared but unvalidated: exact Float32 boundary metadata carries trench distance and closing supply; age-dependent elastic flexure affects lower-plate basement consistently on CPU/GPU; arc feed derives from slab-depth geometry and boundary flux; distributed extensional transport thins bridging continent; coastal/arc conversion transfers existing cover instead of creating a root. Separate frozen D/E/arc/extension bundles preserve comparisons. Typecheck and focused lint pass; no feature-completion claim.
+
+
+Found and reproduced a measurement bug: the east rift margin is scanned in descending x, but lengthOf summed signed spans, returning negative widths. Corrected physical length without changing the50–400km target; two regression tests pass via the new docs test command using existing workspace Vitest resolution. Saved baseline/pre-B remain failures; after-B and D sections satisfy the corrected two-sided width. Original results retained and retrospective numbers recorded in SCENARIO_RESULTS.md.

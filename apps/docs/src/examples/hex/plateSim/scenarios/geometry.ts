@@ -146,7 +146,7 @@ export function runs(
 }
 /** Total length of those stretches, counting each sample as its own half cell. */
 export const lengthOf = (found: [number, number][], step: number) =>
-  found.reduce((sum, [a, b]) => sum + (b - a) + step, 0);
+  found.reduce((sum, [a, b]) => sum + Math.abs(b - a) + step, 0);
 
 export const mean = (values: number[]) =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : Number.NaN;
