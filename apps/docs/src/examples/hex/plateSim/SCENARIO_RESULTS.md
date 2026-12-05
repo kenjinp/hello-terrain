@@ -691,3 +691,83 @@ The selected reconstruction passes the independent ten-Myr, level-6 uniform and 
 | The fault strays from its line by | 30 km | at most 44 km | pass |
 | Volcanic rock made, thickest | 0 m | at most 50 m | pass |
 | Basins and ranges where the fault bends | not measurable | A fault here is the edge between cells; it has no bends of its own to pull apart or press together | not modelled |
+
+## C: uncapped exchange checkpoint
+
+The frozen `harness-c-substeps.js` adds C to the selected contact-limited B transport; no rivers, trench flexure or new arc/rift rules participate. The targeted level-8 suite is **22 pass, 13 fail, 1 not modelled**, 579.02 s. All four original level-agreement checks pass. Collision height and root recover, but continental retention and cross-section retention still fail. Andes crest position regresses. Erosion becomes consistently too low and too wide at both resolutions; agreement does not establish physical correctness.
+
+An independent stationary spherical-harmonic creep check (P4, 30,000 km²/Myr, 2 Myr) passes mass conservation, extrema and the analytic decay rate at levels8/9. Expected amplitude2.912606 km; measured2.908038/2.908194 km. Relative mass errors2.26e-8/4.31e-7. Exchanges168/575; times13.008/82.335 s.
+
+### Level-9 cost before and after C
+
+Same SwiftShader device, initial erosion fixture,0.2 Myr warmup,12 requests of0.1 Myr, queue completion awaited for every measurement. No rendering, river routing or flexure is included.
+
+| Measurement | Before C | C |
+|---|---:|---:|
+| Mean frame ms | 1466.925 | 3977.183 |
+| Median frame ms | 1460.900 | 3941.800 |
+| p95 frame ms | 1515.700 | 4124.000 |
+| Mean physical-step ms | 733.463 | 1988.592 |
+| Simulated Myr/s | 0.068170 | 0.025143 |
+
+C uses20–22 exchange substeps per requested frame (two physical steps). Its2.71× frame cost is measured, not a real-time performance claim. The analytical check and physical level agreement explain why the old caps cannot be retained merely to reduce cost.
+
+Evidence: `c-exchange-level-{8,9}.json`, `before-c-steps-level-9.json`, `c-steps-level-9.json`, `c-substeps-level-8.json`.
+
+Frozen C bundle SHA-256: `a51f2c7309457cfc54c1214d0c5a1579450a1a03026c1750e036ef2b7b44d1b2`.
+
+### C: andes
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The sea floor goes under, not the continent (share of what was swallowed) | 89.2% | 85.0% to 110.0% | pass |
+| A trench runs along the boundary, deeper than the floor beside it | -0 m | 1,500 m to 5,000 m | fail |
+| A narrow shelf off the coast, as on an active margin | 0 km | 5 km to 120 km | fail |
+| Height of the range (averaged along it) | 520 m | 3,000 m to 5,500 m | fail |
+| Width of the range above 1,500 m | 0 km | 150 km to 700 km | fail |
+| Crest stands this far inland of the boundary | 11 km | 100 km to 500 km | fail |
+| Thickest crust under the range | 38 km | 50 km to 75 km | fail |
+| Volcanoes sit this far inland of the boundary | -32 km | 100 km to 400 km | fail |
+| The volcanic line is this wide | 132 km | at most 250 km | pass |
+| Sediment scraped off at the edge is thicker than what arrives by | 3.77× | at least 3.00× | pass |
+| The interior, 1,500 km and more inland, stays low | 300 m | at most 800 m | pass |
+| Area of continent kept | 97.9% | 97.0% to 108.0% | pass |
+| Continental crust kept | 97.2% | 98.0% to 106.0% | fail |
+
+### C: collision
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor left between the continents | 0 km | at most 44 km | pass |
+| Joins between the two plates across the belt | 1 | 1 to 1 | pass |
+| Continental crust kept, whole planet | 89.6% | 97.0% to 103.0% | fail |
+| Crust kept on the line across the bench | 90.0% | 92.0% to 108.0% | fail |
+| Height of the belt (averaged along it) | 4,060 m | 4,000 m to 6,000 m | pass |
+| Highest single point | 4,080 m | at most 9,000 m | pass |
+| Width of the belt above 2,000 m | 1434 km | 300 km to 1500 km | pass |
+| Thickest crust under the belt | 62 km | 55 km to 80 km | pass |
+| The interiors, 1,500 km and more from the join, stay low | 120 m | at most 800 m | pass |
+| The plates slow once the continents meet (closing speed against the start) | 13.2% | at most 60.0% | pass |
+| Sediment shed from the belt, thickest pile | 2,740 m | at least 1,000 m | pass |
+
+### C: erosion
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Height left after 60 million years | 22.6% | 35.0% to 85.0% | fail |
+| Rock kept: crust and sediment together | 100.0% | 98.0% to 102.0% | pass |
+| Sediment shed to the west, as a share of all of it (the range is the same both ways) | 49.9% | 40.0% to 60.0% | pass |
+| Width of the range against its width at the start | 5.86× | at most 1.60× | fail |
+| Mean height of the lowlands | 420 m | 100 m to 700 m | pass |
+| Share of the worn rock that reached the sea | 4.4% | at least 30.0% | fail |
+| Crust left under the crest | 42 km | 40 km to 65 km | pass |
+| Valleys cut into the range | not measurable | A cell has one height; there are no rivers, so no valleys or relief inside the range | not modelled |
+
+### C: levels
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor under a continent: crest height | 523 at level 8, 538 at level 7 (3% apart) | within 15% | pass |
+| Sea floor under a continent: thickest crust | 38 at level 8, 38 at level 7 (0% apart) | within 15% | pass |
+| An old range wears down: share of height left | 0.23 at level 8, 0.23 at level 7 (2% apart) | within 15% | pass |
+| An old range wears down: width against the start | 5.86 at level 8, 5.86 at level 7 (0% apart) | within 15% | pass |
