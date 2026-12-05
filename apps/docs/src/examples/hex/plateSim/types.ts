@@ -28,7 +28,9 @@ export const DEFAULT_PARAMS: PlateSimParams = {
   erosionRate: 0.004,
   shelfWidthKm: 300,
   hotspots: 5,
-  hotspotRate: 0.12,
+  // A vent must build kilometres of basalt during its few Myr over a plume.
+  // One column unit/Myr is 6.5 km/Myr before the footprint and pulse.
+  hotspotRate: 1,
   slabPull: 1,
   collisionGrip: 1,
 };
@@ -118,6 +120,14 @@ export type PlateSimStatus = {
   steps: number;
   /** Share of the surface that is continental crust, 0 to 1 (updated now and then). */
   land: number;
+  /**
+   * Move-pass rock deficit awaiting repayment, in summed cell-column units.
+   * Negative means movement created rock. Updated by `reorganise`; the
+   * counters are quantised, so this is a diagnostic rather than an exact volume.
+   */
+  owed: number;
+  /** Rock repaid per step per fully squeezed collision-belt cell, in column units. */
+  repaying: number;
   /** How fast each plate is turning, as the speed of its fastest point on an Earth-sized planet. */
   plateSpeedsCmPerYear: number[];
 };
@@ -328,7 +338,7 @@ export type Clock = {
   lastCounters: Float64Array;
   /** When the forces on the plates were last balanced, in million years. */
   lastBalance: number;
-  /** Continental crust lost to the grid at joins and not yet handed back. */
+  /** Move-pass rock deficit not yet handed back; negative means rock was created. */
   owed: number;
   /** What is being handed back per step to a cell of collision belt at full squeeze. */
   repaying: number;

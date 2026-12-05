@@ -1,6 +1,6 @@
-import { exp } from "three/tsl";
+import { exp, select } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { HEAT_FADE_YEARS } from "../constants";
+import { HEAT_FADE_YEARS, VOLCANIC_HEAT_FADE_YEARS } from "../constants";
 import { elevationFrom, isContinent, one, restPosition } from "../crust";
 import type { World } from "../world";
 
@@ -49,7 +49,13 @@ export function readParcel(world: World, slot: Node): Parcel {
     elevation: () => elevationFrom(continental, age, sediment, volcanism),
     continent: one(isContinent(crust)).toVar(),
     squeeze: crust.y.toVar(),
-    heat: crust.z.mul(exp(years.div(-HEAT_FADE_YEARS))).toVar(),
+    heat: crust.z
+      .mul(
+        exp(
+          years.div(select(volcanism.greaterThan(0), -VOLCANIC_HEAT_FADE_YEARS, -HEAT_FADE_YEARS)),
+        ),
+      )
+      .toVar(),
     tag,
   };
 }

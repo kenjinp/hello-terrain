@@ -66,9 +66,11 @@ export const GRIP_GAIN = 1500;
 /** Used to turn cells into kilometres, so the sliders read in Earth's units. */
 export const PLANET_RADIUS_KM = 6371;
 /** Elevation of brand-new sea floor at a ridge (sea level is 0). */
-export const RIDGE_HEIGHT = -0.3;
+export const RIDGE_HEIGHT = -2600 / 8000;
 /** Time for new crust to lose about two thirds of its glow, in million years. */
 export const HEAT_FADE_YEARS = 12;
+/** Surface lava cools faster than the oceanic lithosphere beneath it (Myr). */
+export const VOLCANIC_HEAT_FADE_YEARS = 9;
 /**
  * How fast things spread sideways, in square km per million years, so that
  * they cover the same ground at every level of the grid (see
@@ -95,8 +97,6 @@ export const USUAL_EROSION = 0.004;
 export const WEDGE_SHARE = 0.5;
 /** How many times finer the fold pattern is along the push than across it. */
 export const FOLD_STRETCH = 5;
-/** How high a volcanic island builds (continents sit at about 0.1 and up). */
-export const ISLAND_HEIGHT = 0.09;
 /** The tallest pile of volcanic rock the sea floor carries: enough to reach the surface from the deeps. */
 export const SEAMOUNT_HEIGHT = 1.2;
 /** The tallest volcanic field a hotspot builds on a continent. */

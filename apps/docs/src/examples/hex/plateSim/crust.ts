@@ -5,6 +5,7 @@ import {
   float,
   floor,
   max,
+  min,
   normalize,
   select,
   sign,
@@ -15,7 +16,7 @@ import {
   vec4,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST } from "./constants";
+import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST, SEA_METRES } from "./constants";
 
 /**
  * The crust column: what a parcel of crust is made of, how that is packed
@@ -95,20 +96,43 @@ export const packRest = (position: Node, sediment: Node, plate: Node) =>
   vec4(packDirection(position), sediment, plate);
 export const restPosition = (rest: Node) => unpackDirection(rest.xy);
 
-/** How deep bare sea floor of an age lies: new and hot at a ridge, sinking as it cools. */
-export const oceanDepth = (age: Node) =>
-  float(RIDGE_HEIGHT).sub(float(0.55).mul(float(1).sub(exp(age.div(-70)))));
-export const oceanDepthCpu = (age: number) => RIDGE_HEIGHT - 0.55 * (1 - Math.exp(-age / 70));
+/**
+ * GDH1 plate cooling (Stein & Stein, 1992, doi:10.1038/359123a0).
+ * Young lithosphere cools as a half-space; the finite plate approaches a
+ * depth of 5,651 m instead of sinking indefinitely. Age is in Myr.
+ */
+export const oceanDepth = (age: Node) => {
+  const elapsed = max(age, 0);
+  return select(
+    elapsed.lessThanEqual(20),
+    float(RIDGE_HEIGHT).sub(sqrt(elapsed).mul(365 / SEA_METRES)),
+    float(5651)
+      .sub(exp(elapsed.mul(-0.0278)).mul(2473))
+      .div(-SEA_METRES),
+  );
+};
+export const oceanDepthCpu = (age: number) => {
+  const elapsed = Math.max(age, 0);
+  return elapsed <= 20
+    ? RIDGE_HEIGHT - (365 * Math.sqrt(elapsed)) / SEA_METRES
+    : -(5651 - 2473 * Math.exp(-0.0278 * elapsed)) / SEA_METRES;
+};
 
 /**
  * Height above sea level, from the column. Crust floats: continental crust
  * of the thickness that stands at sea level is `SEA_LEVEL_CRUST`, and more
  * or less than that stands higher or lower by the difference, though never
- * lower than bare sea floor of its age. Sediment and volcanic rock lie on
- * top.
+ * lower than bare sea floor of its age. Submerged sediment displaces water
+ * and depresses its basement by half its thickness. Once the column reaches
+ * sea level, no more water is displaced. Rock is retained in the column.
  */
-export const elevationFrom = (continental: Node, age: Node, sediment: Node, volcanic: Node) =>
-  max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(sediment).add(volcanic);
+export const elevationFrom = (continental: Node, age: Node, sediment: Node, volcanic: Node) => {
+  const basement = max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(volcanic);
+  // Solving depression = 0.5 * submerged thickness includes the extra
+  // accommodation the load itself creates; it does not depend on the grid.
+  const depression = min(max(sediment, 0), max(basement.negate(), 0).mul(2)).mul(0.5);
+  return basement.add(sediment).sub(depression);
+};
 export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
   elevationFrom(crust.x, crust.w, rest.z, tag.w);
 export const elevationCpu = (
@@ -116,7 +140,11 @@ export const elevationCpu = (
   age: number,
   sediment: number,
   volcanic: number,
-) => Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + sediment + volcanic;
+) => {
+  const basement = Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + volcanic;
+  const depression = Math.min(Math.max(sediment, 0), Math.max(-basement, 0) * 2) * 0.5;
+  return basement + sediment - depression;
+};
 
 /** Continent: enough continental crust that it floats and cannot sink into the mantle. */
 export const isContinent = (crust: Node) => crust.x.greaterThan(CONTINENT_MIN);

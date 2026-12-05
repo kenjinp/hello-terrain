@@ -1,0 +1,31 @@
+---
+# hello-terrain-jri8
+title: Implement plate simulation next steps with scenario evidence
+status: in-progress
+type: feature
+priority: normal
+created_at: 2026-12-05T18:55:59Z
+updated_at: 2026-12-05T19:02:15Z
+---
+
+Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
+
+## Checklist
+
+- [x] Record full level-8 baseline, device and reproducible harness.
+- [ ] A: plate cooling, submarine volcanic preservation and sediment loading; targeted scenarios.
+- [x] Small fixes: conservative crust spreading and visible ledger; targeted scenarios.
+- [ ] B: isolated conservative movement and shortening commit, full suites before and after.
+- [ ] C: exchange substeps, level agreement and measured level-9 cost.
+- [ ] D: routed rivers and sediment base level, measured level-9 cost and targeted scenarios.
+- [ ] E: plate bending and trenches; targeted scenarios.
+- [ ] F: slab-depth arc flux and pre-break rift thinning; targeted scenarios.
+- [ ] Final full suite, cross-level evidence, docs, checks and clean committed head.
+
+## Setup
+
+Isolated worktree verified. Base head recorded in task evidence directory. Dependencies and all four library package builds succeeded. No-mistakes doctor reports a live daemon and runnable validation agent. Full level-8 baseline is running on Chrome 145 SwiftShader; RTX 4090 is present on the Windows host, but the task browser currently uses software WebGPU.
+
+Baseline reproduced at 718db8004cd5cf65a3bae453edf199669e5b6985: 62 pass, 42 fail, 4 deferred, 598.84 seconds total on Chrome 145 SwiftShader. Full JSON, environment and reproducible harness are in /home/kenny/projects/firstmate/data/terrain-plate-scenarios/.
+
+A implementation is in progress. Level-8 hotspot improved from 4 pass / 4 fail to 8 pass / 0 fail; plume-head check remains deferred. Collision retains 9 passing checks after the spreading correction (belt 5,700 m; width 1,235 km). GDH1 cooling, sediment loading and submerged volcanic preservation are implemented. Margin subsidence currently regressed from 65.8% to 10.0% because its old pass was cooling rather than new sediment loading; the pile remains unchanged at 300 m. River/deposition work must resolve it before delivery. Planet depth remains outside target (5,470 m). Same-parameter level-9 hotspot run is in progress.

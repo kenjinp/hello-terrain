@@ -1,6 +1,6 @@
-import { If, clamp, float, max, select, smoothstep } from "three/tsl";
+import { If, max, min, smoothstep } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { ISLAND_HEIGHT, SEAMOUNT_HEIGHT, SEA_LEVEL_CRUST } from "../constants";
+import { SEAMOUNT_HEIGHT, SEA_LEVEL_CRUST } from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
@@ -16,7 +16,8 @@ import { erupt } from "./volcanism";
  *   volcanic rock piles up (`volcanism.ts`): seamounts, and where a pile
  *   breaks the surface, an island. An island is not a kind of crust here,
  *   only sea floor with enough on it; it builds to a modest height while it
- *   is fed and wears back under the sea when it is not.
+ *   is fed. Waves plane off exposed rock; the submerged pedestal survives
+ *   and sinks as its plate cools.
  * - Margins. A high range on a coast spreads continental crust onto the
  *   floor beside it. Enough of it and the floor is continent, at first
  *   still under water.
@@ -45,14 +46,13 @@ export function shapeSeaFloor(
     .add(plume.mul(hotspotRate))
     .toVar();
   const height = parcel.elevation().toVar();
-  // Under water the last climb to the surface is the slow part; above it an
-  // island builds only to a modest height.
-  const room = select(
-    height.greaterThan(0),
-    max(float(1).sub(height.div(ISLAND_HEIGHT)), 0),
-    clamp(height.negate().div(0.3), 0.3, 1),
-  );
-  erupt(world, parcel, feed, SEAMOUNT_HEIGHT, erosionRate.mul(3), room);
+  // Magma supply builds the column across sea level without a prescribed
+  // island height; the exposed part is limited by supply and erosion.
+  // Waves can plane an emerged island to sea level, but cannot remove its
+  // submerged pedestal. Extinct seamounts keep their rock as the plate cools
+  // and sinks. Limit this step's wear to the rock actually above water.
+  const wear = min(erosionRate.mul(6), max(height, 0).div(max(world.uniforms.years, 1e-9)));
+  erupt(world, parcel, feed, SEAMOUNT_HEIGHT, wear);
 
   // Joining a continent: what stands above the sea turns into continental
   // crust that stands just as high.
