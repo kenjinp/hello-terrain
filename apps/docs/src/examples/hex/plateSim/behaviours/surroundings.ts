@@ -6,6 +6,19 @@ import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
 /** What a parcel has around it, gathered once and used by several behaviours. */
+/**
+ * The most of a difference in height that each kind of exchange may pass to
+ * one neighbour in a step. A parcel has six neighbours and all three kinds
+ * move its surface, so together they must stay under a sixth: past that a
+ * peak can give away more than it stands above its neighbours, the surface
+ * overshoots and rings, and the clamps at zero turn the ringing into rock
+ * from nowhere. Where a rate asks for more than this (fine grids, long
+ * steps) it is slowed to it.
+ */
+const MOST_WORN = 0.05;
+const MOST_CARRIED = 0.06;
+const MOST_SPREAD = 0.04;
+
 export type Surroundings = {
   /** How many neighbours are continent. */
   continents: Node;
@@ -52,14 +65,18 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
   const eroded = float(0).toVar();
   const silting = float(0).toVar();
   const mine = parcel.elevation().toVar();
-  const mineErodes = parcel.continent.greaterThan(0.5).and(mine.greaterThan(0));
+  const mineErodes = parcel.continent.greaterThan(0.5).and(mine.greaterThan(0)).toVar();
   // Shares of a difference that pass between two neighbours this step. All
   // are rates per km turned into rates per cell, and capped so that six
   // neighbours together never move more than there is.
-  const share = years.mul(world.sharePerSpread);
-  const erosion = erosionRate.div(USUAL_EROSION);
-  const wear = min(share.mul(erosion).mul(world.spreads.erosion), 0.15);
-  const carry = min(share.mul(erosion).mul(world.spreads.sediment), 0.15);
+  // These are worked out here, once, and not where they are first used. An
+  // expression first used inside a branch is only worked out if that branch
+  // is taken, and a neighbour that takes another branch then reads nothing:
+  // that once made a parcel give to all six neighbours and receive from one.
+  const share = years.mul(world.sharePerSpread).toVar();
+  const erosion = erosionRate.div(USUAL_EROSION).toVar();
+  const wear = min(share.mul(erosion).mul(world.spreads.erosion), MOST_WORN).toVar();
+  const carry = min(share.mul(erosion).mul(world.spreads.sediment), MOST_CARRIED).toVar();
   return {
     continents,
     spreading,
@@ -78,7 +95,7 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
       );
       const ease = min(
         share.mul(creep.add(higher.mul(higher).mul(higher).mul(world.spreads.collapse))),
-        0.12,
+        MOST_SPREAD,
       );
       spreading.addAssign(theirCrust.x.sub(parcel.continental).mul(ease));
 
