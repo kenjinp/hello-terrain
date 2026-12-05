@@ -1,6 +1,6 @@
-import { If, cross, dot, float, floor, max, min, select, vec3, vec4 } from "three/tsl";
+import { If, cross, dot, float, max, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { elevationOf, isContinent, one, plateRank, restPosition, settledTag, turn } from "../crust";
+import { elevationOf, isContinent, one, restPosition, settledTag, turn } from "../crust";
 import type { World } from "../world";
 
 /** A parcel in or beside the cell: where it is now, whose it is, whether it is land. */
@@ -119,18 +119,16 @@ export function findArrivals(
         // sea floor. Continent cannot ride over continent, so where two
         // meet the one already holding the cell keeps it, and the boundary
         // stays where it is while the incoming crust piles up against it.
-        // Between two sea floors the younger rides over the older, which
-        // is colder and denser: taken in steps of 25 million years, so
-        // that one plate goes under along a whole trench instead of the
-        // two interleaving cell by cell. Only between floors of the same
-        // age does the plates' fixed ranking decide.
+        // Between two sea floors the plate with the younger floor rides
+        // over the one with the older, which is colder and denser. That
+        // is decided for a whole plate at a time (`plates/buoyancy.ts`):
+        // decided cell by cell, the two would interleave and shred each
+        // other.
         const continent = isContinent(crust);
-        const youth = select(continent, float(0), floor(float(300).sub(min(crust.w, 300)).div(25)));
         const lift = one(continent)
           .mul(4194304)
           .add(one(continent.and(rest.w.equal(home))).mul(2097152))
-          .add(youth.mul(4096))
-          .add(plateRank(rest.w))
+          .add(world.plateRank(rest.w))
           .toVar();
         const take = () => {
           found.assign(1);

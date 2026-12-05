@@ -2,7 +2,7 @@
 
 Status as of 2026-12-05, branch `hex-sphere-crater-moon` at `2463076`.
 
-This is the working list for `plateSim`. The feature tests it refers to are in `scenarios/`, and the docs page *Examples → Tectonic Feature Tests* runs them. The full feature-by-feature targets and the history of each fix are kept in the project notes (`tectonic-feature-targets.md`).
+This is the working list for `plateSim`. The feature tests it refers to are in `scenarios/`, and the docs page _Examples → Tectonic Feature Tests_ runs them. The full feature-by-feature targets and the history of each fix are kept in the project notes (`tectonic-feature-targets.md`).
 
 ## Ground rules
 
@@ -16,20 +16,20 @@ This is the working list for `plateSim`. The feature tests it refers to are in `
 
 Level 8, kenbox GPU: **62 pass, 42 fail, 4 not modelled**.
 
-| Test | Pass | Fail | Not modelled |
-|---|---|---|---|
-| Mid-ocean ridge | 6 | 1 | |
-| Sea floor under a continent (Andes) | 6 | 7 | |
-| Sea floor under sea floor (Marianas) | 6 | 3 | |
-| Continent meets continent | 9 | 2 | |
-| Rift and passive margins | 6 | 3 | |
-| Continental shelf, slope and rise | 6 | 5 | 1 |
-| Hotspot chain | 4 | 4 | 1 |
-| Transform boundary | 6 | 1 | 1 |
-| Island arc meets a continent | 3 | 3 | |
-| An old range wears down | 4 | 3 | 1 |
-| The same at every level | 1 | 3 | |
-| A whole planet | 5 | 7 | |
+| Test                                 | Pass | Fail | Not modelled |
+| ------------------------------------ | ---- | ---- | ------------ |
+| Mid-ocean ridge                      | 6    | 1    |              |
+| Sea floor under a continent (Andes)  | 6    | 7    |              |
+| Sea floor under sea floor (Marianas) | 6    | 3    |              |
+| Continent meets continent            | 9    | 2    |              |
+| Rift and passive margins             | 6    | 3    |              |
+| Continental shelf, slope and rise    | 6    | 5    | 1            |
+| Hotspot chain                        | 4    | 4    | 1            |
+| Transform boundary                   | 6    | 1    | 1            |
+| Island arc meets a continent         | 3    | 3    |              |
+| An old range wears down              | 4    | 3    | 1            |
+| The same at every level              | 1    | 3    |              |
+| A whole planet                       | 5    | 7    |              |
 
 Fixed and committed in this round: sediment arriving from one neighbour in six; exchanges overshooting on fine grids (capped); old floor stranded at ridges; the wrong plate subducting; trenches flipping where new floor was made at their ragged front; the transform letting in sea; the lopsided rift.
 
@@ -45,17 +45,17 @@ Fixed and committed in this round: sediment arriving from one neighbour in six; 
 
 ### Missing physics
 
-| Missing | Fails in | Earth |
-|---|---|---|
-| A range and thick crust above a subduction zone | Andes: height 650 m, crust 39 km | 3–5.5 km, 50–75 km |
-| Trenches (the sinking plate bending down) | Andes, Marianas | 1.5–5 km deeper than the floor beside |
-| Sinking under sediment | Margin: no subsidence under the pile | about half the pile's thickness |
-| A base level for sediment | Margin: break at 920–1,380 m, 300 m of sediment | break at ~140 m, km of sediment |
-| Seamounts that sink instead of eroding | Hotspot: 2 volcanoes, track 56% | chain lasts 80 Myr |
-| An age–depth curve that flattens | Planet: sea 5,550 m deep | ~3,700 m mean |
-| Rivers (erosion by drainage area and slope) | Old range: 3.9× wider, 3% reaches sea | stays narrow, most reaches sea |
-| Arc melt placed by slab depth | Andes, Marianas: arc width | 100–170 km behind the trench, narrow |
-| Rifting that thins the crust before it breaks | Rift, margin: stretched crust on neither side | 50–300 km of thinned crust |
+| Missing                                         | Fails in                                        | Earth                                 |
+| ----------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
+| A range and thick crust above a subduction zone | Andes: height 650 m, crust 39 km                | 3–5.5 km, 50–75 km                    |
+| Trenches (the sinking plate bending down)       | Andes, Marianas                                 | 1.5–5 km deeper than the floor beside |
+| Sinking under sediment                          | Margin: no subsidence under the pile            | about half the pile's thickness       |
+| A base level for sediment                       | Margin: break at 920–1,380 m, 300 m of sediment | break at ~140 m, km of sediment       |
+| Seamounts that sink instead of eroding          | Hotspot: 2 volcanoes, track 56%                 | chain lasts 80 Myr                    |
+| An age–depth curve that flattens                | Planet: sea 5,550 m deep                        | ~3,700 m mean                         |
+| Rivers (erosion by drainage area and slope)     | Old range: 3.9× wider, 3% reaches sea           | stays narrow, most reaches sea        |
+| Arc melt placed by slab depth                   | Andes, Marianas: arc width                      | 100–170 km behind the trench, narrow  |
+| Rifting that thins the crust before it breaks   | Rift, margin: stretched crust on neither side   | 50–300 km of thinned crust            |
 
 Left out on purpose for now, each with a failing or not-modelled check so the gap stays visible: back-arc basins, ridge segmentation and fracture zones, plume heads, subduction initiation, sea-level change.
 

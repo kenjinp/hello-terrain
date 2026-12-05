@@ -9,7 +9,6 @@ import {
   select,
   sign,
   sqrt,
-  uint,
   vec2,
   vec3,
   vec4,
@@ -145,13 +144,6 @@ export const packPush = (direction: Node) => {
 export const hasPush = (tag: Node) => abs(tag.y).add(abs(tag.z)).greaterThan(5e-4);
 export const unpackPush = (tag: Node) =>
   vec3(tag.y, tag.z, sqrt(max(float(1).sub(tag.y.mul(tag.y)).sub(tag.z.mul(tag.z)), 0)));
-
-/**
- * Which plate is the upper one where two of the same kind meet. Decided per
- * plate, not per cell, or the two would interleave and shred each other.
- */
-export const plateRank = (plate: Node) =>
-  float(uint(plate).mul(uint(2654435761)).shiftRight(uint(20)));
 
 /** Turn a vector by a quaternion, and by its inverse. */
 export const turn = (q: Node, v: Node) =>

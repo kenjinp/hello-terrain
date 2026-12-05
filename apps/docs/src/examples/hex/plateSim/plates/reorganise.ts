@@ -1,3 +1,4 @@
+import { rankPlates } from "./buoyancy";
 import type { WebGPURenderer } from "three/webgpu";
 import type { Clock, Dice, Plate } from "../types";
 import type { World } from "../world";
@@ -42,5 +43,6 @@ export async function reorganisePlates(
     buildStrain(world, census, years);
     await riftStrainedPlate(world, renderer, splitPass, plates, census, totals, clock, dice);
   }
+  rankPlates(plates);
   uploadPlates(world, plates);
 }
