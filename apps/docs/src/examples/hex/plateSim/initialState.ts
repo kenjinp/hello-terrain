@@ -110,6 +110,7 @@ export function layOutPlanet(
   clock.stepsAtLastRead = 0;
   clock.lastBalance = 0;
   clock.owed = 0;
+  clock.repaying = 0;
   world.uniforms.repay.value = 0;
   clock.landShare = options.land;
   clock.nextSplit = 60 + dice.next() * 80;

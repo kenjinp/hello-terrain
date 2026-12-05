@@ -12,6 +12,7 @@ import {
   COUNTER_RESIST,
   COUNTER_TRENCH,
   FORCE_SCALE,
+  JOIN_SCALE,
   PLATE_SIM_MAX_PLATES,
 } from "../constants";
 import type { Clock, Plate } from "../types";
@@ -43,8 +44,8 @@ export type Census = {
   /** Continental cells on the whole planet. */
   landCells: number;
   /**
-   * Per step, over the whole planet: continental crust before each move,
-   * after it, and the cells where two continents met.
+   * Per step, over the whole planet: rock before each move, after it, and
+   * how much collision belt there is (cells, weighted by their squeeze).
    */
   crustSettled: number;
   crustMoved: number;
@@ -99,7 +100,7 @@ export function takeCensus(
     };
     crustSettled += count(COUNTER_CRUST_SETTLED) / CRUST_COUNT_SCALE;
     crustMoved += count(COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE;
-    joins += count(COUNTER_JOINS);
+    joins += count(COUNTER_JOINS) / JOIN_SCALE;
     const plate = plates[index];
     if (!plate?.active) continue;
     if (area < 1) {

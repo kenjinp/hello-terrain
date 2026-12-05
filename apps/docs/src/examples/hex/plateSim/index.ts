@@ -19,6 +19,7 @@ import {
   type PlateSimParams,
 } from "./types";
 import { measurePlanet } from "./measure";
+import type { Spreads } from "./world";
 import { createColorNode } from "./views/colorNode";
 import { sampleCrust } from "./views/crustSampler";
 import { createWorld } from "./world";
@@ -61,8 +62,8 @@ export type {
  *
  * This file only wires them together.
  */
-export function createPlateSim(level: number): PlateSim {
-  const world = createWorld(level);
+export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): PlateSim {
+  const world = createWorld(level, spreads);
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
@@ -83,6 +84,7 @@ export function createPlateSim(level: number): PlateSim {
     lastCounters: new Float64Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE),
     lastBalance: 0,
     owed: 0,
+    repaying: 0,
     stepsAtLastRead: 0,
   };
 

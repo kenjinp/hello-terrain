@@ -11,7 +11,7 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * trench its sea floor is sinking at; then the turning force (x, y, z) from
  * slab pull, from continents gripping each other, and from mountain belts
  * pushing back; then its continental crust before each move and after it,
- * and the cells where its continent met another's (see
+ * and how much collision belt it has to hand crust back to (see
  * `plates/ledger.ts`). Lengths and forces are
  * whole numbers of 1/`FORCE_SCALE`.
  */
@@ -26,6 +26,8 @@ export const COUNTER_RESIST = 10;
 export const COUNTER_CRUST_SETTLED = 13;
 export const COUNTER_CRUST_MOVED = 14;
 export const COUNTER_JOINS = 15;
+/** Collision belts are counted in whole numbers of 1/`JOIN_SCALE` of a cell. */
+export const JOIN_SCALE = 256;
 /** Continental crust is counted in whole numbers of 1/`CRUST_COUNT_SCALE`. */
 export const CRUST_COUNT_SCALE = 16;
 export const FORCE_SCALE = 4096;
@@ -46,12 +48,6 @@ export const OROGENY_STRESS = 3;
  * by a belt about 5 km high, as India is by Tibet.
  */
 export const RESIST_GAIN = 30;
-/**
- * How readily thick crust spreads sideways under its own weight, per million
- * years at full height. It goes as the cube of the height: low ground does
- * not move, a high plateau flattens and widens.
- */
-export const COLLAPSE_RATE = 0.5;
 /** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
 export const CONTINENT_DRAG = 3;
 /**
@@ -74,15 +70,29 @@ export const RIDGE_HEIGHT = -0.3;
 /** Time for new crust to lose about two thirds of its glow, in million years. */
 export const HEAT_FADE_YEARS = 12;
 /**
- * Erosion and sediment, as multiples of the erosion slider. Each million
- * years an upland loses this share of its fall to a neighbour, as bedrock
- * worn off and laid on that neighbour; loose sediment moves on downhill, in
- * proportion to the slope beyond what it can rest at, several times faster.
+ * How fast things spread sideways, in square km per million years, so that
+ * they cover the same ground at every level of the grid (see
+ * `sharePerSpread` in `world.ts`).
+ *
+ * - Bedrock erosion and sediment transport are for the erosion slider at
+ *   its usual 0.004 and scale with it. Erosion smooths an upland over a
+ *   few hundred km in a hundred million years; loose sediment travels
+ *   several times as fast.
+ * - Collapse is how readily thick crust spreads under its own weight, for
+ *   crust standing a full unit (6.5 km) above the sea; it goes as the cube
+ *   of the height, so low ground does not move and a high plateau flattens
+ *   and widens.
+ * - Creep is the slow sagging of any continental crust towards the
+ *   continent beside it.
  */
-export const BEDROCK_EROSION = 10;
+export const EROSION_SPREAD = 3000;
+export const SEDIMENT_SPREAD = 15000;
+export const COLLAPSE_SPREAD = 12000;
+export const CREEP_SPREAD = 12;
+/** The erosion slider's usual setting, which the two rates above are for. */
+export const USUAL_EROSION = 0.004;
 /** The share of the sediment on a sinking plate that is scraped onto the upper plate; the rest goes down. */
 export const WEDGE_SHARE = 0.5;
-export const SEDIMENT_TRANSPORT = 40;
 /** How many times finer the fold pattern is along the push than across it. */
 export const FOLD_STRETCH = 5;
 /** How high a volcanic island builds (continents sit at about 0.1 and up). */

@@ -16,7 +16,6 @@ import {
 import type { Node } from "three/webgpu";
 import {
   COUNTER_GRIP,
-  COUNTER_JOINS,
   COUNTER_PULL,
   COUNTER_RESIST,
   COUNTER_TRENCH,
@@ -112,18 +111,6 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
         packPush(pushFrom),
         arrival.tag.w,
       ),
-    );
-  });
-
-  // Continent cannot sink, so what arrives at a join stays. Moving crust
-  // on a grid loses the part of one continent that another now covers; the
-  // plates keep a ledger of exactly how much (`plates/ledger.ts`), and it
-  // is handed back here, to the crust at the join.
-  If(lowerContinent.and(upperContinent), () => {
-    arrival.crust.x.addAssign(world.uniforms.repay);
-    atomicAdd(
-      world.counters.node.element(world.counterRow(upperPlate).add(uint(COUNTER_JOINS))),
-      uint(1),
     );
   });
 

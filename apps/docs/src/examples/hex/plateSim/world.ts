@@ -6,7 +6,11 @@ import type { Node } from "three/webgpu";
 import { createHexJitter } from "../hexJitter";
 import {
   PLANET_RADIUS_KM,
+  COLLAPSE_SPREAD,
   COUNTERS_PER_PLATE,
+  CREEP_SPREAD,
+  EROSION_SPREAD,
+  SEDIMENT_SPREAD,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   PLATE_SIM_MAX_RATE,
@@ -27,7 +31,16 @@ import { DEFAULT_PARAMS } from "./types";
  *
  * See `crust.ts` for what these mean and how height follows from them.
  */
-export function createWorld(level: number) {
+/** Rates of sideways spreading, in square km per million years. */
+export type Spreads = { erosion: number; sediment: number; collapse: number; creep: number };
+export const DEFAULT_SPREADS: Spreads = {
+  erosion: EROSION_SPREAD,
+  sediment: SEDIMENT_SPREAD,
+  collapse: COLLAPSE_SPREAD,
+  creep: CREEP_SPREAD,
+};
+
+export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   const n = 2 ** level;
   const width = 2 * n + 1;
   const slotCount = width * width;
@@ -107,6 +120,17 @@ export function createWorld(level: number) {
     foldFrequency: PLANET_RADIUS_KM / Math.max(350, 4 * cellKm),
     // Share of the squeeze that survives crossing one cell of sea floor.
     seaCarry: Math.exp(-cellKm / 250),
+    /**
+     * Turns a rate of spreading in square km per million years into the
+     * share of the difference between two neighbouring cells that passes
+     * between them in a million years. On this grid a quantity that spreads
+     * at D changes by (2/3) D / width^2 times the sum of its differences
+     * from its six neighbours, so the same D spreads at the same speed in
+     * km whatever the level.
+     */
+    sharePerSpread: 2 / 3 / (cellKm * cellKm),
+    /** How fast erosion, sediment, collapse and creep spread (see `constants.ts`). */
+    spreads: { ...DEFAULT_SPREADS, ...spreads },
     shelfStep,
     landCarryFor,
 

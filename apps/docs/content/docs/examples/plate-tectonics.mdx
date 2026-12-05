@@ -120,7 +120,11 @@ Not everything riding on a sinking plate goes down with it. Half its sediment is
 
 ### Nothing is lost at a join
 
-Moving crust on a fixed grid loses the part of one continent that another now covers. The simulation measures exactly how much: the GPU adds up the continental crust before each move and after it, and the difference is handed back, a share at a time, to the cells where continents are meeting. In a test run of 600 million years with erosion switched off, continental crust ended about 6% below where it started.
+Moving crust on a fixed grid loses the part of one continent that another now covers. The simulation measures exactly how much: the GPU adds up the rock before each move and after it, and the difference is handed back, a share at a time, across the belt each collision is squeezing, most of it within a couple of hundred km of the join. Sediment riding on a continent is counted with it. Sediment on sea floor is not, so what goes down a trench is gone: that is the planet's one way of losing rock, against the new crust that volcanic arcs add.
+
+### The same at every level
+
+Spreading, erosion and sediment transport are set as ground covered in a time (square km per million years), not as a share per cell, and squeeze reaches a set distance in km. So a range is about as wide and as high on a grid of 22 km cells as on one of 88 km. In test runs to 400 million years from the same start, level 7 gave a median land height of 862 m with the highest 1% above 4.1 km, and level 9 gave 653 m and 2.6 km: the same kind of planet, though not yet the same numbers.
 
 ### Docking
 
@@ -235,7 +239,7 @@ The behaviours are separate files but not separate passes. Each is a function th
 ## What this is not
 
 - **A force balance, not a mantle model.** Plates are rigid. Slab pull, collision grip and mantle drag are measured from the crust, but the flow of the mantle under each plate is still made up, and there is no ridge push: the mantle's flow stands in for it.
-- **Rock is not conserved exactly.** Continental crust is handed back at joins, but half the sediment on sea floor that sinks at a trench goes down with it, and what is scraped off is only estimated from how fast the plates close. In test runs of 400 to 600 million years the planet's crust and sediment together fell by 8% to 12%, and land from 30% of the surface to about 23% to 26%.
+- **Rock is not conserved exactly.** Nothing balances what volcanic arcs add against what trenches take. In the latest test runs to 400 million years the planet's crust and sediment together ended 4% down at level 7 and 10% up at level 9, with land going from 30% of the surface to 26% and 32%.
 - **Shelves are thin.** They are now built only by sediment that has actually arrived, and in test runs that is not much: a rifted margin does not yet start out as stretched, sunken continental crust, which is what most real shelves are.
 - **Plates multiply.** A rift adds a plate, and a plate is only retired once it has been swallowed whole. The same run went from 9 plates to 17.
 - **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.

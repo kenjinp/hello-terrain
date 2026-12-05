@@ -38,8 +38,12 @@ export function createAgeCrust(world: World) {
       });
       squeeze.settle();
       // Erosion and sediment: bedrock worn off, sediment arriving and leaving.
-      parcel.continental.assign(max(parcel.continental.sub(around.eroded), 0));
+      // What erosion takes comes off the sediment first, and off the
+      // bedrock only where that has run out.
       parcel.sediment.assign(max(parcel.sediment.add(around.silting), 0));
+      const fromSediment = min(parcel.sediment, around.eroded).toVar();
+      parcel.sediment.subAssign(fromSediment);
+      parcel.continental.assign(max(parcel.continental.sub(around.eroded.sub(fromSediment)), 0));
 
       // What the plume under this cell gets through this piece of crust.
       const reach = plumeAt(world, center).toVar();
