@@ -250,6 +250,8 @@ export type Clock = {
   lastBalance: number;
   /** Continental crust lost to the grid at joins and not yet handed back. */
   owed: number;
+  /** What is being handed back per step to a cell of collision belt at full squeeze. */
+  repaying: number;
   stepsAtLastRead: number;
 };
 

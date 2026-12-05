@@ -1,6 +1,7 @@
-import { atomicAdd, floor, int, uint, vec3 } from "three/tsl";
+import { atomicAdd, float, floor, int, select, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CRUST_COUNT_SCALE, FORCE_SCALE } from "../constants";
+import { isContinent } from "../crust";
 import type { World } from "../world";
 
 /**
@@ -26,3 +27,12 @@ export function countCrust(world: World, plate: Node, continental: Node, counter
     uint(floor(continental.max(0).mul(CRUST_COUNT_SCALE).add(0.5))),
   );
 }
+
+/**
+ * What the ledger counts for a parcel: its continental crust, and the
+ * sediment on it if it is continent. Sediment on sea floor is left out, so
+ * what goes down a trench is gone: that is the planet's one way of losing
+ * rock, against the new crust that volcanic arcs add.
+ */
+export const rockOf = (crust: Node, rest: Node) =>
+  crust.x.add(select(isContinent(crust), rest.z, float(0)));
