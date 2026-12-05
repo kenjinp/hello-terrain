@@ -9,7 +9,6 @@ import {
   COLLAPSE_SPREAD,
   COUNTERS_PER_PLATE,
   CREEP_SPREAD,
-  EROSION_SPREAD,
   SEDIMENT_SPREAD,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
@@ -32,9 +31,8 @@ import { DEFAULT_PARAMS } from "./types";
  * See `crust.ts` for what these mean and how height follows from them.
  */
 /** Rates of sideways spreading, in square km per million years. */
-export type Spreads = { erosion: number; sediment: number; collapse: number; creep: number };
+export type Spreads = { sediment: number; collapse: number; creep: number };
 export const DEFAULT_SPREADS: Spreads = {
-  erosion: EROSION_SPREAD,
   sediment: SEDIMENT_SPREAD,
   collapse: COLLAPSE_SPREAD,
   creep: CREEP_SPREAD,
@@ -153,6 +151,8 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       hotspotRate: uniform(DEFAULT_PARAMS.hotspotRate),
       /** Sediment laid each step on a cell of coast with room for it (`plates/rivers.ts`). */
       riverDrop: uniform(0),
+      /** New crust given each step to a cell of volcanic arc (`plates/arcs.ts`). */
+      arcDrop: uniform(0),
       shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.shelfWidthKm)),
       landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
       view: uniform(0, "int"),

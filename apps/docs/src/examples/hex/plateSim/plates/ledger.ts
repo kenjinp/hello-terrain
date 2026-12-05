@@ -47,6 +47,14 @@ export function settleLedger(census: Census, clock: Clock, stepped: number) {
     const due = joins * Math.max(stepped, 1) * 3;
     plate.repaying = plate.owed > 0 && joins >= 1 ? Math.min(plate.owed / due, MOST_PER_STEP) : 0;
     clock.owed += plate.owed;
+  }
+  // Land that docks changes plate, so one plate's loss can be another's
+  // gain and not a loss at all. Plates in debt are paid in proportion, and
+  // never more between them than the planet as a whole is short.
+  const debts = census.counts.reduce((sum, { plate }) => sum + Math.max(plate.owed ?? 0, 0), 0);
+  const scale = debts > 0 ? Math.min(Math.max(clock.owed, 0) / debts, 1) : 0;
+  for (const { plate } of census.counts) {
+    plate.repaying = (plate.repaying ?? 0) * scale;
     clock.repaying = Math.max(clock.repaying, plate.repaying);
   }
 }

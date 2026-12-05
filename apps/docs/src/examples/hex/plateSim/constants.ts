@@ -15,7 +15,7 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * `plates/ledger.ts`). Lengths and forces are
  * whole numbers of 1/`FORCE_SCALE`.
  */
-export const COUNTERS_PER_PLATE = 20;
+export const COUNTERS_PER_PLATE = 24;
 export const COUNTER_CRASHES = 0;
 export const COUNTER_AREA = 1;
 export const COUNTER_CONTINENT = 2;
@@ -35,6 +35,12 @@ export const COUNTER_RIVER_LAID = 18;
 export const COUNTER_COAST = 19;
 /** Units of river load in one unit of height: about a metre and a half each. */
 export const RIVER_SCALE = 4096;
+/** Sediment on a plate's sea floor before and after each move, and what arcs give back (`behaviours/arcs.ts`). */
+export const COUNTER_SEA_SEDIMENT_SETTLED = 20;
+export const COUNTER_SEA_SEDIMENT_MOVED = 21;
+export const COUNTER_ARC_LAID = 22;
+export const COUNTER_ARC_SITES = 23;
+export const SEA_SEDIMENT_SCALE = 1024;
 /** Collision belts are counted in whole numbers of 1/`JOIN_SCALE` of a cell. */
 export const JOIN_SCALE = 256;
 /** Continental crust is counted in whole numbers of 1/`CRUST_COUNT_SCALE`. */
@@ -83,12 +89,8 @@ export const HEAT_FADE_YEARS = 12;
  * they cover the same ground at every level of the grid (see
  * `sharePerSpread` in `world.ts`).
  *
- * - Bedrock erosion and sediment transport are for the erosion slider at
- *   its usual 0.004 and scale with it. What erosion takes leaves the land
- *   for the coast (`behaviours/rivers.ts`), and the crust below floats
- *   back up, so a range's height falls slowly: a range 600 km across loses
- *   half its height in some 60 million years. Loose sediment travels far
- *   faster.
+ * - Sediment transport is for the erosion slider at its usual 0.004 and
+ *   scales with it.
  * - Collapse is how readily thick crust spreads under its own weight, for
  *   crust standing a full unit (6.5 km) above the sea; it goes as the cube
  *   of the height, so low ground does not move and a high plateau flattens
@@ -96,7 +98,15 @@ export const HEAT_FADE_YEARS = 12;
  * - Creep is the slow sagging of any continental crust towards the
  *   continent beside it.
  */
-export const EROSION_SPREAD = 150;
+/**
+ * How long land takes to lose all but 1/e of its height above the plains,
+ * in million years, at the usual erosion setting. Rivers lower a range at a
+ * rate that goes with its relief (about 0.15 mm a year for each km), and
+ * the crust below floats back up for most of what is taken, so the height
+ * itself falls some six times more slowly: by half in about 50 million
+ * years, whatever the width of the range or the size of a cell.
+ */
+export const EROSION_MYR = 70;
 export const SEDIMENT_SPREAD = 15000;
 export const COLLAPSE_SPREAD = 12000;
 export const CREEP_SPREAD = 12;

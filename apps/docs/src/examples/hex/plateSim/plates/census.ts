@@ -6,7 +6,12 @@ import {
   COUNTER_CRUST_MOVED,
   COUNTER_CRUST_SETTLED,
   COUNTER_JOINS,
+  COUNTER_ARC_LAID,
+  COUNTER_ARC_SITES,
   COUNTER_COAST,
+  COUNTER_SEA_SEDIMENT_MOVED,
+  COUNTER_SEA_SEDIMENT_SETTLED,
+  SEA_SEDIMENT_SCALE,
   COUNTER_RIVER_LAID,
   COUNTER_RIVER_LOAD,
   COUNTER_SEA_AGE,
@@ -63,6 +68,10 @@ export type Census = {
   riverLoad: number;
   riverLaid: number;
   coast: number;
+  /** Sediment the sea floor lost to the moves since the last census, in all (as heights), and what arcs laid and how many cells of arc there were, per step. */
+  seaSedimentLost: number;
+  arcLaid: number;
+  arcSites: number;
 };
 
 /**
@@ -85,6 +94,9 @@ export function takeCensus(
   let riverLoad = 0;
   let riverLaid = 0;
   let coast = 0;
+  let seaSedimentLost = 0;
+  let arcLaid = 0;
+  let arcSites = 0;
   for (let index = 0; index < PLATE_SIM_MAX_PLATES; index++) {
     // Totals wrap at 2^32; the change since last time survives that, and
     // read as a signed number it is right for forces too.
@@ -124,6 +136,17 @@ export function takeCensus(
     riverLoad += count(COUNTER_RIVER_LOAD) / RIVER_SCALE;
     riverLaid += count(COUNTER_RIVER_LAID) / RIVER_SCALE;
     coast += count(COUNTER_COAST);
+    arcLaid += count(COUNTER_ARC_LAID) / RIVER_SCALE;
+    arcSites += count(COUNTER_ARC_SITES);
+    // The two totals are huge and wrap; their difference is small, and
+    // comes out right when taken as a signed number.
+    const settledAt = index * COUNTERS_PER_PLATE + COUNTER_SEA_SEDIMENT_SETTLED;
+    const movedAt = index * COUNTERS_PER_PLATE + COUNTER_SEA_SEDIMENT_MOVED;
+    const before = (totals[settledAt] - clock.lastCounters[settledAt]) | 0;
+    const after = (totals[movedAt] - clock.lastCounters[movedAt]) | 0;
+    clock.lastCounters[settledAt] = totals[settledAt];
+    clock.lastCounters[movedAt] = totals[movedAt];
+    seaSedimentLost += ((before - after) | 0) / SEA_SEDIMENT_SCALE;
     const plate = plates[index];
     if (!plate?.active) continue;
     if (area < 1) {
@@ -146,5 +169,17 @@ export function takeCensus(
       joins: plateJoins,
     });
   }
-  return { counts, landCells, crustSettled, crustMoved, joins, riverLoad, riverLaid, coast };
+  return {
+    counts,
+    landCells,
+    crustSettled,
+    crustMoved,
+    joins,
+    riverLoad,
+    riverLaid,
+    coast,
+    seaSedimentLost,
+    arcLaid,
+    arcSites,
+  };
 }
