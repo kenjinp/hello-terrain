@@ -16,6 +16,7 @@ import { createAgeCrust } from "../systems/ageCrust";
 import { createExchangeCrust } from "../systems/exchangeCrust";
 import { createMoveCrust } from "../systems/moveCrust";
 import { createPlateRotation } from "../systems/plateRotation";
+import { createPlateCensus } from "../systems/plateCensus";
 import { createStepSchedule } from "../systems/stepSchedule";
 import { createWorld } from "../world";
 
@@ -111,10 +112,17 @@ export async function checkSharedClock(renderer: WebGPURenderer, level = 5) {
         age: Math.ceil(slotCount / 64),
       },
     });
+    const census = createPlateCensus({
+      count: PLATE_SIM_MAX_PLATES,
+      counterAttribute: world.counters.attribute,
+      enabled: world.clock.readElement(uint(1)).w.equal(3),
+      years: world.years,
+    });
     const batches = Math.ceil((duration * 6 * diffusivity * world.sharePerSpread) / 0.9 / 2) + 64;
     const began = performance.now();
     try {
       schedule.reset(renderer);
+      renderer.compute(census.passes.reset as never);
       schedule.request(renderer);
       for (let i = 0; i < batches; i++) {
         schedule.begin(renderer);
@@ -127,12 +135,14 @@ export async function checkSharedClock(renderer: WebGPURenderer, level = 5) {
         renderer.compute(second as never, schedule.dispatch.exchange0to1);
         schedule.prepareAge(renderer);
         renderer.compute(age as never, schedule.dispatch.age);
+        renderer.compute(census.passes.sample as never);
         schedule.finish(renderer);
         schedule.finishRiver(renderer);
       }
-      const [sourceBuffer, crustBuffer] = await Promise.all([
+      const [sourceBuffer, crustBuffer, censusBuffer] = await Promise.all([
         renderer.getArrayBufferAsync(world.plates.attribute),
         renderer.getArrayBufferAsync(world.crust.attributes[0]),
+        renderer.getArrayBufferAsync(census.attribute),
       ]);
       const source = new Float32Array(sourceBuffer),
         crust = new Float32Array(crustBuffer);
@@ -162,7 +172,28 @@ export async function checkSharedClock(renderer: WebGPURenderer, level = 5) {
       const amplitude = weighted / squared,
         expectedAmplitude = 3 * Math.exp((-20 * diffusivity * duration) / PLANET_RADIUS_KM ** 2),
         inventoryError = Math.abs(sum / initialCrust - 1);
+      const moments = new Float32Array(censusBuffer);
+      let integratedArea = 0,
+        integratedContinent = 0,
+        censusDurationError = 0,
+        censusStepError = 0;
+      for (let plate = 0; plate < PLATE_SIM_MAX_PLATES; plate++) {
+        integratedArea += moments[plate * 20 + 1];
+        integratedContinent += moments[plate * 20 + 2];
+        censusDurationError = Math.max(
+          censusDurationError,
+          Math.abs(moments[plate * 20 + 16] - duration),
+        );
+        censusStepError = Math.max(censusStepError, Math.abs(moments[plate * 20 + 18] - clock[10]));
+      }
+      const censusAreaError = Math.max(
+        Math.abs(integratedArea / (world.cellCount * duration) - 1),
+        Math.abs(integratedContinent / (world.cellCount * duration) - 1),
+      );
       const pass =
+        censusAreaError < 1e-6 &&
+        censusDurationError < 1e-7 &&
+        censusStepError === 0 &&
         clock[0] + clock[1] === duration &&
         Math.abs(clock[2] + clock[3]) < 1e-9 &&
         clock[7] === 0 &&
@@ -176,6 +207,9 @@ export async function checkSharedClock(renderer: WebGPURenderer, level = 5) {
         markerError < 2e-6;
       results.push({
         tracked,
+        censusAreaError,
+        censusDurationError,
+        censusStepError,
         clock,
         batches,
         amplitude,
@@ -190,6 +224,7 @@ export async function checkSharedClock(renderer: WebGPURenderer, level = 5) {
       });
     } finally {
       schedule.dispose();
+      census.dispose();
       rotation.dispose();
       for (const pass of [move, first, second, age]) pass.dispose();
     }

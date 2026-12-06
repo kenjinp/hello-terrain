@@ -102,7 +102,7 @@ export function createPlateSim(
   };
   let generation = 0;
   let advanceTail = Promise.resolve();
-  let pendingRiverReset = true;
+  let pendingSystemReset = true;
   let riverRuns = 0;
 
   return {
@@ -149,13 +149,13 @@ export function createPlateSim(
     },
     reset(options) {
       generation++;
-      pendingRiverReset = true;
+      pendingSystemReset = true;
       riverRuns = 0;
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
       generation++;
-      pendingRiverReset = true;
+      pendingSystemReset = true;
       riverRuns = 0;
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
       world.uniforms.hotspotCount.value = params.hotspots;
@@ -166,9 +166,9 @@ export function createPlateSim(
       const requestedGeneration = generation;
       const pending = advanceTail.then(async () => {
         if (requestedGeneration !== generation) return;
-        if (pendingRiverReset) {
-          stepping.resetRiver(renderer);
-          pendingRiverReset = false;
+        if (pendingSystemReset) {
+          stepping.resetAuxiliaryState(renderer);
+          pendingSystemReset = false;
         }
         // Keep the existing request limit until physical-time plate balance
         // replaces the remaining CPU force/rift bridge.
