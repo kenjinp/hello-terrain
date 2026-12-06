@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T19:49:14Z
+updated_at: 2026-12-06T20:05:10Z
 ---
+
 
 
 
@@ -281,3 +282,6 @@ shader327171→336655chars. Timingvariation andinitialwrongtransversewitness
 retained;typecheck/lintpass. Thisonlyfixeskinematicplumbing:legacyresponse
 heuristicsstillrequirephysicalreview.LiveGPE/fracture,32physicalmismatches
 andfinalrenderedpacingremainopen.
+
+
+Closed GPU continental pressure/equilibrium/material feedback passes four groups at L5/L8/L9: 10 Myr exact, decay rate within1.54% of continuum, rock error<=2.73e-9, temporal refinement2.043/2.003/2.127. Weak .1km fixture exposed cancellation/precision in its convergence assertion; retained failures and final1km perturbation are documented without changing feature thresholds. L8/L9 amplitude agreement3.765e-5. L9 optional19,015,064B, warm197–441ms GPU for a whole512-batch solve+move, so no pacing claim. Fixture-only integration checkpoint; live thermal consistency/localization/rupture,32 physical mismatches and final rendered performance remain open.
