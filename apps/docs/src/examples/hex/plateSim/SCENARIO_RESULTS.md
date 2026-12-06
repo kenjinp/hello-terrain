@@ -5695,3 +5695,52 @@ unscaled paths. All16 raw/frozen artifacts are in task-data
 | `hardware-local-relaxation-staged-level-9.json` | `ceab9706a1c8656e4aabee83dc16cda9cde81732f453b2253b979182db7bc670` |
 | `hardware-local-load-normalized-complete-level-9.json` | `ab61730716275455b7c0ad904bec2f48141aa4a2ca5ff220e217f0b12b53ca0d` |
 | `harness-gpu-local-relaxation-staged.js.map` | `f5c7dff9868b88c61ab201d0d76fc756211a2a2e8c551a7e63ebc0ea564a7d87` |
+
+
+## Cooling integrals through individual layers
+
+`gpu-thermal-layers-final` / `runPlateCoolingCheck(label, true)` tests the
+optional depth argument to the shared cooling helper. All407 groups pass the
+existing3e-6 relative criterion against independent image-temperature/erfc
+quadrature. Depths range from zero and1e-8H to H, across H=25/95/200km and
+Fourier numbers0..1000. Cases cover both numerical switches, physical unit
+covariance, invalid depth/age/thickness/diffusivity and exact repetition.
+Maximum relative error is1.006016e-6. The first implementation also passed,
+but its Fourier cos-minus-sinc evaluation had2.549028e-6 error; extending the
+small-angle series to angle1 reduces cancellation without changing the model
+or tolerance. Both records remain available. The full-column run still passes
+all58 groups and every observed/reference case value exactly matches the
+original `hardware-plate-cooling-level-0.json`.
+
+Hardware: RTX4090/Chrome158, nonfallback WebGPU, same device as earlier runs.
+The405-sample partial fixture uses12,960B and two storage bindings. Three
+128-evaluation GPU trials cost5.366784/5.362688/5.374976ms. These are small
+constitutive-fixture costs, not whole-grid or rendered L9 measurements.
+Docs typecheck and focused lint pass; the final source map matches212
+plateSim sources. The initial TypeScript inference error in the polynomial
+accumulator was corrected with a Node annotation before the final build.
+
+A fresh live ridge run on the preceding unchanged implementation reproduces
+5 passing/2 failing checks: crest2960m exceeds the2900m upper bound, and
+segmentation remains explicitly deferred. Most crest samples carry thermal
+age exactly1Myr and GDH1 depth2965m. This repeats the documented representative
+parcel birth/sampling issue; resetting boundary age or adjusting the curve
+intercept would not establish conservative thermal creation/advection.
+
+This checkpoint changes no live physics. The latest full result remains
+73 passing/32 failing/4 deferred. Shared density references, composition,
+thermal history under mixing/stretching, live material/force integration,
+physical localization/rupture and final interactive L9 pacing remain open.
+In particular, the cumulative moments do not by themselves provide a thermal
+history closure or select a continental geotherm.
+
+Evidence is under the task data directory. `thermal-layer-artifacts.json`
+lists seven frozen raw/source artifacts; SHA-256
+`e735ea4857bcfb7dc676e2d3cc4becbe1f83faba84942202e3a32182eb6226df`.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-thermal-layers-final-partial-level-0.json` | `a0f838d18ef8f3d0253ec1837753391bc7c16ea37fe9a5c0490084bb3d9c76b7` |
+| `hardware-thermal-layers-final-full-level-0.json` | `e62980ce016f1f79a90b04785689625704f7fd323263bb3b2c87ba9f13418b04` |
+| `harness-gpu-thermal-layers-final.js.map` | `a372998f53208069eeea3e946e1715d2bd3b0eba3c5f8d95175bceb614533474` |
+| `hardware-thermal-ridge-baseline-level-8.json` | `3e86f8025a6ab4e4e9bc1e55a19a07643bc49069936bcb0cca480ec7e037feb7` |

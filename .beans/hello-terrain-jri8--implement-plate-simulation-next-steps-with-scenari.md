@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T23:16:09Z
+updated_at: 2026-12-06T23:39:20Z
 ---
+
 
 
 
@@ -329,3 +330,8 @@ Local conservative material builders pass6flux/10transportgroupsL3/8/9. Canonica
 
 
 Local physicalpressure/equilibrium/materialfeedback passes6groupsL5/8/9 withunchangedlimits. L9rateerror1.003%,mass6.24e-14,time10Myr,temporalratio2.01042,L8/9amplitudeagreement1.515e-6. OptionalGPUbinaryloadnormalization32B/fiveinitpasses passes14groupsL3/8/9,extends1e-25..1e30loadrange,restoresunits/rejectsoverflow;11defaultgroups andpreviouscasevaluespreserved. RawphysicalL9alsopasses(nofalseclaimofnecessaryfix). Coupledloadstagingfixes10bindingexpression;invalidconstantWGSLfailure retained. L9allstorage593985kB,512tickGPU483–879ms,warmCPU25–27ms,cold3036ms;notrenderedpacing. Typecheck/lintpass,212matchingfrozensources/16artifactmanifest. Stillopenlivecontact/thermal/yield/rupture,strictoperatorwitness,73/32/4featuresandfinalinteractiveperformance.
+
+
+## Cooling layer integral checkpoint
+
+Optional depth in the shared GPU cooling helper passes407 independent image-temperature quadrature checks at the unchanged3e-6 relative limit, worst1.007e-6. All58 original full-column case values remain exactly identical. Two bindings,12,960B for405 samples;128 evaluations5.367/5.363/5.375ms GPU on RTX4090/Chrome158. No live pass/state changes. Source map matches212 files; typecheck/lint pass. Evidence thermal-layer-artifacts.json SHAe735ea4857bcfb7dc676e2d3cc4becbe1f83faba84942202e3a32182eb6226df. Fresh unchanged ridge run repeats2960m crest and5pass/2fail. Live common thermal/composition references and evolution, physical localization/rupture,32feature failures and final interactive pacing remain open; no completion claim.
