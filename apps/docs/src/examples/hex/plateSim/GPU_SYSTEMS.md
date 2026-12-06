@@ -798,3 +798,59 @@ The active-only timing budget comes from the independent static fixture, never
 from a production readback scheduler. No live pass or allocation is added yet;
 physical pressure work, material deformation/rupture, all scenario mismatches
 and final rendered L9 pacing remain open.
+
+
+## Internal pressure virtual work (isolated)
+
+`systems/membranePressure` supplies the missing internal pressure term with
+prescribed cell pressures and applied face tractions. For a unique oriented
+face, `before×after` points into its first cell. Let `q=int(phi·n,dtheta)`.
+Its contributions are `(P_external-P_first)*q` and
+`(P_second-P_external)*q`. Faces within one plate are included. Applied
+traction cancels there, but differing cell pressure still drives deformation.
+These pressure-gradient body forces need not be equal/opposite on each face.
+The whole closed sphere has zero total rigid torque. Uniform cell pressure
+matched by its applied boundary pressure cancels all eight modes exactly.
+
+Pressure coefficients are `T*secondsPerMyr/((eta_a/h)*A_cell)`, with
+`T` the depth-integrated pressure in N/m. Separate shared-vertex potentials
+retain exact rotational closure and action–reaction of applied tractions.
+Deformation modes subtract pressures with compensated arithmetic before Q60
+rounding. A deterministic GPU minimum supplies a common numerical pressure
+reference; subtracting it from all three inputs changes neither physical face
+contribution. The minimum uses ordered finite-float keys, with signed zero
+canonicalized. Both float components survive multiplication and accumulation.
+This numerical reference does not select a thermal or lithostatic model.
+
+Two initialization passes reset state and count/validate faces. The count pass
+also reduces the pressure reference. Fixed batches process at most 8,192 edges;
+64-lane workgroups accumulate each mode locally before exact global addition.
+GPU cursor/phase state controls completion. Reset, incomplete work, invalid
+inputs and upstream failures preserve previous output; an empty valid source
+publishes zero. All sources must remain immutable until completion. Diagnostic
+`passes` submits the full transaction; live scheduling must use bounded steps.
+
+Fifteen quadrature/lifecycle groups pass at 3 and 48 allocated plate slots,
+including static and GPU-sized sources. Four whole-grid groups pass at each of
+L7/8/9. Degree-two pressure work agrees with the analytic spherical integral
+with relative errors 7.029e-5 / 1.761e-5 / 4.438e-6. Reference-shift outputs are
+bit-identical, rigid torque closes exactly, and rebuilding unordered edge lists
+repeats every output. The earlier large-reference failure and rejected caching
+optimization are retained in `SCENARIO_RESULTS.md`.
+
+The pressure operator uses 6,180 B at 48 slots with a GPU-sized source (6,168 B
+with a fixed source). Actual-grid composition uses at most four bindings;
+its edge list is separate, up to 12,582,924 B at L9. Final full-L9 pressure
+assembly measures 98.101 / 71.430 / 71.005 ms GPU across 384 bounded batches;
+the first sample is slower across list, count and sample stages. The largest
+sample batch is 0.658432 ms, and setup/count peaks at 2.501632 ms. This is
+compute cost, not rendered frame pacing, and no live buffer or pass is added.
+
+Depth-integrated gravity loads require consistent vertical density and thermal
+columns; see [Ghosh et al. (2006)](https://ceas.iisc.ac.in/~aghosh/Ghosh_geology06.pdf).
+The new operator only integrates supplied pressures. Ocean thermal GPE,
+normal contact/cohesion, material deformation/localization and rupture still
+require a complete physical adapter. Existing continental-only pressure must
+not be silently extended to an ocean whose cooling density is absent. The
+latest physical suite remains 73/32/4; all feature and final interactive gates
+remain open.
