@@ -2,12 +2,10 @@ import { If, asin, cross, float, normalize, sin, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { addFloatPair, multiplyFloatPair, multiplyFloatPairs } from "./pairedFloat";
 
-/** Great-circle edge, oriented from before to after. The conormal points along
- * before×after. Endpoints must be distinct unit vectors, separated by <pi.
- * With r=m*cos(s)+t*sin(s), s in [-theta/2,theta/2], a mode's along-edge speed
- * is a+b*cos(2s)+c*sin(2s). Its variance is retained explicitly: directly
- * subtracting mean squares would lose the small finite-edge dissipation. */
-export function membraneEdgeGeometry(before: Node, after: Node) {
+/** Great-circle pressure geometry, oriented from before to after. The conormal
+ * points along before×after. Endpoints are distinct unit vectors separated by
+ * less than pi. This subset avoids computing unused resistance moments. */
+export function membraneEdgePressureGeometry(before: Node, after: Node) {
   // Refine the approximate reciprocal-square-root normalization additively.
   // Multiplying by (1+correction) would round a half-ulp correction away.
   const unit = (v: Node) => {
@@ -16,10 +14,22 @@ export function membraneEdgeGeometry(before: Node, after: Node) {
   };
   const difference = after.sub(before).toVar(),
     chord = difference.length().toVar(),
-    angle = asin(chord.mul(0.5)).mul(2).toVar(),
     middle = unit(before.add(after)).toVar(),
-    normal = unit(cross(middle, difference)).toVar(),
-    tangent = unit(cross(normal, middle)).toVar();
+    normal = unit(cross(middle, difference)).toVar();
+  return { before, after, chord, middle, normal };
+}
+
+/** With r=m*cos(s)+t*sin(s), s in [-theta/2,theta/2], a mode's along-edge speed
+ * is a+b*cos(2s)+c*sin(2s). Its variance is retained explicitly: directly
+ * subtracting mean squares would lose the small finite-edge dissipation. */
+export function membraneEdgeGeometry(before: Node, after: Node) {
+  const frame = membraneEdgePressureGeometry(before, after),
+    { chord, middle, normal } = frame,
+    angle = asin(chord.mul(0.5)).mul(2).toVar(),
+    initialTangent = normalize(cross(normal, middle)).toVar(),
+    tangent = initialTangent
+      .add(initialTangent.mul(float(1).sub(initialTangent.dot(initialTangent)).mul(0.5)))
+      .toVar();
   const square = angle.mul(angle).toVar();
   const meanCosine = vec2(1, 0).toVar(),
     cosineVariance = float(0).toVar(),
@@ -74,17 +84,50 @@ export function membraneEdgeGeometry(before: Node, after: Node) {
     cosineVariance.assign(cosineSquare.sub(meanCosine.x.mul(meanCosine.x)));
   });
   return {
-    before,
-    after,
-    chord,
+    ...frame,
     angle,
-    middle,
     tangent,
-    normal,
     meanCosine,
     cosineVariance,
     sineSquare,
   };
+}
+
+function membraneDeviator(rate: [Node, Node, Node]) {
+  const gauge = rate[0].x.add(rate[1].y).add(rate[2].z).div(3).toVar();
+  return rate.map((row, k) =>
+    row.sub(vec3(k === 0 ? gauge : 0, k === 1 ? gauge : 0, k === 2 ? gauge : 0)).toVar(),
+  );
+}
+
+function pressureFlux(
+  edge: ReturnType<typeof membraneEdgePressureGeometry>,
+  rotation: Node,
+  midpointRate: Node,
+) {
+  // The rigid term telescopes around each closed cell; the deformation term
+  // uses the exact great-circle integral of position, chord*midpoint.
+  return addFloatPair(
+    vec2(rotation.dot(edge.before.sub(edge.after)), 0),
+    multiplyFloatPair(vec2(edge.normal.dot(midpointRate), 0), edge.chord),
+  ).toVar();
+}
+
+/** Pressure needs no tangent, arc length or along-edge resistance moments.
+ * Keeping that work out of this builder avoids emitting unused TSL statements
+ * for every pressure face. The flux arithmetic is shared with contact modes. */
+export function membraneEdgePressureMode(
+  edge: ReturnType<typeof membraneEdgePressureGeometry>,
+  rotation: Node,
+  rate: [Node, Node, Node],
+) {
+  const deviator = membraneDeviator(rate),
+    midpointRate = vec3(
+      deviator[0].dot(edge.middle),
+      deviator[1].dot(edge.middle),
+      deviator[2].dot(edge.middle),
+    ).toVar();
+  return pressureFlux(edge, rotation, midpointRate);
 }
 
 export function membraneEdgeMode(
@@ -92,10 +135,7 @@ export function membraneEdgeMode(
   rotation: Node,
   rate: [Node, Node, Node],
 ) {
-  const gauge = rate[0].x.add(rate[1].y).add(rate[2].z).div(3).toVar();
-  const deviator = rate.map((row, k) =>
-    row.sub(vec3(k === 0 ? gauge : 0, k === 1 ? gauge : 0, k === 2 ? gauge : 0)).toVar(),
-  );
+  const deviator = membraneDeviator(rate);
   const em = vec3(
       deviator[0].dot(edge.middle),
       deviator[1].dot(edge.middle),
@@ -112,10 +152,7 @@ export function membraneEdgeMode(
   const mean = addFloatPair(vec2(constant, 0), multiplyFloatPair(edge.meanCosine, cosine)).toVar();
   // Integral phi·n dtheta. The rotation term is a vertex difference, preserving
   // the exact telescoping structure of constant-pressure torque on a closed rim.
-  const pressure = addFloatPair(
-    vec2(rotation.dot(edge.before.sub(edge.after)), 0),
-    multiplyFloatPair(vec2(edge.normal.dot(em), 0), edge.chord),
-  ).toVar();
+  const pressure = pressureFlux(edge, rotation, em);
   return { mean, cosine, sine, pressure };
 }
 

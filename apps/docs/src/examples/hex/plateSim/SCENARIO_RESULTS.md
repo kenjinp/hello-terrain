@@ -5020,3 +5020,71 @@ changed here. Thermal state, physical rupture and final rendered tests remain.
 | `harness-gpu-isostatic-column.js.map` | `5cd943962ed5d7d6258e182fae4f72bb3eefe2acd50febec6f5f59abdcb1c328` |
 | `harness-gpu-isostatic-feedback.js.map` | `663ee7426978c333fa7fd8a85dba24bee15b607c103828ad473c884447d0ef3a` |
 | `harness-gpu-isostatic-feedback-rejection.js.map` | `f44ea1bee831109e40d2f55951936d7184e4505074607c541cfb5f783cb8dcd0` |
+
+
+## Pressure assembly: shared face work and bounded batching
+
+Final source `gpu-pressure-selected-complete` uses one face worker for all eight
+modes and 65,536 faces per batch. Geometry/source data are reused; mode-specific
+Q60 sums stay separate. No source buffer/binding, physical law or tolerance is
+added or changed. At 48 slots, workgroup scratch384 -> 3,072B; persistent operator
+storage stays6,180B. L9 pressure batches384 -> 48, feedback solve budget512 -> 176.
+
+The original, batching-only (32,768/65,536/131,072), specialized pressure geometry,
+all-mode8,192 and combined variants were measured independently. Specializing
+unused geometry alone preserved all values but did not establish a GPU speedup.
+The final forward/reverse comparison pairs3/4 use the original source versus
+all-mode65,536, fresh pages in opposite order, same inputs and hardware device.
+
+| Measurement | Original | Selected |
+|---|---:|---:|
+| L9 pressure assembly GPU median (6 samples) |71.185408ms|10.881536ms|
+| L9 pressure assembly CPU submission median |3.50ms|.65ms|
+| L9 pressure GPU range |71.063552–92.878848ms|10.868736–11.099136ms|
+| Largest grouped pressure work |2.527232ms|1.642496ms|
+| L9 warm closed-feedback GPU median (4 samples) |189.288848ms|75.045968ms|
+| L9 warm closed-feedback CPU submission median |24.00ms|10.25ms|
+| Largest grouped warm feedback work |3.468288ms|3.485696ms|
+
+Feedback first samples include compilation/setup and are excluded from those
+warm medians. Pressure fixtures already perform their physical checks before
+timing. Source-shader size99,407 -> 96,035characters for the three-owner sphere;
+four bindings unchanged. Raw exploratory runs show large shared-device variation;
+one device snapshot reports60% GPU utilization, RTX4090/driver610.88. These are
+bounded compute measurements, not actual render/frame-drop or final performance
+acceptance. No other workload was administered.
+
+Exact case-value comparisons preserve the original whole-sphere pressure and
+closed-feedback results. Fully occupied L9 force cases also match the previous
+`hardware-membrane-forces-final-level-9.json` exactly; fresh GPU timings
+95.740928/95.664128/95.632096ms (176 batches) are not paired with its old timings.
+All171 tangent +171 normal edge checks, eight mixed-contact groups, 19 force
+lifecycle groups, five L9 force groups, four pressure groups atL7/L8/L9 and six
+feedback groups atL5/L8/L9 pass. Expanded65,537-edge pressure fixtures pass all15
+groups at3/48 slots, max quadrature error2.515508e-7 below unchanged2e-6.
+
+The first final small-fixture run failed only its partial-publication assertion:
+8,193 edges now fit in one batch. Expanded the source to65,537 instead of changing
+the assertion/tolerances; the final one-edge workgroup and intermediate/reset/idle
+publication checks all pass. The14 passing checks and failed assumption remain
+in `hardware-pressure-selected-final-small-level-0.json`. Typecheck also caught
+an accidentally removed workgroupId import, restored before the final GPU bundle.
+Final typecheck/focused lint pass. No live path changed; the previous full legacy
+suite remains73/32/4. Final rendered pacing and feature completion remain open.
+
+`pressure-assembly-measurements.json` records66 raw/result/source-map artifact
+hashes, timing derivations, exact-comparison outcomes and the device snapshot.
+All raw proof is under the task evidence directory. Key artifacts:
+
+| Artifact | SHA-256 |
+|---|---|
+| `pressure-assembly-measurements.json` | `14cb09c3b9ce58f98c58ec54f37a84fa510ab21799cdd57345cfc9b387b2d372` |
+| `hardware-pressure-batching-device.txt` | `c62f67aead1c25030ffaef58ba7d76f3a9685776e63630386509905142816148` |
+| `hardware-pressure-selected-complete-small-level-0.json` | `18c6c1f3410cfb941b9fbdd37d7f36d954e743e752377d12d53f469db57cf44e` |
+| `hardware-pressure-selected-complete-capacity-level-0.json` | `4b5fe22fa18840634882e4dd178a974ec3d0d824c2068e575ea5fc03b38663a4` |
+| `hardware-pressure-selected-final-small-level-0.json` | `07b71bf9040e9e465352f7a1e07e9081a12dabd498e4504e213f262539eb8fb6` |
+| `hardware-pressure-selected-final-sphere-level-9.json` | `8ebdaa2979cdb91d0f7cf4fb87e58255042ef436d28de88a97a644d2bcdbf7dd` |
+| `hardware-pressure-selected-final-feedback-level-9.json` | `bc7bc1605a0fa12d5d26cead87aed0c0a5aefbd13b0c592c6227612e3f56788a` |
+| `hardware-pressure-selected-final-lifecycle-level-3.json` | `878178290f97d01b1ef05a29ae89b5e3ba83d2a58c078f34c3fbd5c4f363e612` |
+| `hardware-pressure-selected-forces-level-9.json` | `fa3f33caa671293385947a862897203cb5a68a11d30cf8cb8111a3d4880d368e` |
+| `harness-gpu-pressure-selected-complete.js.map` | `4cf5ec2e46515b5523ef6ae381d6f19403ba1601a35e2e2660c837425d4c4fe5` |
