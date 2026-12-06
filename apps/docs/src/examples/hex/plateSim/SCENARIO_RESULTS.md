@@ -5277,3 +5277,54 @@ The final source map matches all193 included plate-simulation files.
 | `hardware-local-pressure-paired-level-9.json` | `093a370616a7b4673aa268aad10bcc0dab175bbfe099bffe8d8ac81b0e65f445` |
 | `hardware-local-basal-paired-level-9.json` | `be1ee3ca3e436b2b31a00259d078c0155cea1db0f15b434a6ca2ec745ceca17c` |
 | `harness-gpu-local-loads-paired.js.map` | `f3d83d75dcd21a4d5baf3a48a62bd4bc288a450787e198d3972fa26d8c5dc06a` |
+
+
+## Paired local-solve arithmetic (isolated)
+
+`triangleMembranePaired` retains high/low words for velocity differences,
+strain, action and power. Float32 geometry defines a fixed element; the strain
+operator and its transpose use the same rounded gradient coefficients. The
+existing single-word helper remains available and its128 fixture results are
+bit-for-bit numerically unchanged. This is numerical representation, not a
+new constitutive law, precision claim for geometry, or a completed field solve.
+
+The paired element passes138 groups against the independent Cartesian reference,
+including corrections1/1e-4/1e-8/1e-12 underneath a common translation of order1e8,
+nonfinite low words, and exact translation invariance. Maximum scaled action
+error9.674e-6, power4.842e-6, work1.272e-13, force balance2.605e-14, torque4.161e-6;
+rigid power3.866e-10. Geometry and physical comparison limits remain unchanged.
+The first paired observer discarded output low words and failed one work check
+(3.092e-5 versus3e-5). The corrected observer retains both words and evaluates
+work relative to one common translation, with force balance checked separately;
+no tolerance is relaxed. Typecheck also caught a vec3 spread overload, corrected
+by explicit components. The134-input paired fixture uses36,448B/two bindings,
+104,673shader characters.128 evaluations cost1.108/1.084/3.827ms GPU, including
+contention, not world-frame cost.
+
+`pairedSum` supplies a deterministic64-lane, four-items-per-lane binary reduction
+hierarchy, with no floating atomics, host-selected levels or evolving decisions.
+An exact IEEE-float BigInt superaccumulator checks sizes1/257/4097/1,050,625,
+including cancellation, low words, exact repeat and nonfinite propagation.
+All numerical groups pass; largest relative discrepancy5.212e-15. L9 uses
+32,984B and three stages;32 reductions cost.352256/.338944/.324608ms GPU.
+Consumers must freeze inputs through the passes and reject nonfinite results.
+Barrier kernels require dispatch gating, not a nonuniform branch wrapper.
+
+A separate, uncommitted whole-sphere paired-operator experiment passes energy,
+work and reciprocity, but its strict1e-8 correction probe fails at L8/L9 when
+subtracting independently evaluated large fields. It is not claimed complete.
+A separate correction equation is under investigation to avoid that cancellation;
+the failures and their raw results remain available. Local equilibrium, physical
+localization/rupture, material integration,32 feature mismatches and interactive
+level-9 pacing remain open. Typecheck/focused lint pass for this checkpoint.
+
+Reproduce `runPairedSumCheck(label)`, `runTriangleMembranePairedCheck(label)`
+and `runTriangleMembraneCheck(label)` in `gpu-local-solve-numerics-complete`.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-local-paired-sum-complete-level-0.json` | `c9f2fbf81d6106bd72404f63ac6c17a7c0bafcb249e72512a66e69b1117c1d40` |
+| `hardware-triangle-paired-level-0.json` | `c40b88005599d8e4eb2ec82dc50bb649c32b11aa1c4423bd605aeedc4de570b2` |
+| `hardware-triangle-paired-complete-level-0.json` | `395b37225e6d0bd37cacf9bce85ac55e29505dcdbd831afd15d4b80a6ccc4335` |
+| `hardware-triangle-single-preserved-level-0.json` | `75984169fdd9728f292126fd0993b47c8e6da9c478f53a9f36d7ca20e688a739` |
+| `harness-gpu-local-solve-numerics-complete.js.map` | `dbfb7db24d39a06fa70f2954439f4d14451629f3defbc49106cfa6450ae963ab` |

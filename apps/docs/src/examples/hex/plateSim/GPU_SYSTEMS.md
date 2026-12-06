@@ -1427,3 +1427,43 @@ Preserving the existing rigid-motion transport behavior remains an explicit
 integration gate. No live feature checks, physical targets or deferred physics
 were changed. Local solve, thermal state, yielding/rupture,32 physical mismatches
 and final interactive level-9 pacing remain open. Typecheck/focused lint pass.
+
+
+## Paired local-solve arithmetic (isolated)
+
+`triangleMembranePaired` retains high/low words for velocity differences,
+strain, action and power. Float32 geometry defines a fixed element; the strain
+operator and its transpose use the same rounded gradient coefficients. The
+existing single-word helper remains available and its128 fixture results are
+bit-for-bit numerically unchanged. This is numerical representation, not a
+new constitutive law, precision claim for geometry, or a completed field solve.
+
+The paired element passes138 groups against the independent Cartesian reference,
+including corrections1/1e-4/1e-8/1e-12 underneath a common translation of order1e8,
+nonfinite low words, and exact translation invariance. Maximum scaled action
+error9.674e-6, power4.842e-6, work1.272e-13, force balance2.605e-14, torque4.161e-6;
+rigid power3.866e-10. Geometry and physical comparison limits remain unchanged.
+The first paired observer discarded output low words and failed one work check
+(3.092e-5 versus3e-5). The corrected observer retains both words and evaluates
+work relative to one common translation, with force balance checked separately;
+no tolerance is relaxed. Typecheck also caught a vec3 spread overload, corrected
+by explicit components. The134-input paired fixture uses36,448B/two bindings,
+104,673shader characters.128 evaluations cost1.108/1.084/3.827ms GPU, including
+contention, not world-frame cost.
+
+`pairedSum` supplies a deterministic64-lane, four-items-per-lane binary reduction
+hierarchy, with no floating atomics, host-selected levels or evolving decisions.
+An exact IEEE-float BigInt superaccumulator checks sizes1/257/4097/1,050,625,
+including cancellation, low words, exact repeat and nonfinite propagation.
+All numerical groups pass; largest relative discrepancy5.212e-15. L9 uses
+32,984B and three stages;32 reductions cost.352256/.338944/.324608ms GPU.
+Consumers must freeze inputs through the passes and reject nonfinite results.
+Barrier kernels require dispatch gating, not a nonuniform branch wrapper.
+
+A separate, uncommitted whole-sphere paired-operator experiment passes energy,
+work and reciprocity, but its strict1e-8 correction probe fails at L8/L9 when
+subtracting independently evaluated large fields. It is not claimed complete.
+A separate correction equation is under investigation to avoid that cancellation;
+the failures and their raw results remain available. Local equilibrium, physical
+localization/rupture, material integration,32 feature mismatches and interactive
+level-9 pacing remain open. Typecheck/focused lint pass for this checkpoint.
