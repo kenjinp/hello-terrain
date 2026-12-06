@@ -74,7 +74,7 @@ markers use each reservoir's normalized storage scale and physical solid km in s
 | Flexure/trench | age, slab load, distance → bending | GPU, live | Age-dependent elastic rigidity and prescribed slab geometry; feature and boundary-condition checks remain. |
 | Arc/hotspot volcanism | subduction/source flux, dt → V/C/T | GPU, live | Slab-depth source placement; source partition and caps remain; weathering conserves solid into porous bulk. |
 | River routing/incision/transport | surface, columns → drainage and C/S/V/Q | GPU, live | Shared physical builders and dimensional adapter; marine feature targets still fail. |
-| Census/ledger | running counters → activity, land share, budget | CPU readback | Retire empty plates; diagnostic budget must never repair material. |
+| Census/ledger | running counters → time integrals, budget | GPU observer live; CPU consumer pending replacement | Per-step unsigned/signed wrap decoding and physical-time weighting; diagnostic budget never repairs material. |
 | Plate forces | census, mantle, P → spin/load | CPU | Overdamped torque balance with empirical gains and numerical relaxation; GPU update and physical cadence remain. |
 | Mantle forcing | time, seed → flow/target | CPU | Prescribed stochastic flow is not a convection solution. |
 | Strain/fracture selection | stress/thermal state → strain, new ownership | CPU selection, GPU rewrite | Existing size/insulation thresholds and 24-plane scoring are heuristic; replace with a documented physical approximation. |
@@ -82,6 +82,16 @@ markers use each reservoir's normalized storage scale and physical solid km in s
 `probe`, `snapshot`, `measure`, rendering and terrain sampling are observations.
 Their readbacks are allowed outside advancement dependencies. CPU plate readbacks and outer clock polling are still advancement dependencies,
 explicitly pending removal. River material columns are no longer read back to evolve.
+
+`plateCensus` samples only completed physical steps and integrates areas and
+force observations against their actual duration. Its 6,912 B of state holds
+previous integer counters and five vec4 records per plate. Signed torques and
+unsigned inventories are decoded before float conversion; interval clearing
+preserves counter history and the diagnostic ledger. The CPU reaction path still
+consumes its old census until the GPU torque/fracture replacement is integrated.
+Independent wrap/unequal-step/idle/reset fixtures pass, and the real level-8/9
+clock fixtures have zero area, duration or step-count error. Isolated 1024-sample
+GPU cost is 21.4 ms; no physical result changes in collision/erosion preservation.
 
 ## Tested GPU river components
 

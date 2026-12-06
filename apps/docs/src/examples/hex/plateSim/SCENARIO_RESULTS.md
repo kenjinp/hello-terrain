@@ -2842,3 +2842,35 @@ Reproduce frozen `gpu-river-bounded` before and `gpu-live-river-adapter` after v
 - `hardware-gpu-live-river-rate-targeted-level-8.json`: `faad78f61a6c2e2e88ceeb1b74eaf8d67c6def95fa6e07c52adf9f6d4afe1602`
 
 The clock suite now has 18 passing cases, including shared and independent storage for a failed river. Both stop at 1 Myr with 1.5 Myr still pending, zero acknowledged rivers and error 3; 32 submitted batches do not advance through the failure. Evidence: `hardware-gpu-live-river-errors-clock-level-0.json`, SHA-256 `c7ee7da153d25bfd1ae4c283d2022f31e2a7045d180930e2d47a886ca71cd741`. Final docs typecheck and focused lint pass.
+
+## Diagnose the spreading conflict; add physical-time GPU census
+
+Unselected global collapse-rate sensitivity, with the physical GPU river checkpoint fixed, confirms that a single spreading-rate reduction does not preserve both features:
+
+| Collapse km²/Myr | Collision belt / root | Erosion height left / width ratio |
+|---|---|---|
+| 12000 (unchanged) | 6070 m / 74 km | 46.2% / 2.64 |
+| 6000 | 6780 m / 79 km | 51.5% / 2.29 |
+| 3000 | 7470 m / 84 km | 57.1% / 2.00 |
+| 0 (diagnostic only) | 13550 m / 124 km | 86.2% / 1.00 |
+
+None is selected; no target changes. Correcting the remaining force-update cadence and pressure/rheology model requires separate physical validation. Marine physics research also identifies depth-dependent wave transport as a missing mechanism, rather than a geometric shelf fill: Kaufman, Grotzinger & McCormick, [depth-dependent diffusion](https://www.kgs.ku.edu/Publications/Bulletins/233/Kaufman/), and the USACE [bed-mobility model](https://cirp.usace.army.mil/Downloads/PDF/CHELR-15-7.pdf) provide model references. No new wave parameters or marine model is selected at this checkpoint.
+
+`systems/plateCensus.ts` now samples only completed physical steps, integrating plate observations against actual Myr rather than weighting unequal steps equally. It reads completed integer counters through a read-only view and retains their previous values. Counter differences are formed before float conversion, preserving signed torque wrap and small inventory differences above float32's exact integer range. Clearing a force interval preserves raw counter history and the cumulative diagnostic ledger. It never creates rock, and does not yet replace the CPU force/rift consumer.
+
+Four isolated cases pass for signed/unsigned wrap, unequal intervals, idle work and interval clearing; the zero-duration check preserves unconsumed history. Both provenance modes of the actual shared-clock fixtures at levels 8 and 9 have exactly zero integrated-area, duration and step-count error. The public live river/reset fixture still passes. Every reported collision/erosion check and value is unchanged from the preceding full-suite checkpoint, including the outstanding failures. Storage is 6912 B for 48 plates. Typecheck and focused lint pass.
+
+A 1024-sample hardware microbenchmark measured 21.423 ms GPU and 5.8 ms submission with ordinary reads, compared with 28.145 ms GPU and 6.2 ms submission using unnecessary atomic loads. The maximum ordinary-read sample was 0.141 ms; these instrumented small-dispatch timings are not interactive frame measurements. No new binding is added to the movement or aging kernels; the observation pass uses three storage bindings.
+
+Reproduce frozen `gpu-plate-census-readonly` with `runPlateCensusCheck` and `runSharedClockCheck`; `gpu-plate-census-live` records preservation. Evidence SHA-256:
+
+- `hardware-gpu-physical-collapse-0-level-8.json`: `bfe19cb0314e4af9a56ff3114af0f7baa757c108381427b6e5110e871b1c2b13`
+- `hardware-gpu-physical-collapse-3000-level-8.json`: `a6cfae230cd918126b689c16aa4719fc800f084652ef76e524bb0a7664a9436a`
+- `hardware-gpu-physical-collapse-6000-level-8.json`: `4d7c3f79c08054ecac7ece0e7283713fb1c7ec182d765441a4897800efdc2530`
+- `hardware-gpu-plate-census-final-level-0.json`: `c8a01adddf789acc18effc524aa58b21bacabc93414a5cf267d47216447442b4`
+- `hardware-gpu-plate-census-readonly-level-0.json`: `6ea877a2142d86ed5aa90af026d8a9a436e80eaf0f8017ba1d6b95627f0eaa18`
+- `hardware-gpu-plate-census-sharedclock-level-8.json`: `cdbd012d59a8e457346b65a3aa9a9b6aa168a037165f7b2b9b26e5f53e41e139`
+- `hardware-gpu-plate-census-sharedclock-level-9.json`: `ca440b0a2a080f6fea923806c6e09ad9a7729a7a42bf54ed9e659e310284deee`
+- `hardware-gpu-plate-census-readonly-sharedclock-level-9.json`: `226e20add39d32071ad90895ea398d9cf78a578ad448abdfb54e00bea4da01f7`
+- `hardware-gpu-plate-census-live-river-level-5.json`: `1b525e1e35da89ae2729e91d86b93b70348eb4cd7d4d7ff2fe5fe69a39d38dbf`
+- `hardware-gpu-plate-census-preservation-level-8.json`: `af4a1e05fda2bc1146667f529a42e9650025bc46d6ba90ad767d36beb21a6f80`
