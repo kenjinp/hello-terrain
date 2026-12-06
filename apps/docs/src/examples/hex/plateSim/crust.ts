@@ -50,6 +50,8 @@ export const ISLAND = 2;
 export const CAUSE_COLLISION = 1;
 export const CAUSE_UNDER_CONTINENT = 2;
 export const CAUSE_UNDER_SEA_FLOOR = 3;
+/** Sea floor bending down towards the trench it is about to go under. */
+export const CAUSE_SINKING = 4;
 
 /**
  * A direction as two numbers and back (the octahedral map). The rest
@@ -104,18 +106,41 @@ export const oceanDepthCpu = (age: number) => RIDGE_HEIGHT - 0.55 * (1 - Math.ex
  * of the thickness that stands at sea level is `SEA_LEVEL_CRUST`, and more
  * or less than that stands higher or lower by the difference, though never
  * lower than bare sea floor of its age. Sediment and volcanic rock lie on
- * top.
+ * top. Sea floor about to go under another plate is bent down by `bend`
+ * (`trenchBend`).
  */
-export const elevationFrom = (continental: Node, age: Node, sediment: Node, volcanic: Node) =>
-  max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(sediment).add(volcanic);
+export const elevationFrom = (
+  continental: Node,
+  age: Node,
+  sediment: Node,
+  volcanic: Node,
+  bend: Node,
+) => max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(sediment).add(volcanic).sub(bend);
 export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
-  elevationFrom(crust.x, crust.w, rest.z, tag.w);
+  elevationFrom(crust.x, crust.w, rest.z, tag.w, trenchBend(tag.x, crust.y));
 export const elevationCpu = (
   continental: number,
   age: number,
   sediment: number,
   volcanic: number,
-) => Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + sediment + volcanic;
+  bend: number,
+) => Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + sediment + volcanic - bend;
+
+/**
+ * A trench. A plate going under another is bent down as it nears the edge:
+ * deepest at the edge itself, by about 2,800 m, and back to its own level a
+ * couple of hundred km out. The squeeze on sinking floor says how near the
+ * edge it is (`squeeze.ts`): it is 1 at the edge and fades with distance.
+ */
+const TRENCH_DEPTH = 0.35;
+export const trenchBend = (cause: Node, squeeze: Node) =>
+  select(
+    floor(cause).equal(CAUSE_SINKING),
+    squeeze.mul(squeeze).mul(squeeze).mul(TRENCH_DEPTH),
+    float(0),
+  );
+export const trenchBendCpu = (cause: number, squeeze: number) =>
+  Math.floor(cause) === CAUSE_SINKING ? squeeze ** 3 * TRENCH_DEPTH : 0;
 
 /** Continent: enough continental crust that it floats and cannot sink into the mantle. */
 export const isContinent = (crust: Node) => crust.x.greaterThan(CONTINENT_MIN);

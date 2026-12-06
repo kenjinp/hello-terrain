@@ -1,5 +1,5 @@
 import { hexCenter } from "@hello-terrain/hex/tsl";
-import { If, atomicAdd, int, max, min, uint, vec4 } from "three/tsl";
+import { If, atomicAdd, floor, int, max, min, uint, vec4 } from "three/tsl";
 import { plumeAt, ventAt } from "../behaviours/hotspots";
 import { shapeContinent } from "../behaviours/mountains";
 import { readParcel } from "../behaviours/parcel";
@@ -10,7 +10,7 @@ import { shapeSeaFloor } from "../behaviours/seaFloor";
 import { surveySqueeze } from "../behaviours/squeeze";
 import { surveySurroundings } from "../behaviours/surroundings";
 import { COUNTER_AREA, COUNTER_CONTINENT, COUNTER_SEA_AGE, SEA_AGE_UNIT } from "../constants";
-import { isContinent } from "../crust";
+import { CAUSE_SINKING, isContinent } from "../crust";
 import type { World } from "../world";
 
 /**
@@ -44,7 +44,11 @@ export function createAgeCrust(world: World) {
       // bedrock only where that has run out.
       // What is taken is carried off to the coasts by rivers (`rivers.ts`).
       parcel.sediment.assign(max(parcel.sediment.add(around.silting), 0));
-      const taken = carryToSea(world, parcel, around.eroded, around.continents.greaterThan(0.5));
+      // A trench is no place for a delta: what reaches it goes down with the floor.
+      const coastal = around.continents
+        .greaterThan(0.5)
+        .and(floor(parcel.tag.x).notEqual(CAUSE_SINKING));
+      const taken = carryToSea(world, parcel, around.eroded, coastal);
       const fromSediment = min(parcel.sediment, taken).toVar();
       parcel.sediment.subAssign(fromSediment);
       parcel.continental.assign(max(parcel.continental.sub(taken.sub(fromSediment)), 0));

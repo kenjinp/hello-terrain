@@ -4,6 +4,7 @@ import { rankPlates } from "./buoyancy";
 import type { WebGPURenderer } from "three/webgpu";
 import type { Clock, Dice, Plate } from "../types";
 import type { CapturePieces } from "../systems/capturePieces";
+import type { SurveyPlate } from "../systems/surveyPlate";
 import type { World } from "../world";
 import { takeCensus } from "./census";
 import { type ForceTuning, balanceForces } from "./forces";
@@ -15,7 +16,8 @@ import { buildStrain, riftStrainedPlate } from "./rifting";
 /**
  * Let the plates react to what has happened to their crust.
  *
- * Reads the per-plate totals back from the GPU, which takes a frame or so,
+ * Reads the per-plate totals back from the GPU (a few numbers a plate; no
+ * cell is ever looked at here), which takes a frame or so,
  * then: the mantle shifts, each plate's speed is set by the forces on it,
  * strain builds, and a plate strained past its limit rifts. Meant to be
  * called a few times a second, one call at a time.
@@ -27,6 +29,7 @@ export async function reorganisePlates(
   world: World,
   renderer: WebGPURenderer,
   splitPass: unknown,
+  surveyor: SurveyPlate,
   pieces: CapturePieces,
   plates: Plate[],
   clock: Clock,
@@ -50,7 +53,17 @@ export async function reorganisePlates(
   if (clock.dynamics.forces) balanceForces(world, census, tuning);
   if (clock.dynamics.rifting) {
     buildStrain(world, census, years);
-    await riftStrainedPlate(world, renderer, splitPass, plates, census, totals, clock, dice);
+    await riftStrainedPlate(
+      world,
+      renderer,
+      splitPass,
+      surveyor,
+      plates,
+      census,
+      totals,
+      clock,
+      dice,
+    );
   }
   rankPlates(plates);
   uploadPlates(world, plates);

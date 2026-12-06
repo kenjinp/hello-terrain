@@ -1,10 +1,10 @@
-import { If, clamp, float, max, select, smoothstep } from "three/tsl";
+import { If, max } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { ISLAND_HEIGHT, SEAMOUNT_HEIGHT, SEA_LEVEL_CRUST } from "../constants";
+import { SEA_LEVEL_CRUST } from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
-import { erupt } from "./volcanism";
+import { eruptVolcanoes } from "./volcanism";
 
 /**
  * Sea floor: what happens to crust with little or no continent in it.
@@ -32,27 +32,12 @@ export function shapeSeaFloor(
   plume: Node,
   grain: Node,
 ) {
-  const { arcRate, hotspotRate, erosionRate } = world.uniforms;
   const { squeeze, sediment, volcanism, continental } = parcel;
 
   // Continental crust spilling off high ground next door (`surroundings.ts`).
   continental.assign(max(continental.add(around.spreading), 0));
 
-  // Volcanoes: a line close behind the trench, in patches, and over vents.
-  const feed = smoothstep(0.25, 0.7, squeeze)
-    .mul(arcRate)
-    .mul(smoothstep(0, 0.3, grain))
-    .add(plume.mul(hotspotRate))
-    .toVar();
-  const height = parcel.elevation().toVar();
-  // Under water the last climb to the surface is the slow part; above it an
-  // island builds only to a modest height.
-  const room = select(
-    height.greaterThan(0),
-    max(float(1).sub(height.div(ISLAND_HEIGHT)), 0),
-    clamp(height.negate().div(0.3), 0.3, 1),
-  );
-  erupt(world, parcel, feed, SEAMOUNT_HEIGHT, erosionRate.mul(3), room);
+  eruptVolcanoes(world, parcel, plume, grain);
 
   // Joining a continent: what stands above the sea turns into continental
   // crust that stands just as high.

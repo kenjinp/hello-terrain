@@ -14,6 +14,7 @@ import {
   CAUSE_UNDER_CONTINENT,
   CAUSE_UNDER_SEA_FLOOR,
   elevationCpu,
+  trenchBendCpu,
 } from "./crust";
 import type { Plate, TileCause, TileFeature, TileInfo } from "./types";
 import type { World } from "./world";
@@ -57,7 +58,7 @@ export function describeTile(
   records: Float32Array,
 ): TileInfo {
   const [, , sediment, plateWord, continental, squeezed, heat, age, tag, , , pile] = records;
-  const elevation = elevationCpu(continental, age, sediment, pile);
+  const elevation = elevationCpu(continental, age, sediment, pile, trenchBendCpu(tag, squeezed));
   const land = elevation > 0;
   const continent = continental > CONTINENT_MIN;
   const kind = continent ? "continent" : land ? "island" : "sea floor";

@@ -58,8 +58,8 @@ export function overHotspot(world: World, direction: Node): Node {
 export function ventAt(world: World, restPosition: Node): Node {
   const patchKm = Math.max(110, world.cellKm * 2);
   return smoothstep(
-    0.05,
-    0.35,
+    0.1,
+    0.4,
     mx_noise_float(restPosition.mul(PLANET_RADIUS_KM / patchKm).add(31.7)),
   );
 }

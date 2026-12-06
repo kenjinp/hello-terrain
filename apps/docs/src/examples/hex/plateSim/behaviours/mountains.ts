@@ -9,7 +9,6 @@ import {
   min,
   pow,
   sin,
-  smoothstep,
   uint,
   vec3,
 } from "three/tsl";
@@ -20,13 +19,12 @@ import {
   RIVER_SCALE,
   JOIN_SCALE,
   SEA_LEVEL_CRUST,
-  VOLCANIC_FIELD_HEIGHT,
 } from "../constants";
-import { CAUSE_COLLISION, CAUSE_UNDER_CONTINENT, one } from "../crust";
+import { CAUSE_COLLISION, one } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
-import { erupt } from "./volcanism";
+import { eruptVolcanoes } from "./volcanism";
 
 /** The height crust can be stacked to before it gives way, as a height: about 5,500 m. */
 const STRONGEST = 0.85;
@@ -63,12 +61,10 @@ export function shapeContinent(
   uplift: Node,
   grain: Node,
 ) {
-  const { arcRate, hotspotRate, erosionRate } = world.uniforms;
   const { continental, squeeze, heat } = parcel;
   const before = continental.toVar();
   const height = () => continental.sub(SEA_LEVEL_CRUST);
   const cause = floor(parcel.tag.x);
-  const overSlab = one(cause.equal(CAUSE_UNDER_CONTINENT));
   // Collision. The crust a plate loses where it overlaps another is handed
   // back to it here (see `plates/ledger.ts`), in the belt its collisions
   // are squeezing and sharply nearest the join: as the eighth power of the
@@ -108,18 +104,7 @@ export function shapeContinent(
   // Thick crust spreading under its own weight: what one parcel loses its
   // neighbour gains (`surroundings.ts`).
   continental.addAssign(around.spreading);
-  const arc = overSlab
-    .mul(squeeze)
-    .mul(arcRate)
-    .mul(smoothstep(0.05, 0.4, grain))
-    .mul(0.5);
-  erupt(
-    world,
-    parcel,
-    plume.mul(hotspotRate).mul(0.4).add(arc),
-    VOLCANIC_FIELD_HEIGHT,
-    erosionRate.mul(3),
-  );
+  eruptVolcanoes(world, parcel, plume, grain);
   // Rock being built is warm.
   const rise = max(continental.sub(before), 0);
   heat.assign(min(heat.add(rise.mul(1.5)), max(heat, 0.5)));

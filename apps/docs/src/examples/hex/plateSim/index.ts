@@ -11,6 +11,8 @@ import { createMoveCrust } from "./systems/moveCrust";
 import { createProbe } from "./systems/probe";
 import { createCapturePieces } from "./systems/capturePieces";
 import { createSplitPlate } from "./systems/splitPlate";
+import { createSurveyPlate } from "./systems/surveyPlate";
+import { PLUME_DRAW_KM } from "./plates/rifting";
 import {
   type Clock,
   DEFAULT_PARAMS,
@@ -75,6 +77,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
+  const surveyor = createSurveyPlate(world, Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM));
   const pieces = createCapturePieces(world);
   const probe = createProbe(world);
   const colorNode = createColorNode(world);
@@ -164,7 +167,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       }
     },
     reorganise: (renderer) =>
-      reorganisePlates(world, renderer, splitPass, pieces, plates, clock, dice, tuning),
+      reorganisePlates(world, renderer, splitPass, surveyor, pieces, plates, clock, dice, tuning),
     pick: (direction) => pickCell(world, direction, world.uniforms.jitter.value > 0.5),
     setHover(cell) {
       world.uniforms.hoverSlot.value = cell ? cell.slot : -1;
@@ -187,6 +190,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     dispose() {
       for (const pass of [movePass, agePass, splitPass]) pass.dispose();
       pieces.dispose();
+      surveyor.dispose();
       probe.dispose();
     },
   };

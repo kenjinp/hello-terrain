@@ -1,7 +1,7 @@
 import { exp } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { HEAT_FADE_YEARS } from "../constants";
-import { elevationFrom, isContinent, one, restPosition } from "../crust";
+import { elevationFrom, isContinent, one, restPosition, trenchBend } from "../crust";
 import type { World } from "../world";
 
 /** One cell's parcel of crust, unpacked into variables the ageing behaviours change. */
@@ -38,6 +38,7 @@ export function readParcel(world: World, slot: Node): Parcel {
   const sediment = rest.z.toVar();
   const volcanism = tag.w.toVar();
   const age = crust.w.add(years).toVar();
+  const squeeze = crust.y.toVar();
   return {
     position: restPosition(rest).toVar(),
     plate: rest.w.toVar(),
@@ -46,9 +47,10 @@ export function readParcel(world: World, slot: Node): Parcel {
     sediment,
     volcanism,
     age,
-    elevation: () => elevationFrom(continental, age, sediment, volcanism),
+    elevation: () =>
+      elevationFrom(continental, age, sediment, volcanism, trenchBend(tag.x, squeeze)),
     continent: one(isContinent(crust)).toVar(),
-    squeeze: crust.y.toVar(),
+    squeeze,
     heat: crust.z.mul(exp(years.div(-HEAT_FADE_YEARS))).toVar(),
     tag,
   };

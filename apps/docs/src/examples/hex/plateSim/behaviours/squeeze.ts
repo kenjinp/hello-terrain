@@ -1,6 +1,12 @@
 import { If, clamp, exp, float, floor, max, select, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { CAUSE_UNDER_CONTINENT, isContinent, settledTag } from "../crust";
+import {
+  CAUSE_SINKING,
+  CAUSE_UNDER_CONTINENT,
+  CAUSE_UNDER_SEA_FLOOR,
+  isContinent,
+  settledTag,
+} from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
@@ -12,6 +18,10 @@ import type { Parcel } from "./parcel";
  * cell: far through continent, only a short way through sea floor. What
  * caused it and which way it came from travel with it. Once nothing feeds
  * it, squeeze relaxes in about ten million years.
+ *
+ * The same travelling and fading marks the bend of a plate at its trench:
+ * sea floor about to go under is marked as sinking, and the mark fades out
+ * across the floor behind it (see `trenchBend` in `crust.ts`).
  */
 export function surveySqueeze(world: World, parcel: Parcel) {
   const { landCarry, years } = world.uniforms;
@@ -20,15 +30,35 @@ export function surveySqueeze(world: World, parcel: Parcel) {
   return {
     /** Call for each neighbour. */
     visit(theirRest: Node, theirCrust: Node, theirTag: Node) {
+      // Sea floor beside another plate's edge that is riding over sea
+      // floor is next to go under: it is at the trench.
+      const theirCause = floor(theirTag.x);
+      If(
+        theirRest.w
+          .notEqual(parcel.plate)
+          .and(theirTag.x.fract().greaterThan(0.25))
+          .and(theirCause.equal(CAUSE_UNDER_CONTINENT).or(theirCause.equal(CAUSE_UNDER_SEA_FLOOR)))
+          .and(parcel.continent.lessThan(0.5))
+          .and(parcel.tag.x.fract().lessThan(0.25)),
+        () => {
+          incoming.assign(1);
+          incomingTag.assign(vec4(CAUSE_SINKING, 0, 0, 0));
+        },
+      );
       If(theirRest.w.equal(parcel.plate), () => {
         const bothLand = parcel.continent.greaterThan(0.5).and(isContinent(theirCrust));
         // Squeeze from sea floor sinking under a continent reaches a third
         // as far inland as squeeze from a collision: an Andes is a narrow
         // range, a Tibet a broad one.
-        const theirCause = floor(theirTag.x);
-        const overSlab = theirCause.equal(CAUSE_UNDER_CONTINENT);
+        const overSlab = theirCause
+          .equal(CAUSE_UNDER_CONTINENT)
+          .or(theirCause.equal(CAUSE_UNDER_SEA_FLOOR));
         const throughLand = select(overSlab, landCarry.mul(landCarry).mul(landCarry), landCarry);
-        const carried = theirCrust.y.mul(select(bothLand, throughLand, world.seaCarry));
+        // The bend of a sinking plate is in its sea floor only.
+        const bend = theirCause.equal(CAUSE_SINKING);
+        const carried = theirCrust.y
+          .mul(select(bothLand, throughLand, world.seaCarry))
+          .mul(select(bend.and(parcel.continent.greaterThan(0.5)), float(0), float(1)));
         If(carried.greaterThan(incoming), () => {
           incoming.assign(carried);
           incomingTag.assign(settledTag(theirTag));
