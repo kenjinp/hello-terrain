@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T10:53:25Z
+updated_at: 2026-12-06T11:03:38Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -178,3 +178,5 @@ Live GPU river integration checkpoint: shared physical builder now owns river ev
 GPU torque equilibrium builder passes seven hardware fixtures against independent dense reference, including strong/rank-one coupling and48-plate network; maximum original residual9.85e-7 under unchanged1e-6gate. Paired tensor products fix reproduced cancellation stalls. Reset/idle deterministic,4640B solverstate,12.60msGPU fixed512iterations;typecheck/lintpass. Notliveyet:contactassembly,physicalcadence,forcepublication/mantle/fracture and finalfeature/pacinggatesremainopen.
 
 Live GPU collision-contact observer passes five isolated64-bit/tensor/composed-solver fixtures and actual L8/9 motion/reset/provenance checks. All collision/erosion samples,metrics,checks remain bit-identical. Added90256B,no movement binding; medianL9movement1.0871→1.0875ms within timing spread. Typecheck/lintpass. Contact-derived GPU forcepublication/cadence,mantle/fracture,featurepreservation and finalinteractivegatesremainopen.
+
+GPU force transaction and optional clock barrier pass7publication/closed-form fixtures,24scheduler cases,2actual reaction-clock compositions and5publicclock/reset preservationcases. Maxload/spinerror2.97e-7;incomplete/failingmotionuntouched,backlogretained,onepublicationpersequence.48-slotstate6980B,512fixedwarmbatches12.615msGPU;typecheck/lintpass. Notliveyet; forcecadence/stabilityadapter,mantle/fracture,fullfeature/performancegatesremainopen. Freshpre-forcefullL8suite running.

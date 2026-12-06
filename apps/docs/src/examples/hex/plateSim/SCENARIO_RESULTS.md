@@ -3003,3 +3003,49 @@ Evidence SHA-256:
 - `hardware-gpu-plate-contacts-disabled-cost-level-9.json`: `3a3055b6f0738e5d8fa3e8bd1673339e08bbd81d07b4edcd73e6fac957795e89`
 - `hardware-gpu-plate-contacts-enabled-cost-level-9.json`: `95ac7abcd19b718152f0b48b99d9c5690480eec9244a5d84a62262d188c01f0d`
 - `hardware-gpu-plate-contacts-preservation-level-8.json`: `e53879a5d37ec42ea9eb6d8fd97749bc0bfa371397ee775663c3b911f3de5bd0`
+
+## GPU reaction publication and clock barrier
+
+`plateReactions` composes the tested torque solver with physical-time census
+inputs and the existing documented mantle/slab/gravity force coefficients.
+It freezes a transaction, solves on GPU, and publishes all plate spin/load
+only after the original-equation check passes. Empty slots become inactive.
+There is no half relaxation or speed clamp in this builder; the eventual live
+adapter must use its GPU maximum-speed observation in the movement stability
+bound. This does not claim that existing empirical force coefficients are
+independently validated.
+
+The 48-slot transaction fixture has seven passing cases. Incomplete motion
+remains at a poisoned sentinel; completed velocities and loads match an
+independent two-plate closed form within 2.97e-7. Changing collision tuning during
+the solve cannot alter the frozen operator. The next sequence sees new tuning,
+each sequence publishes once, invalid negative drag fails without overwriting
+the prior result, reset repeats exactly, and disabled requests are inert.
+Scratch is 6980 B including torque state and gates, with at most five storage
+bindings in this fixture. Three warm 512-batch runs cost
+12.6176/12.6176/12.6142 ms GPU, 6.3/6.0/5.8 ms instrumented submission and
+31.2/31.0/31.8 ms completion. Most scheduled batches are idle after completion;
+these timings are not a live or interactive performance result.
+
+`stepSchedule` accepts an optional GPU reaction barrier after a committed
+physical movement/aging step, before any later motion or due river. Unfinished
+work retains pending time. Reaction failure enters the existing scheduler error
+phase with code 4 and does not acknowledge a river. The 24 standalone clock
+cases, including all previous cases in shared and independent storage, pass.
+The separate composition fixture runs the actual reaction and clock builders:
+1.25 Myr produces five published reactions, one river acknowledgement and
+rotation within 2.12e-10 rad of the closed form. Its failed solve stops at
+0.25 Myr, retains 1 Myr pending and leaves every motion output untouched.
+Five public live-clock/reset preservation cases also pass.
+
+Reproduce frozen `gpu-plate-reactions-final` with `runPlateReactionsCheck`,
+`runStepScheduleCheck`, `runReactionScheduleCheck` and `runLiveClockCheck`.
+Docs typecheck and five-file focused lint pass. No live force consumer is
+replaced yet; physical cadence, stability integration, GPU mantle/fracture and
+final scenario/performance gates remain open.
+
+- `hardware-gpu-plate-reactions-first-level-0.json`: `18bfacda630811580ca084362f268cda4d725c3d45cea86227724fe4578fa24e`
+- `hardware-gpu-plate-reactions-final-level-0.json`: `08e0ae2a3c6c0c7c96178f53cd3f001e5a88bc3fa125b85dbc66c1f6d2207172`
+- `hardware-gpu-reaction-clock-final-level-0.json`: `dc2d3ad7aa8c9d8daf8b9dc556927271c5d8f24b9ca1789d83e209e3a20967d0`
+- `hardware-gpu-reaction-schedule-final-level-0.json`: `6a6e1421c3c2fe5c90b5caa88d64c7e3b415a1311ca7c8eb39188257e718fbca`
+- `hardware-gpu-reaction-clock-preservation-level-5.json`: `28d00a5d35ff193ffa1c8ac6e04848ca0d220fd40a553587013ed57d2065bd77`

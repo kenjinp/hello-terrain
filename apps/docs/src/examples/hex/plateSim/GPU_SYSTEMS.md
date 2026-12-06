@@ -125,6 +125,18 @@ exactly with/without provenance. This uses the existing nominal cell-width
 contact measure and overlap detection; it does not establish geometric
 resolution agreement or resolve their discretization error.
 
+`plateReactions` now wraps the torque solver as a GPU transaction. It samples
+mean census/forcing inputs, retains the existing documented force coefficients,
+solves, then publishes spin/load only after original-equation convergence.
+Empty slots retire; failed solves preserve prior motion; repeated sequence
+numbers cannot apply twice. Collision tuning is frozen for the transaction.
+Its 48-slot state is 6980 B including the solver. Seven lifecycle/force fixtures
+and an actual reaction/clock composition pass. The optional clock reaction
+barrier precedes the next movement and any due river; failure retains backlog
+with error 4. All 24 standalone scheduler cases and five existing public-clock
+cases pass. These components are not yet connected to the live reaction path;
+CPU forcing/fracture ownership and final feature/pacing gates remain open.
+
 ## Tested GPU river components
 
 These builders compose in `riverEvolution`, whose GPU stage controller owns
