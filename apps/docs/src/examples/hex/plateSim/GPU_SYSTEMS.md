@@ -1173,3 +1173,53 @@ are 197.314 and 440.742 ms, largest grouped batches 3.900/7.379 ms, under shared
 GPU variation. These expose scheduling cost, not an interactive improvement.
 No production path changes in this checkpoint; live thermal columns, physical
 localization/rupture, feature mismatches and final rendered pacing remain open.
+
+
+## One density column for elevation and horizontal pressure (isolated)
+
+`behaviours/isostaticColumn` accepts four layer thicknesses ordered downward,
+their densities, signed zeroth/first density-anomaly moments measured down from
+the same surface, ambient mantle/water densities, gravity and a flat reference
+column. A possible layer order is S/V/C/basalt; basalt is explicit input, not
+inferred from a continental threshold. One common reference must apply across
+the connected physical model. Numerical validity does not prove that arbitrary
+moments represent a positive density profile; their physical construction is
+the caller's responsibility.
+
+Let B=sum[(rho_m-rho_i)*h_i]-anomaly0 and
+M=sum[(rho_m-rho_i)*h_i*midDepth_i]-anomaly1. Local mass balance gives
+`e=(B-Bref)/rho_m` above water and `(B-Bref)/(rho_m-rho_w)` below water.
+The depth-integrated horizontal pressure difference is
+`g*(M-Mref-e*(B+Bref)/2)`. Terms containing the common compensation plane
+cancel exactly by isostasy. Inputs use km/kg/m³/m/s²; pressure output includes
+the 1e-6 km²-to-TN/m conversion. Paired arithmetic retains weak differences.
+Invalid input or overflow yields invalid/zero scratch, which callers reject.
+No passes, storage, default reference density or geotherm are introduced.
+
+Independent direct density integration and bisection pass 161 GPU groups:
+layered/submerged/emerged columns, positive and negative triangular density
+anomalies, 128 seeded mixed columns, scaling, exact repeat and nine invalid
+inputs including overflow. Density integrals use Gaussian quadrature split at
+actual layer/anomaly boundaries and compensation planes at 400/800 scaled km.
+Maximum scaled error6.158e-8, compensation-depth discrepancy1.462e-11, and
+weak-pressure relative error2.990e-8 down to one float32 thickness increment.
+The fixture uses15,264B/two bindings; 128 evaluations of all159 inputs cost
+about.63ms GPU in the first measurement, not a whole-world benchmark.
+
+The same helper now supplies the closed continental membrane feedback fixture.
+Its six groups pass L5/L8/L9 with unchanged decay/conservation bounds. An invalid
+column emits an out-of-bound scratch pressure that the force assembly rejects
+before gauge subtraction. No pose/material/source words change, and an explicit
+reset recovers. This adds no pass/storage to that fixture; its pressure shader
+is74,246characters versus3,340 for the earlier homogeneous helper. Warm L9
+whole solve+move samples201.013/203.094ms include512 fixed batches and are not
+rendered pacing evidence.
+
+Thermal and compositional density semantics remain a live integration choice.
+Adding full-column cooling density to already in-situ crust densities can
+count thermal effects twice; mantle-only anomalies need their first moment
+shifted by the Moho depth. [Theunissen et al. (2022)](https://doi.org/10.1016/j.earscirev.2022.104153)
+explicitly distinguish reference densities, thermal effects and mantle depletion
+when relating continental and ridge elevations. This helper encodes no such
+calibration. The existing live GDH1/continental endmember and volcanic-support
+approximations remain unchanged pending consistent state and transport.
