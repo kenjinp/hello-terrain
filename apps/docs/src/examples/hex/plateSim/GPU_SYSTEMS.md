@@ -161,3 +161,10 @@ recurrence checks pass; L9 uses11rounds,2.739msGPU and100,860,024bytes. A separa
 CPU reference with temporary smoothing and an exact final unsmoothed check passes
 five analytical cases and1000randombranchingforests. GPU nonlinear convergence,
 line search, physical/marker application and marine behavior are still required.
+
+
+`systems/reduceDiagnostics.ts` provides deterministic GPU sums/maxima for the
+pending nonlinear residual and line-search decisions. Six fixtures through the
+L9allocation size pass; largest relative sum error5.72e-8, repeated results
+bitwiseidentical,65,968bytes scratch and2bindings perpass. The reduction result
+remainsGPUstate; diagnostic readbacks are only in independent fixtures.
