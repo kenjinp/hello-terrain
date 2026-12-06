@@ -1,7 +1,7 @@
 import { riftThermalAge } from "../behaviours/riftHeating";
 import { materialHeat, materialPlate, materialWord } from "../material";
 import { hexCenter } from "@hello-terrain/hex/tsl";
-import { If, atomicMax, ceil, float, int, max, select, uint } from "three/tsl";
+import { If, atomicMax, ceil, float, int, max, select, uint, vec4 } from "three/tsl";
 import { findArrivals } from "../behaviours/arrivals";
 import { dock } from "../behaviours/docking";
 import { fillGap } from "../behaviours/spreading";
@@ -73,6 +73,8 @@ export function createMoveCrust(world: World) {
       );
       const transported = transportCrust(world, slot, cell, center, rest.w, sinking);
       const rock = transported.rock;
+      if (world.provenance && transported.provenance)
+        world.provenance.element(1, slot).assign(vec4(transported.provenance, 0));
       const previous = world.crust.read[0].element(slot).toVar();
       const ownContinent = isContinent(previous).and(materialPlate(previous.z).equal(home)).toVar();
       // Ownership may select another representative at a mixed edge. Keep

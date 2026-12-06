@@ -185,6 +185,8 @@ export type Column = {
   /** Sediment and volcanic rock, as metres of height they add. */
   sediment: number;
   volcanic: number;
+  /** Optional initial-volcanic provenance, in model column units (not physical km³). */
+  initialVolcanic?: { continental: number; sediment: number; volcanic: number };
   /** Million years since the plate underneath formed. */
   age: number;
   squeeze: number;

@@ -40,7 +40,7 @@ export function createAgeCrust(world: World) {
         const theirRest = world.rest.read[1].element(theirSlot).toVar();
         const theirCrust = world.crust.read[1].element(theirSlot).toVar();
         const theirTag = world.tag.read[1].element(theirSlot).toVar();
-        around.visit(theirRest, theirCrust, theirTag);
+        around.visit(theirRest, theirCrust, theirTag, world.provenance?.element(1, theirSlot).xyz);
         squeeze.visit(theirRest, theirCrust, theirTag);
         const theirCell = ivec2(
           int(theirSlot.mod(uint(world.width))).sub(world.n),
@@ -57,6 +57,7 @@ export function createAgeCrust(world: World) {
       // What erosion takes comes off the sediment first, and off the
       // bedrock only where that has run out.
       applyErosion(parcel, around);
+      if (parcel.provenance && around.provenance) parcel.provenance.addAssign(around.provenance);
 
       // What the plume under this cell gets through this piece of crust.
       const reach = plumeAt(world, center).toVar();
@@ -71,6 +72,8 @@ export function createAgeCrust(world: World) {
       // Crust over a plume glows whatever it is.
       parcel.heat.assign(max(parcel.heat, min(reach, 1).mul(0.5), min(plume, 1).mul(0.9)));
 
+      if (world.provenance && parcel.provenance)
+        world.provenance.element(0, slot).assign(vec4(parcel.provenance, 0));
       claimContinentalMaterial(world, parcel, center);
       parcel.age.assign(
         riftThermalAge(

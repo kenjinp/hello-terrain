@@ -5,8 +5,11 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T01:49:37Z
+updated_at: 2026-12-06T02:53:58Z
 ---
+
+
+
 
 
 
@@ -92,3 +95,14 @@ Combined ownership checkpoint finishes19/5/1: collision11/0, transform5/2/1, acc
 
 
 Corrected accretion measurement to use the advected original continental edge, retaining50–400km growth and15km root targets and excluding one old-edge cell. Eight tests/typecheck/focused lint pass. Saved baseline/preB/postB still fail; F growth passes were false and now fail. Buried-arc candidate becomes5/1 (retention21.3% still fails). Dense600km transform-normal probe fixes peak3000→310m,6/1/1 atL7; bounded two-ring estimator queued forL7/L8/collision. Spill planet7 improves6/6, removes13210m sediment spike to4730m but globaltargets still open. All evidence recorded, no completion/publication.
+
+
+Added optional passive initial-volcanic provenance to measure accretion retention directly instead of subtracting erosion of the old continent or crediting converted islands as old crust. It follows paired transport/exchange, weathering, conversion and rivers; no target changes, no physical-column changes, no extra compute pass/binding, 33.62MB optional GPU state plus8.405MB optional river loads atL9. Initial-upload range reuse bug found/fixed. Four GPU L5 invariants pass with exact physical equivalence, nonnegative bounded markers, maximum inventory error1.31e-7; river basin-spill mixed-source test passes, docs9/9/typecheck/67-filelint clean. L8 invariants and traced current/whole-arc accretion comparisons underway. Source units remain explicitly equivalent-height, not density-resolved mass.
+
+Bounded two-loop transform candidate passes7/0/1 atL8 (530mpeak,101.7%area,98.9%crust,36kmfault), preservation running. Intrusive-magma trial rejected afterAndes1/12. Ridge Courant-only control restorescrest2880m from2960m withoutchangingcooling, identifying age-sampling sensitivity. Selected-source fullcheckpoint retainscollision11/0; firstfourtests34/6. Older spill+shelf150 comparisonmargin9/2/1, withbreakdepth andslope stillfailing. Feature remainsincomplete; no pipeline or publication.
+
+
+Browser restarted around02:42UTC, losing unsaved concurrent jobs; savedpartialresultsretained and recoveryserialized. Found final-river snapshot defect: GPUreadbackomittedpendingCPUerosion. Per-bufferfreshness now selects currentrecordsfor snapshots,measurements,riftanalysis,withoutnewpassorbuffer. LiveL5snapshot/probecrustdifference0.000491km→0; fourmarkerchecksremainpassing,maxerror1.31e-7,physicaldifference0. Docs9/9,typecheck,68-filelintpass. L8marker/currentandwhole-arc comparisons,preservation remainder,andfullcheckpoint remainder queued; nofinalclaim.
+
+
+Level8 passive provenance nowpassesallfourprobes: transport2.09e-10,exchange1.08e-6,conversion1.20e-6,magma0 inventoryerror; physicaldifference0,negative/excessmarker0. Measurement/readbackcheckpointreadytocommit; sourcecurrentaccretionrunning,whole-arccandidateandpreservation/fullremainderqueued. No feature-completionclaim.

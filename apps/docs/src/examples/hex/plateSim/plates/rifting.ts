@@ -1,3 +1,4 @@
+import { readSettledColumns } from "../readback";
 import type { WebGPURenderer } from "three/webgpu";
 import {
   CONTINENT_MIN,
@@ -116,12 +117,10 @@ export async function riftStrainedPlate(
   clock.nextSplit = clock.time + 20;
 
   // The plate's crust, as rest positions, and which of it is continent.
-  const [restBytes, crustBytes] = await Promise.all([
-    renderer.getArrayBufferAsync(world.rest.attributes[0]),
-    renderer.getArrayBufferAsync(world.crust.attributes[0]),
+  const [rest, crust] = await Promise.all([
+    readSettledColumns(world.rest, renderer),
+    readSettledColumns(world.crust, renderer),
   ]);
-  const rest = new Float32Array(restBytes);
-  const crust = new Float32Array(crustBytes);
   const stride = Math.max(1, Math.floor(largestArea / 40000));
   const points: number[] = [];
   const continental: boolean[] = [];
@@ -251,5 +250,7 @@ export async function riftStrainedPlate(
   splitOffset.value = 0;
   uploadPlates(world, plates);
   renderer.compute(splitPass as never);
+  world.rest.cpuCurrent = false;
+  world.crust.cpuCurrent = false;
   clock.nextSplit = clock.time + 20;
 }

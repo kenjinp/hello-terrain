@@ -38,6 +38,13 @@ export function erupt(
   );
   If(feed.lessThan(0.004), () => {
     const weathered = min(volcanism, max(wear.mul(years), 0)).toVar();
+    if (parcel.provenance) {
+      const traced = weathered
+        .mul(parcel.provenance.z.div(max(volcanism, 1e-20)).clamp(0, 1))
+        .toVar();
+      parcel.provenance.z.subAssign(traced);
+      parcel.provenance.y.addAssign(traced);
+    }
     volcanism.subAssign(weathered);
     parcel.sediment.addAssign(weathered);
   });

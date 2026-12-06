@@ -35,7 +35,7 @@ const PLANET = { plates: 9, land: 0.3, seed: 4 };
  */
 export function createRunner(renderer: WebGPURenderer) {
   type Bench = { sim: PlateSim; window: MeshBasicNodeMaterial; map: MeshBasicNodeMaterial };
-  const benches = new Map<number, Bench>();
+  const benches = new Map<string, Bench>();
   const scene = new Scene();
   const square = new Mesh(new PlaneGeometry(2, 2));
   scene.add(square);
@@ -43,16 +43,17 @@ export function createRunner(renderer: WebGPURenderer) {
   camera.position.z = 1;
   const target = new RenderTarget(MAP_SIZE, MAP_SIZE);
 
-  const benchFor = (level: number): Bench => {
-    let bench = benches.get(level);
+  const benchFor = (level: number, trackInitialVolcanic: boolean): Bench => {
+    const key = `${level}:${trackInitialVolcanic}`;
+    let bench = benches.get(key);
     if (!bench) {
-      const sim = createPlateSim(level);
+      const sim = createPlateSim(level, {}, { trackInitialVolcanic });
       const window = new MeshBasicNodeMaterial();
       window.colorNode = sim.windowColorNode;
       const map = new MeshBasicNodeMaterial();
       map.colorNode = sim.mapColorNode;
       bench = { sim, window, map };
-      benches.set(level, bench);
+      benches.set(key, bench);
     }
     return bench;
   };
@@ -83,7 +84,7 @@ export function createRunner(renderer: WebGPURenderer) {
   ): Promise<TestResult> {
     if (!test.judge) throw new Error(`${test.id} has no run of its own`);
     const began = performance.now();
-    const bench = benchFor(level);
+    const bench = benchFor(level, test.id === "accretion");
     const { sim } = bench;
     sim.setParams({ ...DEFAULT_PARAMS, ...test.params });
     if (test.setup) sim.resetScenario(test.setup);

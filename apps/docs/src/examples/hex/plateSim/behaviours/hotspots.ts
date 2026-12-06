@@ -1,3 +1,4 @@
+import { PLATE_SIM_MAX_PLATES } from "../constants";
 import { If, dot, float, max, mx_noise_float, smoothstep, uint } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLANET_RADIUS_KM, PLATE_SIM_MAX_HOTSPOTS } from "../constants";
@@ -84,5 +85,6 @@ export function pulseHotspots(world: World, lit: number, time: number) {
     const strength = Math.min(Math.max((surge * 0.7 + swell * 0.6 - 0.4) / 0.5, 0), 1) * 1.6;
     data[h * 4 + 3] = 1 + strength;
   }
+  attribute.addUpdateRange(PLATE_SIM_MAX_PLATES * 12, data.length);
   attribute.needsUpdate = true;
 }

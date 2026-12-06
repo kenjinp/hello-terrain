@@ -41,7 +41,11 @@ export const DEFAULT_SPREADS: Spreads = {
   creep: CREEP_SPREAD,
 };
 
-export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
+export function createWorld(
+  level: number,
+  spreads: Partial<Spreads> = {},
+  trackInitialVolcanic = false,
+) {
   const n = 2 ** level;
   const width = 2 * n + 1;
   const slotCount = width * width;
@@ -59,6 +63,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     return {
       /** CPU copy of `[0]`, written by `reset`. */
       data,
+      cpuCurrent: true,
       attributes,
       read: attributes.map((a) => storage(a, "vec4", slotCount).toReadOnly()),
       write: attributes.map((a) => storage(a, "vec4", slotCount)),
@@ -70,19 +75,35 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
 
   // Per plate: rotation quaternion, angular velocity, then the load it puts
   // on its collisions (see `plates/forces.ts`).
-  // Plate motion and plume sources share one small read-only buffer. Aging
+  // Plate motion and plume sources share one small buffer (read-only unless
+  // optional provenance is enabled). Aging
   // needs both, beside six state buffers and the census; separate source
   // buffers would exceed WebGPU's portable eight-storage-binding limit.
-  const sourceData = new Float32Array(PLATE_SIM_MAX_PLATES * 12 + PLATE_SIM_MAX_HOTSPOTS * 4);
+  const sourceFloats = PLATE_SIM_MAX_PLATES * 12 + PLATE_SIM_MAX_HOTSPOTS * 4;
+  // Optional passive provenance shares this binding, with disjoint input and
+  // output ranges for the two states. Default simulations allocate none.
+  const sourceData = new Float32Array(sourceFloats + (trackInitialVolcanic ? slotCount * 8 : 0));
   const plateData = sourceData.subarray(0, PLATE_SIM_MAX_PLATES * 12);
   const plateAttribute = new StorageBufferAttribute(sourceData, 4);
-  const plateInfo = storage(plateAttribute, "vec4", sourceData.length / 4).toReadOnly();
+  const sourceStorage = storage(plateAttribute, "vec4", sourceData.length / 4);
+  const plateInfo = trackInitialVolcanic ? sourceStorage : sourceStorage.toReadOnly();
+  const provenance = trackInitialVolcanic
+    ? {
+        data: sourceData.subarray(sourceFloats, sourceFloats + slotCount * 4),
+        cpuCurrent: true,
+        attribute: plateAttribute,
+        offset: sourceFloats,
+        bytes: slotCount * 32,
+        element: (state: 0 | 1, slot: Node) =>
+          sourceStorage.element(slot.add(uint(sourceFloats / 4 + state * slotCount))),
+      }
+    : undefined;
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
   const counterData = new Uint32Array(COUNTER_MAX_CRUST + 1);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
   const counters = storage(counterAttribute, "uint", counterData.length).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
-  const hotspotData = sourceData.subarray(PLATE_SIM_MAX_PLATES * 12);
+  const hotspotData = sourceData.subarray(PLATE_SIM_MAX_PLATES * 12, sourceFloats);
   const hotspots = {
     element: (index: Node) => plateInfo.element(index.add(uint(PLATE_SIM_MAX_PLATES * 3))),
   };
@@ -135,6 +156,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     shelfStep,
     landCarryFor,
 
+    provenance,
     rest,
     crust,
     tag,

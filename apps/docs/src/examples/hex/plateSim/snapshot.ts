@@ -1,3 +1,4 @@
+import { readSettledColumns } from "./readback";
 import { materialHeatCpu } from "./material";
 import { hexCanonical, hexCenter, hexLocate } from "@hello-terrain/hex";
 import type { WebGPURenderer } from "three/webgpu";
@@ -27,17 +28,20 @@ export async function takeSnapshot(
   plates: Plate[],
   clock: Clock,
 ): Promise<Snapshot> {
-  // Before the first step the state is only on the CPU.
-  const started = clock.steps > 0;
-  const read = async (buffer: World["rest"]) =>
-    started
-      ? new Float32Array(await renderer.getArrayBufferAsync(buffer.attributes[0]))
-      : buffer.data.slice();
   const [rest, crust, tag] = await Promise.all([
-    read(world.rest),
-    read(world.crust),
-    read(world.tag),
+    readSettledColumns(world.rest, renderer),
+    readSettledColumns(world.crust, renderer),
+    readSettledColumns(world.tag, renderer),
   ]);
+  const provenance = world.provenance
+    ? world.provenance.cpuCurrent
+      ? world.provenance.data.slice()
+      : new Float32Array(
+          await renderer.getArrayBufferAsync(world.provenance.attribute),
+          world.provenance.offset * 4,
+          world.slotCount * 4,
+        )
+    : undefined;
   const { level, n, width, slotCount } = world;
 
   const column = (slot: number): Column => {
@@ -54,6 +58,15 @@ export async function takeSnapshot(
       crustKm: continental * CRUST_KM_PER_HEIGHT,
       sediment: sediment * LAND_METRES,
       volcanic: volcanic * LAND_METRES,
+      ...(provenance
+        ? {
+            initialVolcanic: {
+              continental: provenance[slot * 4],
+              sediment: provenance[slot * 4 + 1],
+              volcanic: provenance[slot * 4 + 2],
+            },
+          }
+        : {}),
       age,
       squeeze: crust[slot * 4 + 1],
       heat: materialHeatCpu(crust[slot * 4 + 2]),

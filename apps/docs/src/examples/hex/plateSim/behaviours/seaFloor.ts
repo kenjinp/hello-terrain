@@ -65,6 +65,17 @@ export function shapeSeaFloor(
     const preferred = select(silted, sediment, volcanism).toVar();
     const first = min(preferred, needed).toVar();
     const second = min(select(silted, volcanism, sediment), needed.sub(first)).toVar();
+    if (parcel.provenance) {
+      const fromSediment = select(silted, first, second)
+        .mul(parcel.provenance.y.div(max(sediment, 1e-20)).clamp(0, 1))
+        .toVar();
+      const fromVolcanic = select(silted, second, first)
+        .mul(parcel.provenance.z.div(max(volcanism, 1e-20)).clamp(0, 1))
+        .toVar();
+      parcel.provenance.x.addAssign(fromSediment.add(fromVolcanic));
+      parcel.provenance.y.subAssign(fromSediment);
+      parcel.provenance.z.subAssign(fromVolcanic);
+    }
     sediment.subAssign(select(silted, first, second));
     volcanism.subAssign(select(silted, second, first));
     continental.addAssign(first.add(second));

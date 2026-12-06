@@ -13,6 +13,8 @@ export type Parcel = {
   packedPosition: Node;
   /** The column: continental crust, sediment and volcanic rock, as the height each adds. */
   continental: Node;
+  /** Initial volcanic material in continental, sediment and volcanic reservoirs, in model column units. */
+  provenance?: Node;
   /** Plate that supplied the dominant continental material, even below buoyancy. */
   origin: Node;
   sediment: Node;
@@ -50,6 +52,7 @@ export function readParcel(
     plate: rest.w.toVar(),
     packedPosition: rest.xy.toVar(),
     continental,
+    provenance: world.provenance?.element(state, slot).xyz.toVar(),
     origin: materialPlate(crust.z).toVar(),
     sediment,
     volcanism,
