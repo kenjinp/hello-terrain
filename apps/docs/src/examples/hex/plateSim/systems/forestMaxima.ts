@@ -1,7 +1,6 @@
 import {
   Fn,
   atomicAdd,
-  atomicLoad,
   atomicMax,
   atomicStore,
   float,
@@ -38,6 +37,7 @@ export function createForestMaxima(
   });
   const attribute = new StorageBufferAttribute(new Uint32Array(count * 4), 1);
   const maxima = storage(attribute, "uint", count * 4).toAtomic();
+  const completedMaxima = storage(attribute, "uint", count * 4).toReadOnly();
   // A deterministic unsigned 64-bit fixed-point sum, normalized by each
   // tree's maximum component. Two words and carry avoid float atomic ordering.
   // Each supplied vec2 has components bounded by the first maximum component.
@@ -46,6 +46,9 @@ export function createForestMaxima(
     ? new StorageBufferAttribute(new Uint32Array(count * 2), 1)
     : undefined;
   const sums = sumAttribute ? storage(sumAttribute, "uint", count * 2).toAtomic() : undefined;
+  const completedSums = sumAttribute
+    ? storage(sumAttribute, "uint", count * 2).toReadOnly()
+    : undefined;
   const fractionBits = Math.min(46, 62 - Math.ceil(Math.log2(count)));
   const scale = 2 ** fractionBits;
   const rounds = Math.ceil(Math.log2(count));
@@ -93,7 +96,7 @@ export function createForestMaxima(
       ? Fn(() => {
           const slot = uint(instanceIndex),
             root = roots.element(slot).toVar();
-          const maximum = uintBitsToFloat(atomicLoad(maxima.element(root.mul(4)))).toVar();
+          const maximum = uintBitsToFloat(completedMaxima.element(root.mul(4))).toVar();
           const normalized = sumSquares(slot).div(max(maximum, 1e-30)).toVar();
           const scaled = normalized.dot(normalized).mul(scale).toVar();
           const high = floor(scaled.div(4294967296)).toVar();
@@ -105,32 +108,40 @@ export function createForestMaxima(
           .compute(count)
           .setName("plateSimForestMaximaSquaredNorm")
       : undefined;
+  const initializationPasses = [
+    initialize,
+    ...Array.from({ length: rounds }, (_, i) => jump[i % 2]),
+  ];
+  const passes = reduceSquares ? [clear, reduce, reduceSquares] : [clear, reduce];
   return {
+    initializationPasses,
+    passes,
+    maximumPasses: [clear, reduce],
+    maximum: (slot: Node, component: number) =>
+      uintBitsToFloat(completedMaxima.element(roots.element(slot).mul(4).add(component))),
     bytes: count * (sums ? 32 : 24),
     attribute,
     rootAttribute: labels[rounds % 2].attribute,
     root: (slot: Node) => roots.element(slot),
     value: (slot: Node) => {
       const at = roots.element(slot).mul(4);
-      const component = (index: number) =>
-        uintBitsToFloat(atomicLoad(maxima.element(at.add(index))));
+      const component = (index: number) => uintBitsToFloat(completedMaxima.element(at.add(index)));
       let first: Node = component(0);
-      if (sums) {
+      if (completedSums) {
         const sumAt = roots.element(slot).mul(2);
-        const total = float(atomicLoad(sums.element(sumAt.add(1))))
+        const total = float(completedSums.element(sumAt.add(1)))
           .mul(4294967296)
-          .add(float(atomicLoad(sums.element(sumAt))))
+          .add(float(completedSums.element(sumAt)))
           .div(scale);
         first = total.mul(first).mul(first);
       }
       return vec4(first, component(1), component(2), component(3));
     },
     initialize(renderer: WebGPURenderer) {
-      renderer.compute(initialize as never);
-      for (let round = 0; round < rounds; round++) renderer.compute(jump[round % 2] as never);
+      renderer.compute(initializationPasses as never);
     },
     run(renderer: WebGPURenderer) {
-      renderer.compute((reduceSquares ? [clear, reduce, reduceSquares] : [clear, reduce]) as never);
+      renderer.compute(passes as never);
     },
     dispose() {
       for (const pass of [initialize, ...jump, clear, reduce, reduceSquares]) pass?.dispose();

@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T07:40:28Z
+updated_at: 2026-12-06T07:55:33Z
 ---
+
 
 
 
@@ -176,3 +177,6 @@ GPU nonlinear control is now per basin. Fixed a missing Newton capacity-intercep
 
 
 Implemented positive GPU sediment/marker transfer from converged requests. Seven carry fixtures and all12 combined nonlinear/material fixtures pass;1000 random forests have nonnegative material/markers, no marker excess and inventory errors below9e-10. Paired coefficient multiplication fixed the1025-cell chain drift without loosening2e-6 checks. Typecheck/focused lint pass. Whole-sphere L7/8/9 timing is running; live integration, marine redistribution and final gates remain outstanding.
+
+
+Measured spherical GPU transport atL7/8/9, all conservation/positivity/convergence checks pass. Fixed shared atomic completion-read contention, batched GPU commands, and retained partial inner solves with per-basin completion. L9 warm median GPU6238.72→364.01ms, instrumented submission6781→7.5ms for256 scheduled steps. All12 nonlinear/material outputs match exactly;1000 forests and existing component checks pass. Full timing and rejected global-inner scheduling result recorded. Live integration/interactive pacing, marine physics, final feature suites and publication remain outstanding.

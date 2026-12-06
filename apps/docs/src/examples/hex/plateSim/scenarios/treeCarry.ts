@@ -91,8 +91,7 @@ export async function checkTreeCarry(renderer: WebGPURenderer) {
       .compute(count)
       .setName("plateSimTreeCarryFixtureApply");
     try {
-      carry.initialize(renderer);
-      for (let round = 0; round < 64; round++) carry.step(renderer);
+      carry.solve(renderer);
       renderer.compute(apply as never);
       const [result, controls] = await Promise.all([
         renderer.getArrayBufferAsync(outputAttribute),

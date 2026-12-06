@@ -139,8 +139,7 @@ export async function checkImplicitSediment(
     try {
       solver.initialize(renderer);
       for (let iteration = 0; iteration < scheduledSteps; iteration++) solver.step(renderer);
-      transfer.initialize(renderer);
-      for (let round = 0; round < 64; round++) transfer.step(renderer);
+      transfer.solve(renderer);
       renderer.compute(apply as never);
       const [data, controls, statusData, materialData, transferData] = await Promise.all([
         renderer.getArrayBufferAsync(solver.attribute),
