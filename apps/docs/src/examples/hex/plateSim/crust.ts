@@ -96,10 +96,17 @@ export const packRest = (position: Node, sediment: Node, plate: Node) =>
   vec4(packDirection(position), sediment, plate);
 export const restPosition = (rest: Node) => unpackDirection(rest.xy);
 
-/** How deep bare sea floor of an age lies: new and hot at a ridge, sinking as it cools. */
+/**
+ * How deep bare sea floor of an age lies: new and hot at a ridge (2,400 m
+ * down), sinking as it cools, and levelling off near 5,700 m once it is
+ * older than about 100 million years, as Earth's does.
+ */
+const COOLED_DEPTH = 0.41;
+const COOLING_MYR = 45;
 export const oceanDepth = (age: Node) =>
-  float(RIDGE_HEIGHT).sub(float(0.55).mul(float(1).sub(exp(age.div(-70)))));
-export const oceanDepthCpu = (age: number) => RIDGE_HEIGHT - 0.55 * (1 - Math.exp(-age / 70));
+  float(RIDGE_HEIGHT).sub(float(COOLED_DEPTH).mul(float(1).sub(exp(age.div(-COOLING_MYR)))));
+export const oceanDepthCpu = (age: number) =>
+  RIDGE_HEIGHT - COOLED_DEPTH * (1 - Math.exp(-age / COOLING_MYR));
 
 /**
  * Height above sea level, from the column. Crust floats: continental crust
