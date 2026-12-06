@@ -15,6 +15,7 @@ import {
 import type { Node } from "three/webgpu";
 import {
   COUNTER_GRIP,
+  COUNTER_CONTACTS,
   COUNTER_PULL,
   COUNTER_RESIST,
   COUNTER_TRENCH,
@@ -37,6 +38,7 @@ import { boundaryTag } from "../tags";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 import { addTorque } from "./plateForces";
+import { accumulatePlateContact, PLATE_CONTACT_WORDS, plateContactPair } from "./plateContact";
 
 /**
  * Subduction: where two plates overlap, the one underneath is lost and the
@@ -130,6 +132,17 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       const grip = cross(center, sliding.div(PLATE_SIM_MAX_RATE)).mul(boundary).toVar();
       addTorque(world, upperPlate, COUNTER_GRIP, grip);
       addTorque(world, arrival.underPlate, COUNTER_GRIP, grip.negate());
+      if (world.gpuTime) {
+        // Sliding contact geometry for the coupled GPU force solver. The
+        // current CPU reaction is unchanged while its replacement is tested.
+        const pair = plateContactPair(upperPlate.sub(1), arrival.underPlate.sub(1));
+        const along = cross(center, towards).toVar();
+        accumulatePlateContact(
+          world.counters.node,
+          pair.mul(PLATE_CONTACT_WORDS).add(COUNTER_CONTACTS),
+          cross(center, along),
+        );
+      }
       // And the belt pushes back: high ground bears outward on both plates
       // with a force that goes as its height squared. This is what brings a
       // collision to a halt, once the mountains are high enough.

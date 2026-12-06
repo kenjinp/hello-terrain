@@ -2931,3 +2931,75 @@ Evidence SHA-256:
 
 This builder is not connected to live motion yet. No feature-preservation,
 GPU-only runtime or final pacing claim follows from these isolated results.
+
+
+## Live GPU contact tensor observation
+
+The collision pass now records along-boundary angular resistance in the same
+counter binding. For surface position r and sliding tangent t, relative sliding
+is `(r × t)·(ω_i−ω_j)`; the resistance tensor is the outer product of that angular
+axis with itself. It applies equal and opposite torques and dissipates a
+nonnegative quadratic amount of relative motion. The existing nominal cell
+width measures each observed collision, in km; material or ownership is unchanged.
+This observer does not yet drive spin/load, and does not claim to correct the
+existing overlap detector's geometric resolution error.
+
+Quantizing the three axis components at 1/32767, then forming integer products,
+preserves a positive-semidefinite tensor before conversion. Independently rounding
+six tensor entries could instead create negative resistance in a nearly free
+direction. Six signed two-word atomic sums per unordered pair avoid 32-bit
+accumulation overflow and unsupported float atomics. The consuming pass decodes
+negative magnitudes before float conversion, clears only its own counter range,
+and integrates the tensor against actual completed-step duration. It adds 54144 B
+to the existing counter storage and 36112 B for time integrals; no binding is added
+to movement. Movement still uses at most eight storage buffers.
+
+Five isolated hardware cases pass: a negative one-quantum off-diagonal,
+131072 concurrent observations with positive/negative 64-bit carry and unequal
+quarter/three-quarter time intervals, idle sampling, unordered pair/window
+isolation, and composition with the actual torque solver. Tensor relative error
+against an exact integer reference is 5.93e-8. Shared-buffer prefix/suffix
+sentinels survive. The composed solve completes in five iterations, with
+original residual 4.09e-7 and net internal torque below 2e-7.
+
+The first live fixture used only 0.25 Myr at 0.004 rad/Myr: neither level had yet
+formed an overlapping collision, so its positive-contact assertion correctly
+failed. The final fixture advances 0.75 Myr at 0.01 rad/Myr, below the supported
+initial maximum speed. Actual runtime builders complete 12 steps at level 8 and
+23 at level 9. Both provenance modes repeat exactly after reset; unused pair
+records stay zero, consumed counters clear and duration error stays below
+1.2e-7 Myr. Tensor trace matches the independent collision count times cell
+width within 1.08e-5 at level 8 and 4.18e-6 at level 9. The integrated observed
+lengths differ (75.865 versus 97.749 km·Myr); this early overlap fixture is not
+physical level-agreement evidence.
+
+Every collision and erosion section sample, metric and check is bit-identical
+to the prior census checkpoint. The existing collision-height and erosion-width
+failures remain open. Typecheck and eight-file focused lint pass.
+
+A warm fixed-input level-9 movement comparison isolates the additional atomics.
+Three 64-dispatch runs without contact writes take 69.561/69.575/69.814 ms GPU;
+with writes they take 69.601/69.544/70.403 ms. Median per-dispatch cost is
+1.0871 versus 1.0875 ms: the difference is below this experiment's timing spread.
+The control deliberately disables the observer and therefore fails its
+positive-contact assertion; it is a timing control, not a selected implementation.
+The standalone 512-sample consuming pass measured 8.609 ms GPU,
+2.6 ms instrumented submission and 29 ms completion on its first run; its
+final rerun measured 1.673 ms GPU, 2.5 ms submission and 20.9 ms completion.
+This spread reinforces the limits of small-dispatch microbenchmarks. These are isolated timings,
+not interactive frame pacing. Frozen bundles are `gpu-plate-contacts-cost` and
+`gpu-plate-contacts-disabled`; methods are `runPlateContactsCheck` and
+`runLiveContactsCheck`. Preservation uses `gpu-plate-contacts-live` with
+`runScenarios(8,["collision","erosion"],label)`.
+
+Evidence SHA-256:
+
+- `hardware-gpu-plate-contacts-first-level-0.json`: `e33ed9a34d91b859ea81329e8eadc4d0881ef2e9bcf713c57667f6557ca1fe8e`
+- `hardware-gpu-plate-contacts-final-level-0.json`: `fef6ce4ce2d94adab5f94a0ce4bf907caab10140c36fd9a8ed8152859282761e`
+- `hardware-gpu-plate-contacts-live-level-8.json`: `4c067ffce01598fc389cc48cff668ff16701decce52d9c06de2f79108d289312`
+- `hardware-gpu-plate-contacts-live-level-9.json`: `d3c98dc1b3bc788b3e2f3ed47f6e10f39bffc5980b087a691fd335003da6bbb9`
+- `hardware-gpu-plate-contacts-converging-level-8.json`: `a02c31f29255532cdf740d5740d46998368e87987e5658a1ad1115f1d5840efd`
+- `hardware-gpu-plate-contacts-converging-level-9.json`: `a64597ebd0bedda55a21615229ddc09ce4895d7aca5b99b495e7dd986251cec8`
+- `hardware-gpu-plate-contacts-disabled-cost-level-9.json`: `3a3055b6f0738e5d8fa3e8bd1673339e08bbd81d07b4edcd73e6fac957795e89`
+- `hardware-gpu-plate-contacts-enabled-cost-level-9.json`: `95ac7abcd19b718152f0b48b99d9c5690480eec9244a5d84a62262d188c01f0d`
+- `hardware-gpu-plate-contacts-preservation-level-8.json`: `e53879a5d37ec42ea9eb6d8fd97749bc0bfa371397ee775663c3b911f3de5bd0`

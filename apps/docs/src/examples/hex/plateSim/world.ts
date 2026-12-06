@@ -4,11 +4,12 @@ import { Fn, If, instanceIndex, int, ivec2, storage, uint, uniform } from "three
 import { StorageBufferAttribute, Vector3 } from "three/webgpu";
 import type { Node } from "three/webgpu";
 import { createHexJitter } from "../hexJitter";
+import { PLATE_CONTACT_WORDS } from "./behaviours/plateContact";
 import {
   PLANET_RADIUS_KM,
   COLLAPSE_SPREAD,
   COUNTERS_PER_PLATE,
-  COUNTER_MAX_CRUST,
+  COUNTER_CONTACTS,
   CREEP_SPREAD,
   EROSION_SPREAD,
   SEDIMENT_SPREAD,
@@ -109,7 +110,10 @@ export function createWorld(
       }
     : undefined;
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
-  const counterData = new Uint32Array(COUNTER_MAX_CRUST + 1);
+  const contactWords = gpuTime
+    ? ((PLATE_SIM_MAX_PLATES * (PLATE_SIM_MAX_PLATES - 1)) / 2) * PLATE_CONTACT_WORDS
+    : 0;
+  const counterData = new Uint32Array(COUNTER_CONTACTS + contactWords);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
   const counters = storage(counterAttribute, "uint", counterData.length).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
