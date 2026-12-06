@@ -1,5 +1,5 @@
 import { SEDIMENT_BRANCH_FIXTURES } from "./sedimentFixtures";
-import { Loop, storage, uint } from "three/tsl";
+import { Loop, select, storage, uint } from "three/tsl";
 import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
 import { createImplicitSediment } from "../systems/implicitSediment";
 
@@ -101,7 +101,8 @@ export async function checkImplicitSediment(
       bareHeightKm: (slot) => input.element(slot).x,
       bulkSedimentKm: (slot) => input.element(slot).y,
       coefficient: (slot) => input.element(slot).z,
-      parent: (slot) => uint(input.element(slot).w),
+      parent: (slot) =>
+        select(input.element(slot).w.greaterThanEqual(0), uint(input.element(slot).w), uint(count)),
       children: (slot, visit) =>
         Loop(
           {
@@ -116,12 +117,20 @@ export async function checkImplicitSediment(
     try {
       solver.initialize(renderer);
       for (let iteration = 0; iteration < scheduledSteps; iteration++) solver.step(renderer);
-      const [data, controls] = await Promise.all([
+      const [data, controls, statusData] = await Promise.all([
         renderer.getArrayBufferAsync(solver.attribute),
         renderer.getArrayBufferAsync(solver.controlAttribute),
+        renderer.getArrayBufferAsync(solver.statusAttribute),
       ]);
       const record = new Float32Array(data),
-        control = Array.from(new Float32Array(controls));
+        control = Array.from(new Float32Array(controls).subarray(0, 12)),
+        status = Array.from(new Uint32Array(statusData));
+      const allControls = new Float32Array(controls);
+      const unfinishedBasins = fixture.parent.flatMap((parent, slot) =>
+        parent < 0 && allControls[slot * 12 + 2] !== 3
+          ? [{ slot, control: Array.from(allControls.subarray(slot * 12, slot * 12 + 12)) }]
+          : [],
+      );
       const height = fixture.bed.map((_, i) => record[i * 4] + record[i * 4 + 2]),
         flow = fixture.bed.map((_, i) => record[i * 4 + 1] + record[i * 4 + 3]);
       const sediment = fixture.initial.map(
@@ -150,8 +159,8 @@ export async function checkImplicitSediment(
         minimumSediment = Math.min(...sediment),
         minimumFlow = Math.min(...flow);
       const pass =
-        control[2] === 3 &&
-        control[11] === 0 &&
+        status[0] === 0 &&
+        status[1] === 0 &&
         relativeResidual < 5e-6 &&
         maximumSedimentError < 5e-5 &&
         minimumSediment > -1e-5 &&
@@ -162,6 +171,8 @@ export async function checkImplicitSediment(
         flow,
         sediment,
         control,
+        status,
+        unfinishedBasins,
         relativeResidual,
         maximumSedimentError,
         minimumSediment,

@@ -2,6 +2,10 @@ import {
   Fn,
   If,
   abs,
+  atomicAdd,
+  atomicLoad,
+  atomicMax,
+  atomicStore,
   float,
   instanceIndex,
   max,
@@ -15,7 +19,7 @@ import {
 } from "three/tsl";
 import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
 import { sedimentCapacity, sedimentLoadingBranch } from "../behaviours/sedimentCapacity";
-import { createDiagnosticReduction } from "./reduceDiagnostics";
+import { createForestMaxima } from "./forestMaxima";
 import { createTreeFlowResponses } from "./treeFlowResponses";
 
 export type ImplicitSedimentInputs = {
@@ -24,6 +28,7 @@ export type ImplicitSedimentInputs = {
   bulkSedimentKm: (slot: Node) => Node;
   /** Time-integrated carrying coefficient; capacity = k * height difference. */
   coefficient: (slot: Node) => Node;
+  /** Unsigned receiver; values >= count denote an outlet. The graph is acyclic. */
   parent: (slot: Node) => Node;
   children: (slot: Node, visit: (child: Node) => void) => void;
 };
@@ -57,8 +62,21 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   const affine = [allocate(count), allocate(count)];
   // (smoothing,continuation stage,phase,iterations), (line step,old merit,commit,backtracks),
   // (latest merit,exact residual,smooth residual,error). Phases0solve,1line,2restart,3done,4error.
-  const control = allocate(3),
-    c = (row: number) => control.node.element(row);
+  const control = allocate(count * 3);
+  const reduction = createForestMaxima(
+    count,
+    inputs.parent,
+    (slot) => {
+      const value = diagnostics.node.element(slot);
+      return vec4(max(abs(value.x), abs(value.y)), 0, value.zw);
+    },
+    (slot) => diagnostics.node.element(slot).xy,
+  );
+  const root = () => reduction.root(uint(instanceIndex));
+  const isRoot = () => root().equal(uint(instanceIndex));
+  const c = (row: number) => control.node.element(root().mul(3).add(row));
+  const statusAttribute = new StorageBufferAttribute(new Uint32Array(4), 1);
+  const status = storage(statusAttribute, "uint", 4).toAtomic();
   const phase = () => c(0).z;
   const tolerance = 2e-6;
   const positiveParent = (slot: Node) =>
@@ -103,28 +121,30 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
       abs(heightError).div(heightScale),
       abs(flowError).div(flowScale),
     ).toVar();
+    const massCorrection = heightError.negate().div(loading.response).toVar();
+    const supplyDerivative = select(hasParent, smooth.supplyDerivative, float(0)).toVar();
     return {
       loading,
-      massCorrection: heightError.negate().div(loading.response),
+      massCorrection,
       derivatives: vec3(
-        select(hasParent, smooth.supplyDerivative, float(0)),
+        supplyDerivative,
         select(hasParent, smooth.gradientDerivative, float(0)),
-        flowError.negate(),
+        // The response solver uses available = massCorrection + sum(child dq).
+        // Linearized capacity depends only on sum(child dq), so remove the
+        // artificial source's contribution from its affine intercept.
+        flowError.negate().sub(supplyDerivative.mul(massCorrection)),
       ),
-      statistics: vec4(
-        heightError.mul(heightError).add(flowError.mul(flowError)),
-        0,
-        exactError,
-        smoothError,
-      ),
+      statistics: vec4(max(abs(heightError), abs(flowError)), 0, exactError, smoothError),
     };
   };
   const reset = Fn(() => {
-    c(0).assign(vec4(0.01, 0, 0, 0));
-    c(1).assign(vec4(1, 0, 0, 0));
-    c(2).assign(vec4(0));
+    If(isRoot(), () => {
+      c(0).assign(vec4(0.01, 0, 0, 0));
+      c(1).assign(vec4(1, 0, 0, 0));
+      c(2).assign(vec4(0));
+    });
   })()
-    .compute(1)
+    .compute(count)
     .setName("plateSimSedimentSolveReset");
   const initialize = Fn(() => {
     const slot = uint(instanceIndex);
@@ -156,33 +176,34 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   })()
     .compute(count)
     .setName("plateSimSedimentSolveLinearize");
-  const reduction = createDiagnosticReduction(count, (slot) => diagnostics.node.element(slot));
   const prepare = Fn(() => {
-    c(1).z.assign(0);
-    If(phase().equal(0), () => {
-      const stats = reduction.value.toVar();
-      c(2).xyz.assign(vec3(stats.x, stats.z, stats.w));
-      If(stats.z.lessThanEqual(tolerance), () => {
-        phase().assign(3);
-      })
-        .ElseIf(stats.w.lessThanEqual(tolerance).and(c(0).x.greaterThan(0)), () => {
-          c(0).y.addAssign(1);
-          c(0).x.assign(select(c(0).y.greaterThanEqual(4), float(0), c(0).x.mul(0.01)));
-          phase().assign(2);
+    If(isRoot(), () => {
+      c(1).z.assign(0);
+      If(phase().equal(0), () => {
+        const stats = reduction.value(uint(instanceIndex)).toVar();
+        c(2).xyz.assign(vec3(stats.x, stats.z, stats.w));
+        If(stats.z.lessThanEqual(tolerance), () => {
+          phase().assign(3);
         })
-        .Else(() => {
-          c(1).x.assign(1);
-          c(1).y.assign(stats.x);
-          c(0).w.addAssign(1);
-        });
+          .ElseIf(stats.w.lessThanEqual(tolerance).and(c(0).x.greaterThan(0)), () => {
+            c(0).y.addAssign(1);
+            c(0).x.assign(select(c(0).y.greaterThanEqual(4), float(0), c(0).x.mul(0.01)));
+            phase().assign(2);
+          })
+          .Else(() => {
+            c(1).x.assign(1);
+            c(1).y.assign(stats.x);
+            c(0).w.addAssign(1);
+          });
+      });
     });
   })()
-    .compute(1)
+    .compute(count)
     .setName("plateSimSedimentSolvePrepare");
   const responses = createTreeFlowResponses({
     count,
     children: inputs.children,
-    enabled: phase().equal(0),
+    active: () => phase().equal(0),
     matrix: (slot, known) => {
       const coefficient = coefficients.node.element(slot.mul(2)).toVar();
       const supplyCorrection = coefficients.node.element(slot.mul(2).add(1)).x.toVar();
@@ -269,16 +290,18 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     .compute(count)
     .setName("plateSimSedimentSolveCandidate");
   const startLine = Fn(() => {
-    If(phase().equal(0), () => {
-      If(responses.ready, () => {
-        phase().assign(1);
-      }).Else(() => {
-        phase().assign(4);
-        c(2).w.assign(1);
+    If(isRoot(), () => {
+      If(phase().equal(0), () => {
+        If(responses.ready, () => {
+          phase().assign(1);
+        }).Else(() => {
+          phase().assign(4);
+          c(2).w.assign(1);
+        });
       });
     });
   })()
-    .compute(1)
+    .compute(count)
     .setName("plateSimSedimentSolveStartLine");
   const trial = Fn(() => {
     If(phase().equal(1), () => {
@@ -303,28 +326,30 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     .compute(count)
     .setName("plateSimSedimentSolveTrialResidual");
   const accept = Fn(() => {
-    If(phase().equal(1), () => {
-      const stats = reduction.value.toVar();
-      c(2).xyz.assign(vec3(stats.x, stats.z, stats.w));
-      If(
-        stats.x
-          .lessThanEqual(c(1).y.mul(float(1).sub(c(1).x.mul(0.0001))))
-          .or(stats.z.lessThanEqual(tolerance)),
-        () => {
-          c(1).z.assign(1);
-          phase().assign(0);
-        },
-      ).Else(() => {
-        c(1).x.mulAssign(0.5);
-        c(1).w.addAssign(1);
-        If(c(1).x.lessThan(1 / 1048576), () => {
-          phase().assign(4);
-          c(2).w.assign(2);
+    If(isRoot(), () => {
+      If(phase().equal(1), () => {
+        const stats = reduction.value(uint(instanceIndex)).toVar();
+        c(2).xyz.assign(vec3(stats.x, stats.z, stats.w));
+        If(
+          stats.x
+            .lessThanEqual(c(1).y.mul(float(1).sub(c(1).x.mul(0.0001))))
+            .or(stats.z.lessThanEqual(tolerance)),
+          () => {
+            c(1).z.assign(1);
+            phase().assign(0);
+          },
+        ).Else(() => {
+          c(1).x.mulAssign(0.5);
+          c(1).w.addAssign(1);
+          If(c(1).x.lessThan(1 / 1048576), () => {
+            phase().assign(4);
+            c(2).w.assign(2);
+          });
         });
       });
     });
   })()
-    .compute(1)
+    .compute(count)
     .setName("plateSimSedimentSolveAccept");
   const commit = Fn(() => {
     If(c(1).z.greaterThan(0), () => {
@@ -335,19 +360,39 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     .compute(count)
     .setName("plateSimSedimentSolveCommitTrial");
   const restart = Fn(() => {
-    If(phase().equal(2), () => phase().assign(0));
+    If(isRoot(), () => {
+      If(phase().equal(2), () => phase().assign(0));
+    });
+  })()
+    .compute(count)
+    .setName("plateSimSedimentSolveRestart");
+  const clearStatus = Fn(() => {
+    for (let i = 0; i < 4; i++) atomicStore(status.element(i), uint(0));
   })()
     .compute(1)
-    .setName("plateSimSedimentSolveRestart");
+    .setName("plateSimSedimentSolveClearStatus");
+  const collectStatus = Fn(() => {
+    If(isRoot(), () => {
+      If(phase().notEqual(3), () => atomicAdd(status.element(0), uint(1)));
+      If(phase().equal(4), () => atomicAdd(status.element(1), uint(1)));
+      atomicMax(status.element(2), uint(c(0).w));
+      atomicMax(status.element(3), uint(c(1).w));
+    });
+  })()
+    .compute(count)
+    .setName("plateSimSedimentSolveCollectStatus");
   return {
-    bytes: count * 128 + 48 + responses.bytes + reduction.bytes,
+    bytes: count * 176 + 16 + responses.bytes + reduction.bytes,
     attribute: current.attribute,
     controlAttribute: control.attribute,
+    statusAttribute,
     field: (slot: Node) => current.node.element(slot).xy.add(current.node.element(slot).zw),
-    complete: phase().equal(3),
+    complete: atomicLoad(status.element(0))
+      .equal(0)
+      .and(atomicLoad(status.element(1)).equal(0)),
     initialize(renderer: WebGPURenderer) {
-      renderer.compute(reset as never);
-      renderer.compute(initialize as never);
+      reduction.initialize(renderer);
+      renderer.compute([reset, initialize, clearStatus, collectStatus] as never);
     },
     step(renderer: WebGPURenderer) {
       renderer.compute(linearize as never);
@@ -364,13 +409,15 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
       reduction.run(renderer);
       renderer.compute(accept as never);
       renderer.compute(commit as never);
-      renderer.compute(restart as never);
+      renderer.compute([restart, clearStatus, collectStatus] as never);
     },
     dispose() {
       responses.dispose();
       reduction.dispose();
       for (const pass of [
         reset,
+        clearStatus,
+        collectStatus,
         initialize,
         linearize,
         prepare,

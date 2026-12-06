@@ -2131,3 +2131,65 @@ directory stated above. Raw evidence SHA256:
 - `hardware-gpu-implicit-sediment-random-1024-level-0.json`: `9ebbf2518b16b2730f014d99d6efb3160dfd058595e4116daff909a4638703d5`.
 - `sediment-random-forests.json`: `eeb06380a51d823df0b45bd38d852320271c7c607d3fec720e6839215c527379`.
 - `hardware-gpu-tree-responses-enabled-preservation-level-0.json`: `ed27a2ecacd714872572241de1be430cdd16d48f4b4f045601929e9248d8ea2c`.
+
+
+## Independent basin convergence and emergence correction (December 6)
+
+Nonlinear controls now belong to drainage basins. GPU parent jumps label each
+node by its outlet; each root owns smoothing, line-search and completion state.
+A GPU aggregate reports all unfinished/error roots. Completed basins are
+inactive in later inner solves. No host observation determines basin progress.
+The numerical forest still must be acyclic.
+
+This broader test exposed a missing term in the preceding correction formulation.
+Writing the height residual as an artificial source `s=-Fh/alpha` changes
+`available` in the response solver. The capacity correction must therefore use
+`c=-Fq-d*s`, so `d*(s+sum(dq_child))+c` reduces to
+`d*sum(dq_child)-Fq`. Omitting `-d*s` produced incorrect Newton directions when
+a trial crossed sea emergence. Global damping had masked it in the first
+1000-forest run. New committed31-node regressions209 and531 exercise that case.
+
+The attempted infinity-norm merit stalled on five basins; restoring the squared
+merit without fixing the correction source still failed six. Both results remain
+recorded. After the source correction, all1000 independent forests pass in256
+scheduled macro steps, versus1024 for the previous globally coupled solve.
+Worst per-basin Newton count34 and backtracks130; no unfinished or error roots.
+Independent relative residual1.510e-6, maximum deposit error3.997e-6km. Cold
+elapsed time1.938s versus7.1125s for the preceding global diagnostic. This compares
+the complete diagnostic schedules, including compile/submission/readback; it
+is not a warm GPU speedup or a level-9 frame-pacing result.
+
+All12 committed nonlinear fixtures pass (maximum deposit error1.324e-5km),
+and all six prior tree-response checks remain passing. Final hardware bundles
+are`gpu-implicit-sediment-correction-source` for the1000-forest comparison and
+`gpu-implicit-sediment-basin-final` for the12 fixtures and preservation checks.
+The fixture parent adapter now explicitly converts negative CPU sentinels to
+`uint(count)`: directly casting−1 to unsigned in WGSL saturates to zero. The
+first basin experiment therefore accidentally shared root0; its combined result
+is not evidence for independent basin control. Its isolated single-root cases
+remain valid.
+
+`systems/forestMaxima.ts` provides deterministic maxima and optional squared
+norms per tree. Squared residuals are normalized by the basin maximum and
+accumulated as a two-word unsigned fixed-point sum. Atomic low-word carry makes
+addition independent of invocation order. The scale is selected from the slot
+count with overflow headroom; the final float conversion has ordinary float32
+rounding. Four root/max fixtures pass exactly, including a1025-node chain. Four
+squared-norm fixtures65/1025/4099/1,050,625 pass; largest relative error1.128e-7,
+all repeated results bitwise identical. The largest fixture puts every value
+in one basin and exercises low-word carries. It is an arithmetic test, not a
+whole-sphere nonlinear performance measurement. L9 reduction scratch33,620,000B;
+the complete nonlinear request solver now reserves319,390,040B before reuse.
+Maximum nonlinear shader storage bindings8. Docs typecheck and focused six-file
+lint pass. Conservative material/marker application and live integration remain
+open; solver requests may still contain tolerance-scale negative amounts.
+
+Raw evidence SHA256 (same task proof directory):
+
+- `hardware-gpu-implicit-sediment-basins-random-level-0.json`: `0c9aa5367257e97081d0f88a35fd945da61fb5c606c0c9e70f59e25129d251de`.
+- `hardware-gpu-implicit-sediment-basins-outlets-random-level-0.json`: `3e52e1fb795b7d806961b76ed229722aa042ddb85899e1e11d288b780560c46b`.
+- `hardware-gpu-implicit-sediment-basin-l2-random-level-0.json`: `b775fac0b6c85cb014dbc822b1429c566959458a0c84576b6c43ca8cdb692c2c`.
+- `hardware-gpu-implicit-sediment-correction-source-random-level-0.json`: `b8dfedd31115d92d5f8da7acea653f8240b4a151fd6f9ced3cce60a0b861ecc4`.
+- `hardware-gpu-implicit-sediment-basin-final-level-0.json`: `605a323d5e39672e401893e1dee7ab2c62dfd39fff945af2b914c96cb1fe51dc`.
+- `hardware-gpu-forest-norm-final-level-0.json`: `7498e53a9ae8ac0aac72ef39b8e324dcde6b2fa6d5ca1e24b3694fbd777f2442`.
+- `hardware-gpu-tree-responses-basin-final-level-0.json`: `2a687b053b4dd2ad3102e60a53f39dd461e075928ae287879cf31df44a58fbe9`.
