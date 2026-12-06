@@ -112,9 +112,11 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
   - Fading the share out above 2 km (so that only the join builds higher) took all the high ground off the young planet: belts lean on this share to get high at all.
 - **Scaling squeeze by how head-on the boundary is** was not needed and is not in.
 
-### G. Arc crust by distance, not by squeeze band
-- **What:** lay arc crust at a distance from the trench in km, so the same amount lands in the same width at every level.
-- **Fixes:** levels 7 against 8; maybe Andes height. If still short, the missing physics is shortening of the upper plate.
+### G. Arc crust by distance, not by squeeze band: tried, no effect, not in
+- **What the band already is:** squeeze over a slab fades per km (`landCarry` cubed is `exp(-km / 300)`), so the band between squeeze 0.48 and 0.32 is 113 to 235 km from the trench at every level. It was only all-or-nothing by cell.
+- **Tried:** each cell takes arc crust in proportion to how far it lies in the band, and is counted as that much of a site. Crest height at levels 8 and 7 stayed 3,023 m against 2,086 m (37% apart); nothing else moved. Reverted.
+- **Where the difference is:** the crust under the range is 50 km at level 8 and 45 km at level 7, over 154 km and 176 km. That is 15 km of extra crust against 10: about a quarter less crust in the range at level 7, not the same crust spread wider. So look at what feeds the arc (sediment counted off the sinking floor, `plates/arcs.ts`) and at how fast the range spreads and wears at each level, not at the band. The bend of the plate adds to it: a range two cells wide at level 7 is hardly narrower than the plate's reach, so it is lifted less.
+- If still short after that, the missing physics is shortening of the upper plate.
 
 ### H. Singles
 Back-arc basin (after C and E), ridge transform offsets seeded at rifting, hotspot pulsing. Stretching limit: raising it to 24 km was tried and broke two other checks.
