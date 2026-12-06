@@ -707,3 +707,52 @@ This is a latency/throughput tradeoff, not a rendered-frame performance result.
 The projection adds no live pass or storage until its force transaction is wired
 into evolution. Physical feature mismatches and final interactive pacing remain
 open.
+
+
+## Finite-edge membrane forces (isolated)
+
+`membraneEdge` integrates the same eight velocity modes along a great-circle
+edge. Write `r=m*cos(s)+t*sin(s)`, with conormal `n=m×t` and
+`s∈[-theta/2,theta/2]`. Along-edge speed is
+`a+b*cos(2s)+c*sin(2s)`, where `a=omega·n`, `b=t·E*m` and
+`c=(t·E*t-m·E*m)/2`. Its contact Gram product uses the completed mean square
+plus the nonnegative cosine and sine variances. Small-angle polynomial
+variances and paired means retain weak slip power proportional to theta⁵;
+there is no artificial resistance floor. A Newton refinement of normalized
+vectors prevents their reciprocal-square-root error from spoiling cancellation.
+
+For pressure acting along `n`, the integrated generalized load is
+`omega·(before-after)+chord*n·E*m`. The rotational term retains the shared vertex
+potential structure. `systems/membraneBoundary` uses Q60 sums to assemble
+unordered-pair contact blocks and per-plate loads. It quantizes pressure vertex
+potentials before differencing; constant pressure closes exactly, and each
+internal quantized force has an exactly opposite contribution to its neighbor.
+The output contains sums. With cell-projection mean blocks and `x'=sqrt(N)*x`,
+add contact `K/N_i` to each diagonal, `-K/sqrt(N_i*N_j)` off diagonal, and
+pressure load `f_i/sqrt(N_i)` to the area-scaled right-hand side.
+
+Slip coefficients are `(eta_b/eta_a)*H*h*R/(w*A_cell)`; pressure coefficients
+are `T*secondsPerMyr/((eta_a/h)*A_cell)`, before edge-angle integration. The
+contact resists tangential slip only. It supplies neither normal cohesion nor a
+rupture criterion. Coefficients, distinct unit endpoints and plate IDs are
+validated before assembly; invalid input preserves prior publication. A fixed
+batch samples at most 256 edges. GPU phase/cursor state owns completion, reset
+abandons a partial sum, and idle ticks do not republish.
+
+Eight assembly/lifecycle groups pass with 3 and 48 allocated plate slots. Direct
+quadrature error is below 1.33e-7; the coupled solver with unequal areas agrees
+with an independent double-precision solution within 2.51e-7. Storage is 2,812 B
+for 3 slots or 913,072 B for 48, with two assembly bindings. The 48-slot fixture
+contains 257 potential edges and three occupied slots; its largest measured
+batch is 0.08704 ms. This is not the boundary count, total cost or frame pacing
+of a live level-9 world.
+
+Before live deformation, assembly must also include the crustal pressure's
+internal virtual work, `integral(P*div(phi), area)`, consistent with the applied
+boundary traction and actual spherical faces. Uniform internal pressure and its
+matching boundary pressure must cancel for every deformation mode. Rigid modes
+have zero divergence, so the existing torque-only checks cannot establish this.
+The internal pressure term, ocean thermal-pressure consistency, physical edge
+selection, conservative material deformation and spatial rupture remain open.
+These isolated boundary tractions must not be treated as a complete deformation
+force law. No live pass, storage or physical feature outcome changes here.

@@ -4232,3 +4232,57 @@ level-9 pacing remain required before completion.
 | `hardware-membrane-projection-bounded-sphere-level-7.json` | `9e1fdaea46eba0af65e341e5546ff4c230da325c8fd9393348357f92721c08a7` |
 | `hardware-membrane-projection-bounded-sphere-level-8.json` | `57595a6a731c299365ef984f4235cc6da58439e6feb16a0aedd33e9def88a0ae` |
 | `hardware-membrane-projection-bounded-sphere-level-9.json` | `10c75a896fc21052a8436b1b1675c06c8911175796590f017599e2f6544b068f` |
+
+
+## Finite-edge contact and pressure assembly
+
+Frozen `gpu-membrane-boundary-final`, Chrome158/RTX4090:
+`runMembraneEdgeCheck` passes all 171 cases. Independent 32-point quadrature
+covers angles 1e-4–2.8 radians, reversed orientation, mixed modes, an isotropic
+null mode, reciprocity and positive self energies. Maximum normalized product
+error is 5.89e-7; pressure error is below 2.45e-7. The smallest cancellation
+fixture retains positive power about 5e-22 without a damping floor.
+
+The first version failed the 0.5-radian weak-slip case: error 2.909e-6 against a
+2e-6 gate. Replacing asin by a small-angle series did not change that result and
+was rejected. Refining the unit vectors additively fixes the cancellation;
+multiplying by an already rounded `1+correction` would lose the half-ulp update.
+The final geometry retains the original angle calculation. Failed bundles and
+raw results are preserved below. The final 128-evaluation samples take
+3.415040 / 3.334144 / 3.330048 ms GPU; these are isolated fixtures.
+
+`runMembraneBoundaryCheck(label,3)` and `(label,48)` each pass eight groups:
+closed constant-pressure rim, variable pressure, mixed plates, leading unused
+edges, incomplete/reset/idle publication, invalid coefficients, recovery and
+linear scaling. All exact signed64 action–reaction sums are zero; constant
+pressure torque closes to exactly zero on each plate. Assembly agrees with
+independent 24-point velocity quadrature within 1.33e-7. The resulting GPU
+contact blocks and pressure loads feed the coupled solver directly. Symmetric
+area scaling with areas 1, 5 and 11 agrees with independent double Gaussian
+elimination within 2.51e-7. The positive analytic cell blocks in this fixture
+are manufactured inputs; this is not a live material or edge-selection test.
+
+The 48-slot builder uses 913,072 B and at most two storage bindings. Three
+samples, each 32 complete transactions over 257 potential edges (two batches),
+take 6.171648 / 5.672960 / 5.682176 ms GPU. Maximum individual sample/publish
+batches are 0.087040 / 0.079872 / 0.079872 ms. Only three slots are occupied.
+The corresponding 3-slot samples take 6.330368 / 6.112256 / 6.033408 ms; run
+variation precludes a throughput comparison. Live level-9 edge enumeration,
+cold compilation and rendered performance are still unmeasured for this system.
+
+The seven L9 projection/equilibrium preservation groups also pass unchanged.
+Typecheck and focused lint pass. No live consumer changes, so no new full-suite
+claim is made: the latest physical suite remains 73/32/4. Internal pressure work
+and thermal consistency must join these tractions before deformation is driven;
+material transport/localization, physical rupture and final pacing remain open.
+
+| Finite-edge evidence | SHA-256 |
+|---|---|
+| `hardware-membrane-edge-level-0.json` | `f58a133615e2ede37e69102c481750749b6bb362c699f0c11e7872afd04af2af` |
+| `hardware-membrane-edge-angle-level-0.json` | `a7c0bc39d6ab9fce9673e7321cf4e343fdaf1f32703c4785a67bec7deeb40fb5` |
+| `hardware-membrane-edge-unit-level-0.json` | `33b3ebd008e81225f2a959d088c557b82d682309bca20a91601cbe3f9d44beae` |
+| `hardware-membrane-boundary-final-level-0.json` | `6e3c69dea9ba492afaef142d674fcee95c85aecf684d79ba5fe8690e6cda9b37` |
+| `hardware-membrane-boundary-capacity-level-0.json` | `fba1aa471b088a142b2ce48ba56f160a15c8f97e4abc901cf8d56642a0990d16` |
+| `hardware-membrane-boundary-edge-preservation-level-0.json` | `e675f93053a562734f405ac7c142ff9de5bd133af14ec5f703a70091affc519b` |
+| `hardware-membrane-boundary-projection-preservation-level-9.json` | `1517d46b60c36b22523cc468d1c983bb0418e382e316b30aefafe29f81debde0` |
+| `harness-gpu-membrane-boundary-final.js.map` | `e9cf10a0f3e328586dec8c74a7424b7cac769e52fd18d3c2a9e10cec8d346c55` |
