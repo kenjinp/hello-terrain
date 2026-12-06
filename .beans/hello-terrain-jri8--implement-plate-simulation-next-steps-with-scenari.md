@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T04:05:42Z
+updated_at: 2026-12-06T04:48:30Z
 ---
+
 
 
 
@@ -116,3 +117,6 @@ Inspection units now match snapshots, including sea-level elevation and submerge
 Physical-volume audit finds direct continental/surface-column transfers use42.9km vs6.5km units: saved margin retains92.9455% physical volume despite its100% model-unit check. Whole-arc6/0 is not physical conservation evidence; its pending old-unit preservation/level9 runs were cancelled. Fresh full1f28198 before-suite is running, firstfour34/6, collision11/0. Unit-conversion candidate preserves volume but exposes land sediment loading and downstream deposition feedback defects. Task-only coupled candidate passes unchanged pond/coast invariants atL5–9 (maxvolumeerror1.43e-8,pond650.0006m,exacttracked/untrackedphysicalequivalence), adds26.27MB CPU scratch atL9; GPU provenance/collision/margin/erosion queued. New physics unselected.
 
 Sliding-potential additive gauge defect reproduced: curvedL8 contact requests484.6% column/step; alignedoffsetreduces10.8%. Task-onlygaugeprototypeadds18,432counterbytes,noextraGPUbinding/pass/readback. L7transform6/1/1 after removingfacefallback, curvedL6uniformfailure remains; classifiercoverageL8/L9is100%, finerGPUtestqueued. Browserrestoredsessionqueues had resumed concurrently and overwrote anearlierpartialfullrawfile; reportcorrected,fullbaselinespreserved,freshsinglepageprofileactive. Featureincomplete,no no-mistakes run orpublication.
+
+
+Repeated tests reject the earlier rounded coupled solver. Bounded hybrid transport with conservative paired fallback passes10pond/coast and9repeatedterrain probes, withphysicalvolumeerror≤3.43e−10 and exacttracked/untracked physical equivalence. CPU-only oldrangeL8/9 stillfailsheight; GPU preservationqueued. Separatecommonverticalunitcandidate corrects five analytic height failures (including1230.77m rise from1000m lava); all9analyticchecks andfullvirtualdocstypecheckpass. Minimumcontinental-endmember mixture is explicit andunselected. FullcandidateGPU suitequeued; before-suite11scenarioscomplete,planetstillrunning. Featuretargets,finalL8/9agreement,warmcost,no-mistakes andpublicationremainopen.
