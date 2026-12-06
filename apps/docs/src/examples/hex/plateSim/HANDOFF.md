@@ -119,7 +119,18 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - If still short after that, the missing physics is shortening of the upper plate.
 
 ### H. Singles: back-arc basin, hotspot bursts and ridge offsets done; stretching left
-Left: the stretching limit. Raising it to 24 km was tried and broke two other checks.
+Left: the stretching limit (below).
+
+**Stretching: not fixed, but the cause is known.** Raising `TEARS_AT` to 24 km was tried earlier and broke two other checks. This time: crust beside a tear is meant to be drawn out at `STRETCH_SPREAD` = 3,000 km² a Myr, but the per-step cap `MOST_SPREAD` (0.04 of the difference per neighbour) clips it to about a seventh of that at level 8 and a thirtieth at level 9. So the thinned zone is a narrow V (17 km at its foot) where a wide pan is wanted, and it is narrower still on a finer grid. Giving stretching a cap of its own was measured at level 8:
+
+| Cap | Thinnest crust (wants 22) | Rift shelf, each coast (wants 30 km) |
+|---|---|---|
+| 0.04 (as it is) | 17 km | 44 and 44 km |
+| 0.08 | 21 km | 44 and 66 km |
+| 0.09 | 22 km | 22 and 66 km |
+| 0.10 | 23 km | 22 and 44 km |
+
+No cap passes both; they trade one grid sample for another, so it was left out. Two things worth keeping from it. First, with a higher cap a pure transform fault made 250 m of volcanic rock: ragged lengths of a sliding boundary read as parting (below -0.25), the continent beside them was drawn down to sea floor, and it then went under the other side. Asking for -0.6 before crust is drawn out cured that, and will be needed by whatever fixes this. Second, the real fix is not a rate: a slow rift should thin its whole zone evenly (pure shear across the 220 km the fault field reaches on each side), not diffuse towards the tear from pinned edges, which gives a V whatever the rate.
 
 **Hotspot: done** (`behaviours/hotspots.ts`). A plume's strength was `surge * 0.7 + swell * 0.6 - 0.4`, so on a high swell it never dropped below 40% and the track ran unbroken for as long as the swell lasted. A surge is now a burst (on for the top 37% of each cycle, off between) and the swell only scales it. Longest unbroken stretch 419 → 353 km. The test's "eruptions reach no farther than" now passes when the plume is between surges and nothing erupts at all.
 
