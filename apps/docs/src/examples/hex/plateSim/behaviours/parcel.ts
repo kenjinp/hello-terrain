@@ -1,4 +1,4 @@
-import { exp } from "three/tsl";
+import { exp, float } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { HEAT_FADE_YEARS } from "../constants";
 import { elevationFrom, elevationOf, isContinent, one, restPosition, trenchBend } from "../crust";
@@ -18,6 +18,8 @@ export type Parcel = {
   age: Node;
   /** Height above sea level as the column stands now (sea level is 0). */
   elevation: () => Node;
+  /** How far the plate is bent up or down where it lies (`systems/flex.ts`). */
+  flex: Node;
   /**
    * Its height as its neighbours see it this step: from the record as it
    * was read, before it aged. What passes between two parcels is worked
@@ -55,6 +57,7 @@ export function readParcel(world: World, slot: Node, flex: Node | number = 0): P
     age,
     elevation: () =>
       elevationFrom(continental, age, sediment, volcanism, trenchBend(tag.x, squeeze)).add(flex),
+    flex: float(0).add(flex),
     seen: elevationOf(rest, crust, tag, flex).toVar(),
     continent: one(isContinent(crust)).toVar(),
     squeeze,

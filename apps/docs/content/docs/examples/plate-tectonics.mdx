@@ -208,7 +208,8 @@ Plates are few, so they live on the CPU: a rotation and a spin each, uploaded ev
 
 How high mountains stand is not a setting. A continent's height is its thickness: crust floats on the mantle (crust 2800 kg/m³ on mantle 3300, with 35 km of crust standing at sea level), so each extra 6.6 km of crust shows as 1 km of height. Three rules move crust about and the heights follow:
 
-- **Thickening.** The crust carried into a collision is added to the cells at the join, half to each side.
+- **Thickening.** The crust two continents lose where they overlap is handed back across the belt the collision is squeezing, sharply nearest the join. Crust can only be stacked so high: ground standing near 5,600 m takes no more, so what is still owed goes to the lower ground beside it, and a long collision grows a plateau outward.
+- **Old belts give way first.** Crust that has been thickened before is weak, and a push crosses strong ground without bending it. So crust already standing above about 600 m takes a share of a far-off collision that goes with the squeeze reaching it and with how thick it is: the worn-down root of an old range 1,500 km from the join rises again while the plain between stays low.
 - **Push-back.** The higher the belt, the harder it pushes the plates apart, until they stop closing. A big plate with a strong slab behind it needs a higher belt to stop it than two small plates drifting together.
 - **Spreading.** Thick crust flows towards thinner under its own weight, at a rate that goes as the cube of its height. Low ground stays put; a high pile becomes a belt and then a broad, level plateau.
 
@@ -226,7 +227,7 @@ Rifting follows from the same picture. Each plate builds **strain** from three t
 
 A plate whose sea floor is old and heavy builds a second kind of strain, and breaks the other way: along a cut that misses its continents, one side starts to sink under the other and a new trench begins in the middle of an old ocean.
 
-The opposite of rifting is **welding**. A collision ends: the belt rises until it holds the plates off, they stop closing, and the join sets. The GPU counts, for every pair of plates, the cells where the continent of one presses on the continent of the other. A pair with more than 600 km of such join that has moved at under 0.4 cm a year for 60 million years becomes one plate. The smaller plate's parcels are handed to the larger without moving, and the one plate is then driven by the mantle and the slabs of both. Without this, plates that have collided go on gripping each other for good and the whole planet slows. With it a planet keeps a dozen or so plates over billions of years, welding in one place and rifting in another.
+The opposite of rifting is **welding**. A collision ends: the belt rises until it holds the plates off, they stop closing, and the join sets. The GPU counts, for every pair of plates, the cells where the continent of one presses on the continent of the other. A pair with more than 600 km of such join that has moved at under 0.4 cm a year for 40 million years becomes one plate. The smaller plate's parcels are handed to the larger without moving, and the one plate is then driven by the mantle and the slabs of both. Without this, plates that have collided go on gripping each other for good and the whole planet slows. With it a planet keeps a dozen or so plates over billions of years, welding in one place and rifting in another.
 
 ## How the code is organised
 
