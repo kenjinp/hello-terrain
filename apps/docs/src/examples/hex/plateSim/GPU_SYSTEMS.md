@@ -898,3 +898,68 @@ measurements, not live frame pacing.
 Live material parameters, consistent column GPE, conservative deformation,
 localization and a physical rupture model are still required. No live force
 consumer changes in this checkpoint; the physical suite remains 73/32/4.
+
+## Coupled membrane force transaction (isolated)
+
+`systems/membraneForces` composes the existing finite-cell resistance,
+finite-edge tangent/normal resistance, complete pressure work and eight-mode
+solver. Its fixed GPU command sequence accepts a uint request identifier,
+builds source lists, initializes and advances bounded assembly, materializes
+one symmetric matrix and load vector, solves, and publishes only after the
+solver's independent original-equation checks. All source ownership, material
+and load fields must remain immutable until completion or failure. A later
+request waits for the active transaction; repeating a completed or failed
+identifier does not apply it again. Reset abandons work and retains the last
+complete physical amplitudes. Empty plate slots have identity equations and
+zero load. Contact sources must refer to occupied plates.
+
+The cell builder publishes mean matrices while pressure/contact builders
+publish sums. For occupied cell count `N_p`, the transaction chooses the float
+`a_p=1/sqrt(N_p)` and solves in coordinates `x_p=a_p*x'_p`. Diagonal blocks
+are `a_p²*(N_p*Amean_p + sum_q K_pq)`, off-diagonal blocks are
+`-a_p*a_q*K_pq`, and loads are `a_p*(N_p*Bmean_p*m_p + fpressure_p + fother_p)`.
+Every product retains float pairs, including the chosen `a_p`; replacing
+`N_p*a_p²` with an assumed exact one would lose consistency under strong
+contact. Each lower-triangle invocation writes both matrix entries, ensuring
+exact stored symmetry. Optional mantle coefficients are prescribed velocities,
+not a new mantle model. Boundary pressure is disabled in the contact builder
+because the complete pressure operator already includes applied traction.
+
+Assembly activity is latched before each child batch. A child's completion
+flag can change in its advance pass without suppressing its following publish
+pass. Workgroup-barrier kernels use `computeDispatchGate`, which gates their
+original dispatch dimensions without a nonuniform body branch. A dynamic
+indirect size is copied immediately before its consumer, after any earlier
+producer. Disposal restores original dispatches. Barrier-free owned kernels
+use the existing shared body gate to reduce indirect-dispatch overhead. Source
+producer passes are caller-owned, dedicated to this transaction during its
+lifetime, and treated as opaque/barrier-safe kernels.
+
+The controller and all child scratch use 15,804 B for three plate slots or
+2,222,604 B for 48; source lists and input fields are separate. A fully allocated
+paired dense matrix accounts for 1,179,648 B at 48 slots. The actual-grid test
+uses at most six storage bindings. No live simulation pass or storage changes.
+Eight dispatch-gate groups and 19 transaction groups pass, including 48 occupied
+plates, strong contact, partial/reset/failure preservation, pending requests,
+uint sequence wrap and zero/empty worlds. Independent unscaled dense solves
+agree within 2.08e-10. Full-sphere L7/8/9 continuum errors are
+1.428e-5 / 3.549e-6 / 2.923e-6. The extreme 48-plate contact fixture needs 1,480
+iterations: it passes the unchanged 4,096 limit and 1e-6 verification gates,
+but is not evidence of inexpensive convergence.
+
+Measured compute costs, including all submitted idle batches, are in
+`SCENARIO_RESULTS.md`. Hybrid gating reduced the initial L9 three-occupied-plate
+512-batch measurement from about 513 ms to 248 ms, but later runs show large
+variation and substantial device utilization while this task's browser is
+idle. Final fully occupied L9 samples are 742–812 ms GPU, with 11.7–18.0 ms
+maximum batches. These are not controlled final frame-pacing measurements.
+Source/initialization work remains in the first batch, and source-list memory
+in this diagnostic is 25,165,848 B at L9. Optimizing assembly and measuring the
+actual rendered path remain necessary.
+
+This supplies force composition only. It does not choose a consistent thermal
+column pressure, update material with the deformation field, localize faults,
+select physical rupture, or replace the live CPU bridge. The five deformation
+modes remain a reduced global basis, not a spatial fault mesh. Physical feature
+failures (latest full suite 73/32/4), the previously listed deferred physics and
+final interactive performance gates remain open.

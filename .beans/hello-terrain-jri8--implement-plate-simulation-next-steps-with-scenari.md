@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T18:13:50Z
+updated_at: 2026-12-06T18:41:40Z
 ---
+
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
 
@@ -237,3 +238,6 @@ GPU compact edge list and actual-face force composition pass9 groups atL3/8/9, e
 Isolated GPU internal pressure virtual work passes15 quadrature/lifecycle groups at3/48slots and4 full-sphere groups atL7/8/9. Reference invariance failure grows to0.777% atL9 before correction; compensated differences plusGPU common reference now preserve every shifted result exactly. Rigid torque closes exactly; continuum error7.029e-5/1.761e-5/4.438e-6. Larger bounded batches/workgroup sums reduceL9~128.5ms to~71ms; final samples98.10/71.43/71.01ms include a slow first run. Rejected extra-pass393216Bgeometry cache documented.6180B48-slotstate,<=4 actual-grid bindings; boundary/projection preservation andtypecheck/lintpass. No live consumer changed. Thermal GPE, complete contact/deformation/localization/rupture,73/32/4 feature failures andfinal interactive pacing remain open.
 
 Optional normal viscous boundary resistance passes171 quadrature/weak-mode cases,8 normal-only/combined coupled-solve groups at3/48slots, and9 actual-grid groupsL3/8/9. Derived incompressible thin-strip coefficient4etaH/w; notcohesion/fracture. Noaddedpass/storage; normalmatrixerror<6.18e-8, solutionerror<3.41e-7, exactpressureclosure/repeats. FinalL9list+25activebatches3.104msGPU,maxbatch.12288ms; all tangential preservation, typecheck/lintpass. Isolated only: livecolumnGPE, deformation/localization/rupture,73/32/4physicalgaps andfinalinteractivepacingremainopen.
+
+
+GPU coupled membrane force transaction passes8dispatch-gate groups,19 lifecycle/equilibrium groups at3and48occupiedslots, and5 actual-grid groupsL7/8/9. Complete-only publication, paired area scaling, partial/reset/failure/pendingsequence/uintwrap verified; independentunscaledsolutionerror<2.08e-10, continuumerrors1.43e-5/3.55e-6/2.92e-6. Extreme48platecontactneeded1480iterations; initial512tick fixture/cascadedinvalidsource failuresretained. HybridgatingreducesearlyL9fixed512batch513→248ms; later fullyoccupiedfinal742–812ms,max11.7–18.0ms, substantialGPUutilizationoutsideourcompletedtabprecludesfinalperformanceclaim.2222604B48slotsplusseparatesources,<=6bindings;19balance/7projection/8boundary/15pressurepreservation,typecheck/lintpass. Stillisolated:consistentthermalGPE,materialdeformation/localization/rupture,73/32/4physicalgapsandfinalrenderedpacingremainopen.
