@@ -4071,3 +4071,38 @@ the GPU expressions are unchanged. Final typecheck and focused lint pass.
 | `hardware-membrane-cap-final-level-0.json` | `2a5f8255d1fb42a560e6d1efcaee50f8fb45c0d9733286229ca2e8cf7d054a64` |
 | `harness-gpu-membrane-cap.js.map` | `106028973d7983e3bf16e7ccf872df21e479985f3c1eeec1dca4e7a02d69c6c7` |
 | `harness-gpu-membrane-cap-typed.js.map` | `c124d2827ad9324b78b5d6d41139af0191b4f42ada4ac857deccbad8a3517cc5` |
+
+
+## Wide fixed-point accumulation for coupled mechanics
+
+Frozen `gpu-wide-float`, `runWideFloatCheck("hardware-wide-float")`, hardware
+Chrome158/RTX4090:22 exact BigInt-reference cases pass, repeat is bit exact and
+maximum decoded paired relative error is0. The review caught a half-integer
+rounding hazard before GPU execution: adding0.5 to the immediate float below0.5
+can round to1. The retained implementation compares the fractional remainder
+instead, and individual positive/negative boundaries guard against cancellation
+hiding that error. Atomic reset explicitly uses atomicStore.
+
+Three32-cycle samples (reset,22 accumulation kernels, publication) take
+1.492992/1.529856/1.495040msGPU, about0.04672ms per complete fixture cycle.
+CPU submission is2.4/1.1/1.0ms and queue completion7.5/6.9/5.6ms for32 cycles.
+Maximum storage bindings are2. This synthetic fixture is not a level-9 matrix
+assembly or frame measurement; the live simulation is unchanged. Typecheck,
+focused lint and diff whitespace checks pass.
+
+The independent NumPy conditioning witness integrates a one-cell eight-mode
+basal-plus-membrane matrix atL3/8/9 and three sheet viscosities. AtL9 and1e19Pa·s,
+float32 matrix rounding changes its softest eigenvalue1.8190005e-9 to1.4716792e-8;
+paired entries retain1.8189997e-9. The condition number is8.246e8. This motivates
+preserving low matrix terms; it does not validate a force solver or select live
+material parameters. Run `python3 membrane-conditioning.py` in the task evidence
+directory to reproduce the witness. Coupled solve, deformation, localization,
+physical rupture, all outstanding feature mismatches and final rendered pacing
+remain open; no full-suite claim is attached to these isolated helpers.
+
+| Accumulation evidence | SHA-256 |
+|---|---|
+| `hardware-wide-float-level-0.json` | `8b326244cfb158c85b3832d9d546640ef3f4b1574cfc1bdb3f66be001be87273` |
+| `harness-gpu-wide-float.js.map` | `8174e5df6fc71a22d24b4db6d4311cc7f5fcedd037a870f9110b9f8f384f085a` |
+| `membrane-conditioning.py` | `76d14b3c20adb04b37ac51c7d6b72ff7ae5d7d8538f7fef0f254bb050aa0d630` |
+| `membrane-conditioning.json` | `a3a7a9c5762509fe07c25bc079e2f30981e17345934b2f7e962d8d510a238dd6` |
