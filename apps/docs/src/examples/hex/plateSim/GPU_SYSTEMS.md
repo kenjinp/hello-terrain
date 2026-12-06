@@ -128,3 +128,12 @@ Six conversion and six loading GPU fixtures pass with solid/marker error below
 reservoir transfers, elevation and inventory measurements to use the same units.
 Fixed porosity, prescribed saturation and rigid volcanic support are explicit
 approximations; compaction, porewater evolution and volcanic flexure are omitted.
+
+
+`systems/treeLinearSolve.ts` provides GPU parallel Schur elimination for grounded
+symmetric tree Laplacians, for the pending implicit transport system. Nine
+fixtures and the real spherical drainage graph at L7/8/9 pass. Completion and
+singularity are GPU state. At L9 it contracts in16rounds, with1.43e-6km maximum
+manufactured-solution error; 19.866ms GPU and201,720,028bytes scratch are measured
+costs before integration/reuse. Nonlinear sediment positivity, conservation,
+markers and marine transport remain separate required gates.

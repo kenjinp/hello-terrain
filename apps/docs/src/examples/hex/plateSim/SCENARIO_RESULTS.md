@@ -1840,3 +1840,55 @@ initialized WebGPU renderer. Task harness bundle `gpu-rock-columns`, method
 SHA256: `bbb2bfedda199bfa8cf3a75ac8a70744a17c8c072c1f3294689787ad76f46627`.
 Docs typecheck and focused two-file lint pass. Live conversion, inventory
 measurements, transport/deposition and combined feature preservation remain open.
+
+
+## GPU tree linear solver for implicit transport (isolated, December 6)
+
+`systems/treeLinearSolve.ts` solves a grounded tree Laplacian
+`a_i x_i + sum_j w_ij (x_i - x_j) = b_i` by parallel Schur elimination of
+nonadjacent degree-0/1/2 nodes and reverse substitution. Inputs must be symmetric
+nonnegative weights on an acyclic graph, maximum degree eight, with a positive
+anchor in every connected component. It preserves the positive anchor separately
+from edge weights to avoid cancellation in stiff diffusion systems. A fixed
+integer priority hash selects the elimination order only; it does not affect any
+physical law. GPU counters gate completion, incomplete/singular solves cannot
+start substitution, and the host only submits batches. This is a numerical
+component for the pending transport solve, not a new sediment model or live path.
+
+Nine manufactured GPU fixtures pass: isolated cell, 1025-cell chain, binary tree,
+degree-eight star, stiff uniform chain (weight 1e6), single-anchor chain,
+disconnected components, deliberately incomplete elimination and a singular
+component. Maximum solution error in complete nonsingular fixtures is 9.54e-7;
+maximum scaled backward residual is 8.31e-8. The long chain contracts in 16 rounds.
+No shader exceeds eight storage bindings. A typed boolean correction was made
+after the first run; the final fixtures rerun and docs typecheck/focused lint pass.
+
+The spherical benchmark uses the same level-dependent drainage forest, a
+manufactured field `2 + z`, anchor 3 and coefficients from the stream-power
+transport weight (20 times incision). Both the known field and the original
+matrix equation are checked; every fixture passes. NVIDIA RTX 4090, Chrome 158,
+same hardware session, three warm repetitions after one cold build. Timestamp
+query totals are actual GPU pass time, separate from CPU submission and queued
+completion. The 64 scheduled forward/back rounds are a fixture budget whose
+completion is checked, not an assumed physical convergence criterion.
+
+| Level | Actual rounds | Max error km | Scaled residual | Warm GPU ms | CPU submit ms | Completion ms | Scratch bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 7 | 13 | 1.19e-06 | 1.37e-07 | 22.471 | 1.533 | 36.467 | 12,681,436 |
+| 8 | 14 | 1.19e-06 | 1.64e-07 | 20.404 | 1.500 | 33.033 | 50,528,476 |
+| 9 | 16 | 1.43e-06 | 1.73e-07 | 19.866 | 1.267 | 30.000 | 201,720,028 |
+
+The three-sample timings are not monotonic in resolution and are not a general
+scaling claim. Level-9 storage is substantial: 201,720,028 bytes before reuse.
+Runtime batching, storage reuse, nonlinear transport, positivity and marker
+continuity remain open. An equation solve alone does not prove rock conservation.
+
+Reproduction: `checkTreeLinearSolve(renderer)` runs the committed fixtures.
+Task harness `gpu-tree-benchmark` calls `runTreeLinearCheck` then
+`runGpuTreeBenchmark(level, "hardware-gpu-tree-benchmark")` at 7/8/9. Raw files and
+SHA256 under the task proof directory:
+
+- `hardware-gpu-tree-linear-final-level-0.json`: `ddc40b85eb2dddf8f517bb3259cc6266233364a79a5913b730e1d6fc4930e445`.
+- `hardware-gpu-tree-benchmark-level-7.json`: `1a132ea2b32147a409f5b47ca837c0b3e198f3badb4a7ea475d972ec726545b7`.
+- `hardware-gpu-tree-benchmark-level-8.json`: `662e41b8424ad2ef0792069ee747b445072c67bc053cfc45f457971ea5bae41c`.
+- `hardware-gpu-tree-benchmark-level-9.json`: `492c34bb170e865897aca705a0b69e82f981c8e39f255c0f3b16a255991d7040`.
