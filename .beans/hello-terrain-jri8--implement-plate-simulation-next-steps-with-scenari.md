@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T16:48:59Z
+updated_at: 2026-12-06T17:07:46Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -227,3 +227,6 @@ Coupled8-mode GPU equilibrium passes19 analytic/manufactured/finite-cap/lifecycl
 
 
 Bounded finite-cell GPU matrix projection passes seven L8/9 fixture groups and full-grid L7/8/9 independent moment checks, error<9.61e-8. Direct GPU projection-to-equilibrium composition passes prescribed mantle drive, amplitude error<6.96e-7 and power error<8.06e-8. Leading unused-slot regression fixed; old200cap checks retained. L9 monolithic26.22ms becomes33 batches, worst1.72ms but total35–40ms; exact matrix equality, partial/reset/idle/failure preservation.77,004B,<=2 projection bindings, no live pass/storage. Typecheck/lintpass; equations, rejected variants and evidence hashes recorded. Boundary forces, conservative deformation/localization/rupture, physical73/32/4 failures and final interactive pacing remain open.
+
+
+Finite-edge GPU contact/pressure builder passes171 quadrature/weak-slip cases and8 assembly/lifecycle/unequal-area coupled-solve groups at3/48 allocated plate slots. Assembly error<1.33e-7, solution error<2.51e-7; exact action-reaction and closed constant-pressure torque. Unit-vector refinement fixes2.909e-6 weak-slip error; rejected angle-series experiment retained.48-slot storage913,072B, two bindings;257-edge worst batch.08704ms, not live L9 cost. Projection/equilibrium preservation, typecheck/lint pass. Internal pressure virtual work and thermal consistency remain necessary before deformation integration; conservative transport/localization/rupture, physical73/32/4 and final rendered pacing remain open.
