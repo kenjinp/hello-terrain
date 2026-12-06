@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T01:02:12Z
+updated_at: 2026-12-06T01:18:21Z
 ---
+
 
 
 
@@ -80,3 +81,6 @@ Nearest-boundary selection restores Andes8/5 without losing any prior pass: arc1
 
 
 Selected the nearer-boundary, channel-width, shared-slab-length, breakup thermal-age, basin-overflow and explicit-home-preservation corrections, with isolated evidence in SCENARIO_RESULTS.md. Home preservation improves Andes8/5 to10/3, retaining all prior passes. Earlier combined source now passes collision11/0, but transform5/2/1 exposes height/fault-position regressions; joint corrected-source checks are running. Shortening0.15 was rejected for three lost passes; default0.05 remains. Coarse planet7 is5/7 and not final evidence. Spill tests atL5–9 conserve mass within1.43e-8 and prevent the reproduced deposit spike. Thermal-age correction fixes550Myr to40Myr and preserves five rift passes. Weathering invariant reveals13% discarded rock; conservative candidate error2.50e-7, feature checks pending. Quartic volcanic reconstruction peak37.98% vs29.5%, still spreading and unselected. Feature remains incomplete; no publication or no-mistakes run.
+
+
+Implementation/evidence checkpoint committed903d08a with6/6docs tests, typecheck and44-file lint passing. Selected conservative volcanic weathering after hotspot/accretion retained every previous pass; added reproducible GPU invariant. Shortening0.3 reachesAndes4010m/root50km but consumption79.3% and area96.4% regress, so default unchanged. Slower spreading/shortening comparison underway. Quartic hotspot6/2/1 still fails height−40m/continuous485km. Unrestricted MP variants rejected for sharp-pile overshoots. Flux-corrected candidate preserves maxima/mass in CPU probes and uniformGPU6; it adds a pass and16.81MB atL9 and remains unselected pending peak/features/cost. Own-origin preservation, spill planet/margin and wave-margin queues continue; final full suites/L8–9 agreement/no-mistakes/directpush still outstanding.
