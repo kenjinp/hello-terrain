@@ -2564,3 +2564,55 @@ Reproduction: task harness `runRockColumnsCheck("hardware-gpu-river-columns")` a
 
 - `hardware-gpu-river-columns-level-0.json` SHA-256 `230a20cf7c2cca3692707d9d4bd40dfc5665248c3311ed0bc99d46fca8f0a333`
 - `hardware-gpu-river-columns-evolution-level-0.json` SHA-256 `77aacbb7d48c728cd04008fe71df85854d53b14da9f08a6c21be3e6105f70626`
+
+## GPU-controlled river stages and unresolved large-basin convergence
+
+`riverEvolution` now submits a fixed GPU command sequence for preparation, routing, incision, nonlinear capacity, positive mixing and application. GPU state owns every transition, request identity, parameter capture, iteration counter and failure gate. The builder has no convergence readback. Inputs remain immutable until a complete result is applied; numerical failure does not publish partial material. This remains an isolated integration, pending consistent live-unit migration and marine transport.
+
+Six end-to-end fixtures pass, including incomplete-state preservation, inert extra ticks, repeated zero-rate requests, reset, cancellation of a partial solve and deterministic restart. Two coupled clock/river observations pass: a 2.5 Myr request completes ten quarter-Myr steps and two river barriers; a further 0.5 Myr completes a third barrier. Each application occurs once, pending time is retained, witness age is exact and relative solid inventory error is 5.56e-10.
+
+The repeated zero-rate test found 5.96e-8 km of passive-marker drift. A GPU quotient of an unchanged stock by itself was not exactly one. Retention now uses one minus the fraction actually removed, making zero removal exact; complete removal remains exact zero. Zero transport capacity also requests exact zero flux. Neither correction relaxes the material checks. Six conversion, six loading and seven basement cases pass; six routes, four area, four incision, seven carry, twelve nonlinear/material cases and all 1000 seeded forests also pass. Docs typecheck and focused twelve-file lint pass; all pipelines remain at or below eight storage bindings.
+
+A first indirect-stage implementation cost about 651 ms GPU for 256 level-7 ticks. A shared ordinary GPU flag reduced the same work to about 127 ms with identical numerical progress. A rejected wrapper accidentally dropped the shader body; the activity checks caught it. Returning the original body from the conditional fixes that omission. The earlier mixed-return conditional shader error is also retained in the raw failed run. These rejected results are not passes.
+
+The spherical fixture uses the real grid, a smooth continental cap, exposed upper basement, lower cover/volcanic stock, passive markers and identical physical parameters across levels. The initially all-covered cap did not remove continental basement, so its explicit basement-activity check failed; the mixed-cover fixture now exercises that material path. A limited tick budget correctly reports incomplete results. With a long diagnostic budget, level 7 converges; finer levels expose unresolved solver failures:
+
+| Level | Submitted ticks | Route iterations | Capacity scheduling steps | Max Newton updates / backtracks | Result | Relative solid / marker error | Warm GPU time (ms) |
+|---|---:|---:|---:|---:|---|---|---|
+| 7 | 4352 | 193 | 2227 | 181 / 1317 | complete | 5.346e-12 / 1.995e-12 | [1956.152, 1955.819, 1956.167] |
+| 8 | 4864 | 386 | 4096 | 260 / 2797 | capacity step budget exhausted; input unchanged | 0.000e+00 / 0.000e+00 | [5094.583, 5094.652, 5094.896] |
+| 9 | 4864 | 770 | 151 | 20 / 117 | line-search failure; input unchanged | 0.000e+00 / 0.000e+00 | [7937.533, 7618.727, 7618.933] |
+
+Level-7 completion needs 2227 capacity ticks, 181 Newton updates and 1317 backtracks. Level 8 reaches the 4096-step safety limit. Level 9 rejects a line search after 151 scheduled steps; two basins fail while a third remains incomplete. Zero inventory error in those failed runs means the original columns were preserved, not that the physical evolution passed. The thresholds remain unchanged.
+
+Level-9 solver scratch is 537,920,108 B plus 33,620,000 B of fixture input. The 4864-tick diagnostic loop submits thousands of idle/error-state command groups and incurs queue backpressure (about 5.56–5.88 s instrumented CPU submission). These totals are not interactive performance evidence. Live integration and the final comparable frame trace remain open.
+
+The captured level-7 difficult basin has 12,993 nodes and a maximum transport coefficient of 2555.958. Independent double-precision experiments reproduce slow nonlinear convergence. Smaller smoothing does not resolve it; 64/256/1024 damped local warm-up sweeps converge in 138/196/210 Newton iterations, while coefficient continuation takes roughly 190–204 total updates. These are numerical experiments, not selected changes to the physical model. Further solver work is required before the spherical defaults and live migration can pass.
+
+Reproduce with `runRiverEvolutionCheck`, `runRiverScheduleCheck`, and `runRiverSphereCheck(level,label,batches)` from frozen bundle `gpu-river-stage-checkpoint`; the long spherical evidence uses equivalent solver bundle `gpu-river-sphere-long`, budgets 4352 (level 7) and 4864 (levels 8/9). Same Chrome/NVIDIA hardware as preceding evidence. Raw files and SHA-256 hashes:
+
+- `hardware-gpu-river-sphere-long-level-7.json`: `cd787fac86981c7e7784c899433b2db1d4e95ba4ec1919891b69e67fe4ec1662`
+- `hardware-gpu-river-sphere-long-level-8.json`: `228b5d6a49a1a259e714d746750912dc97766cb9c2939ffcb18df598a6dbba77`
+- `hardware-gpu-river-sphere-long-level-9.json`: `0039132926a69e60abf5db1ad727e128a5ae80c711a49663d50d747c9d238556`
+- `hardware-gpu-river-stage-checkpoint-area-level-0.json`: `76dc4ee4c83d2c5680e0ee6513e98d28ceb74d1fc63a576ac4bb24d9a510ca12`
+- `hardware-gpu-river-stage-checkpoint-carry-level-0.json`: `4271cd96336a7b7882572f3f000fc0f1022c5628af244be7bc5ffd2aa9557ee8`
+- `hardware-gpu-river-stage-checkpoint-clock-level-0.json`: `8338d0af04446919f394acf872e0dc020f27efd8d741199627b9cd73e3588dad`
+- `hardware-gpu-river-stage-checkpoint-incision-level-0.json`: `da04e926ece2127b2d60a0378bb03467653e18c2233cb2de33cf77222c470a40`
+- `hardware-gpu-river-stage-checkpoint-level-0.json`: `146365561dd86c355fbd699bd5aeec5617be2fb8d143e16aa5fbe8bdf73ffd6b`
+- `hardware-gpu-river-stage-checkpoint-random-level-0.json`: `2100428fcc7cb2b5eaeb0d2f8a9b950b0b347cc8a84d479ab5f6059d3beae4c5`
+- `hardware-gpu-river-stage-checkpoint-rock-level-0.json`: `4ac905fa1fee16e4debf1daf4d3be67e2e2fee52372930d3516b0bba287d0d13`
+- `hardware-gpu-river-stage-checkpoint-routes-level-0.json`: `88a6f409903effb7865247aa654e3a80292146a166d0625ac9eb5f63a3d98951`
+- `hardware-gpu-river-stage-checkpoint-sediment-level-0.json`: `ec2caac21e188d1c86b3490410603d23e0f991aa1d36fe5891b6ec450e4dd502`
+- `hardware-gpu-river-sphere-indirect-level-7.json`: `1d51ca9974bd3f027480f72e38d0a19e20dbe6012e605f83fc8e7b5553750c7f`
+- `hardware-gpu-river-sphere-flags-body-level-7.json`: `07cf570f509b39481be23c15c14f48de7d8a7d87a3cecab26135f737f79db428`
+- `hardware-gpu-river-sphere-flags-fixtures-level-0.json`: `fcad4b63e302dcf6b2af1bd15df3e2b1e631aae11d4618aec50fa43cbcee0369`
+- `hardware-gpu-river-gates-level-0.json`: `c1d9eb2350f1f19b99e2e13b011ac935724f1cf009f05ee6d26d8f6f2e4c42e3`
+- `hardware-gpu-river-gates-zero-level-0.json`: `cc675934c9ce3ba3b2cd231b9861dc8317da9099387755c21796f4351e3e0f46`
+- `hardware-gpu-river-sphere-capture-level-7.json`: `16f5c796d221531f9d0f690c4ced0059a3851f2e87118786dbd3d6e645f42108`
+- `river-sphere-failed-basin.npz`: `7583d03b2cfec917cc1798c8ccdd4d706834ed8383404040e95cfedac174aaf0`
+- `river-sphere-reference.py`: `44d4c2fe50a1c496338e04a1b15bcc96154fea3f1ee294d1bc760a5eeb06c865`
+- `river-sphere-reference.json`: `634fee044e43e451f0fb202c585ae0b96934a1f31bfa638a2fda39aea5f8ebc9`
+- `river-sphere-warm-start.py`: `923093c6591fe10ad1c8f7a3d070883202e363abaada5c36855c92220db09a68`
+- `river-sphere-warm-start.json`: `da1ebc3748dc5c25a1c26b8bc0628afc60e9cf44421148492ea5428e1e1fd363`
+- `river-sphere-coefficient-path.py`: `466c1d75f34ab1a23c0b159b22062645ffb3b5b2c843b5d13c631f634b3c1674`
+- `river-sphere-coefficient-path.json`: `4f06be34b3074ec74daece7cc24d001a27da18ccf979a140a6b45d9eb4b06151`

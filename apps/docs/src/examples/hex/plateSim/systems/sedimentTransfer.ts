@@ -4,6 +4,7 @@ import { createTreeCarry } from "./treeCarry";
 
 export type SedimentTransferInputs = {
   count: number;
+  enabled?: Node;
   /** Existing bulk sediment plus bulk load produced by incision, in km. */
   bulkSedimentKm: (slot: Node) => Node;
   /** Passive marked solid thickness, including incision load, in km. */
@@ -39,6 +40,7 @@ export function createSedimentTransfer(inputs: SedimentTransferInputs) {
   };
   return createTreeCarry({
     count: inputs.count,
+    enabled: inputs.enabled,
     children: inputs.children,
     fraction,
     load: (slot) => vec4(inputs.bulkSedimentKm(slot), inputs.markedSolidKm(slot), 0, 0),

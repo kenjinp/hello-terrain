@@ -69,7 +69,9 @@ export function createRiverIncision(inputs: RiverIncisionInputs) {
       .setName(`plateSimRiverIncisionCompose${from}`),
   );
   const output = rounds % 2;
+  const passes = [initialize, ...Array.from({ length: rounds }, (_, i) => compose[i % 2])];
   return {
+    passes,
     bytes: count * 32,
     rounds,
     attribute: attributes[output],
@@ -78,8 +80,7 @@ export function createRiverIncision(inputs: RiverIncisionInputs) {
       return max(max(inputs.heightKm(slot), 0).sub(min(value.x, value.z)), 0);
     },
     run(renderer: WebGPURenderer) {
-      renderer.compute(initialize as never);
-      for (let round = 0; round < rounds; round++) renderer.compute(compose[round % 2] as never);
+      renderer.compute(passes as never);
     },
     dispose() {
       for (const pass of [initialize, ...compose]) pass.dispose();

@@ -100,8 +100,10 @@ export function erodeRockColumns(columns: Node, loweringKm: Node, markers?: Node
   if (markers && nextMarkers && markedLoadKm) {
     for (const component of ["x", "y", "z"] as const) {
       const retained = select(
-        before[component].greaterThan(0),
-        after[component].div(max(before[component], 1e-30)),
+        after[component].greaterThan(0),
+        // Compute from actual removal: x/x may round away from one on a GPU,
+        // which would weather passive markers even when no rock was removed.
+        max(float(1).sub(removed[component].div(max(before[component], 1e-30))), 0),
         0,
       );
       nextMarkers[component].assign(markers[component].mul(retained));

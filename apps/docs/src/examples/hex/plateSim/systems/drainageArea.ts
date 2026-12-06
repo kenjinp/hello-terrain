@@ -78,18 +78,19 @@ export function createDrainageArea(
       .setName(`plateSimDrainageAreaScatter${from}`),
   );
   const output = rounds % 2;
+  const passes = [
+    initialize,
+    ...Array.from({ length: rounds }, (_, i) => [copies[i % 2], scatters[i % 2]]).flat(),
+  ];
   return {
+    passes,
     /** Two uint fields (receiver jump, contributing cells), ping-ponged. */
     bytes: count * 4 * 2 * 2,
     rounds,
     attribute: attributes[output],
     area: (slot: Node) => atomicLoad(fields[output].element(slot.add(count))),
     run(renderer: WebGPURenderer) {
-      renderer.compute(initialize as never);
-      for (let round = 0; round < rounds; round++) {
-        renderer.compute(copies[round % 2] as never);
-        renderer.compute(scatters[round % 2] as never);
-      }
+      renderer.compute(passes as never);
     },
     dispose() {
       for (const pass of [initialize, ...copies, ...scatters]) pass.dispose();

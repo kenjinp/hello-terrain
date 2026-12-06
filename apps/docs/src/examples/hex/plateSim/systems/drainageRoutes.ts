@@ -22,6 +22,8 @@ import {
 /** Immutable input fields for a drainage solve. Heights and edge lengths use km. */
 export type DrainageRouteInputs = {
   count: number;
+  /** Optional GPU stage gate; inactive iterations preserve convergence state. */
+  enabled?: Node;
   height: (slot: Node) => Node;
   outlet: (slot: Node) => Node;
   neighbours: (slot: Node, visit: (neighbour: Node, lengthKm: Node) => void) => void;
@@ -57,6 +59,7 @@ export function createDrainageRoutes(inputs: DrainageRouteInputs) {
   const write = attributes.map((attribute) => storage(attribute, "vec4", count));
   const controlAttribute = new StorageBufferAttribute(new Uint32Array(2), 1);
   const control = storage(controlAttribute, "uint", 2).toAtomic();
+  const completedControl = storage(controlAttribute, "uint", 2).toReadOnly();
   const indirectAttribute = new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1);
   const indirect = storage(indirectAttribute, "uint", 3);
   let from = 0;
@@ -85,13 +88,14 @@ export function createDrainageRoutes(inputs: DrainageRouteInputs) {
     .setName("plateSimDrainageRoutesInitialize");
   const prepare = Fn(() => {
     const changed = atomicLoad(control.element(0)).toVar();
-    atomicStore(control.element(0), uint(0));
-    indirect
-      .element(0)
-      .assign(select(changed.greaterThan(0), uint(Math.ceil(count / 64)), uint(0)));
+    const active = inputs.enabled
+      ? changed.greaterThan(0).and(inputs.enabled)
+      : changed.greaterThan(0);
+    indirect.element(0).assign(select(active, uint(Math.ceil(count / 64)), uint(0)));
     indirect.element(1).assign(uint(1));
     indirect.element(2).assign(uint(1));
-    If(changed.greaterThan(0), () => {
+    If(active, () => {
+      atomicStore(control.element(0), uint(0));
       atomicAdd(control.element(1), uint(1));
     });
   })()
@@ -155,7 +159,14 @@ export function createDrainageRoutes(inputs: DrainageRouteInputs) {
       .setName(`plateSimDrainageRoutesRelax${source}`),
   );
 
+  for (const kernel of relax)
+    (kernel as typeof kernel & { dispatchSize: IndirectStorageBufferAttribute }).dispatchSize =
+      indirectAttribute;
   return {
+    initializationPasses: [initializeControl, initialize],
+    iterationPasses: [prepare, relax[0], prepare, relax[1]],
+    ready: completedControl.element(0).equal(0),
+    iterations: completedControl.element(1),
     bytes: count * 32 + 20,
     controlAttribute,
     currentAttribute: () => attributes[from],
