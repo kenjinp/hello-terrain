@@ -67,6 +67,10 @@ export async function checkLiveMantle(renderer: WebGPURenderer, level = 8) {
       // Independent double-precision surface specialization of the shell solution.
       // -P'(1)*g*R²/eta = 3.363177759694178 km/Myr per kg/m³ at eta=1e22 Pa s.
       const totals = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+      const matrices = Array.from({ length: 4 }, () => Array.from({ length: 3 }, () => [0, 0, 0]));
+      const q = 2 / world.cellCount,
+        longitudinal = 1 - q + (q * q) / 3,
+        transverse = (1 - longitudinal) / 2;
       for (const {
         slot,
         center: [x, y, z],
@@ -77,12 +81,42 @@ export async function checkLiveMantle(renderer: WebGPURenderer, level = 8) {
         for (let k = 0; k < 3; k++)
           totals[owner][k] += (drive[k] * 2 * 3.363177759694178 * density) / PLANET_RADIUS_KM;
         totals[owner][3]++;
+        const position = [x, y, z];
+        for (let i = 0; i < 3; i++)
+          for (let j = 0; j < 3; j++)
+            matrices[owner][i][j] +=
+              (i === j ? 1 - transverse : 0) -
+              (longitudinal - transverse) * position[i] * position[j];
       }
+      // Independent dense elimination of the shape-integrated Couette balance.
+      // Equivalent scalar flow remains an input torque convention, not the
+      // plate's angular speed when the basal resistance is anisotropic.
+      const expectedMotion = matrices.map((matrix, p) => {
+        const rows = matrix.map((row, k) => [...row, totals[p][k]]);
+        for (let k = 0; k < 3; k++) {
+          let pivot = k;
+          for (let i = k + 1; i < 3; i++)
+            if (Math.abs(rows[i][k]) > Math.abs(rows[pivot][k])) pivot = i;
+          [rows[k], rows[pivot]] = [rows[pivot], rows[k]];
+          for (let i = k + 1; i < 3; i++) {
+            const factor = rows[i][k] / rows[k][k];
+            for (let j = k + 1; j < 4; j++) rows[i][j] -= factor * rows[k][j];
+          }
+        }
+        const result = [0, 0, 0];
+        for (let i = 2; i >= 0; i--) {
+          let rhs = rows[i][3];
+          for (let j = i + 1; j < 3; j++) rhs -= rows[i][j] * result[j];
+          result[i] = rhs / rows[i][i];
+        }
+        return result;
+      });
       return {
         clock: Array.from(source.slice(world.clock.offset, world.clock.offset + 16)),
         motion: Array.from(source.slice(0, 48)),
         flow,
         expected: totals.map((row) => row.slice(0, 3).map((x) => x / ((row[3] * 2) / 3))),
+        expectedMotion,
       };
     };
     const run = () => {
@@ -122,7 +156,11 @@ export async function checkLiveMantle(renderer: WebGPURenderer, level = 8) {
             [0, 1, 2].map((k) =>
               Math.abs(
                 first.motion[p * 12 + 4 + k] -
-                  (mode === "forces-disabled" ? 0 : first.flow[p * 4 + k]),
+                  (mode === "forces-disabled"
+                    ? 0
+                    : mode === "active"
+                      ? first.expectedMotion[p][k]
+                      : first.flow[p * 4 + k]),
               ),
             ),
           ),
@@ -163,12 +201,22 @@ export async function checkLiveMantle(renderer: WebGPURenderer, level = 8) {
             row.map((v, k) => Math.abs(reversed.flow[p * 4 + k] + v)),
           ),
         );
+        const reverseMotionError = Math.max(
+          ...reversed.expectedMotion.flatMap((row, p) =>
+            row.map((v, k) => Math.abs(reversed.motion[p * 12 + 4 + k] + v)),
+          ),
+        );
         cases.push({
           mode,
           repetition,
           stage: "changed forcing evolves on GPU",
           error: reverseError,
-          pass: reverseError < 1e-7 && reversed.clock[14] === 0 && reversed.clock[10] === 2,
+          motionError: reverseMotionError,
+          pass:
+            reverseError < 1e-7 &&
+            reverseMotionError < 1e-7 &&
+            reversed.clock[14] === 0 &&
+            reversed.clock[10] === 2,
         });
         // Invalid contributions cannot publish partial flow or permit another move.
         world.uniforms.mantleDensityDiagonal.value.set(-1e9, 0, 1e9);

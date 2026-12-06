@@ -18,8 +18,9 @@ import { addFloatPair, multiplyFloatPair } from "../behaviours/pairedFloat";
 
 export type PlateTorqueInputs = {
   count: number;
-  /** Positive isotropic angular drag; torque divided by angular velocity. */
-  drag: (plate: Node) => Node;
+  /** Positive scalar or symmetric positive-definite angular resistance tensor;
+   * torque divided by angular velocity. A tensor retains the plate's shape. */
+  drag: (plate: Node) => Node | [Node, Node, Node];
   /** Applied torque, including drag times the prescribed mantle angular flow. */
   drive: (plate: Node) => Node;
   /** Symmetric positive-semidefinite contact tensors, identical from either side. */
@@ -27,7 +28,7 @@ export type PlateTorqueInputs = {
 };
 
 /**
- * Overdamped angular torque balance: d_i*w_i + sum K_ij*(w_i-w_j) = drive_i.
+ * Overdamped angular torque balance: D_i*w_i + sum K_ij*(w_i-w_j) = drive_i.
  * Positive mantle drag grounds the symmetric dissipative contact system.
  * Diagonal-preconditioned CG solves this equation on GPU; iterations are a
  * numerical solve, not physical damping tied to frame or reorganisation calls.
@@ -57,15 +58,29 @@ export function createPlateTorqueBalance(inputs: PlateTorqueInputs) {
     value: (slot: Node) => { high: Node; low: Node },
     accurate = false,
   ) => {
-    const own = value(plate);
+    const own = value(plate),
+      basal = inputs.drag(plate);
     // The original residual must retain cancellations both between plates and
     // between tensor components. A near-null sliding direction can have large
     // Cartesian terms whose sum is a small physical contact torque.
     if (accurate) {
       const axes = ["x", "y", "z"] as const;
-      const output = axes.map((axis) =>
-        multiplyFloatPair(vec2(own.high[axis], own.low[axis]), inputs.drag(plate)).toVar(),
-      );
+      const output = axes.map((axis, row) => {
+        if (!Array.isArray(basal))
+          return multiplyFloatPair(vec2(own.high[axis], own.low[axis]), basal).toVar();
+        const sum = vec2(0).toVar();
+        for (const component of axes)
+          sum.assign(
+            addFloatPair(
+              sum,
+              multiplyFloatPair(
+                vec2(own.high[component], own.low[component]),
+                basal[row][component],
+              ),
+            ),
+          );
+        return sum;
+      });
       inputs.links(plate, (other, rows) => {
         const near = value(other);
         const difference = axes.map((axis) =>
@@ -87,7 +102,12 @@ export function createPlateTorqueBalance(inputs: PlateTorqueInputs) {
         output[2].x.add(output[2].y),
       );
     }
-    const output = own.high.add(own.low).mul(inputs.drag(plate)).toVar();
+    const velocity = own.high.add(own.low);
+    const output = (
+      Array.isArray(basal)
+        ? vec3(dot(basal[0], velocity), dot(basal[1], velocity), dot(basal[2], velocity))
+        : velocity.mul(basal)
+    ).toVar();
     inputs.links(plate, (other, rows) => {
       const near = value(other),
         components = [];
@@ -108,7 +128,33 @@ export function createPlateTorqueBalance(inputs: PlateTorqueInputs) {
   const initialize = Fn(() => {
     const plate = uint(instanceIndex),
       drive = inputs.drive(plate).toVar();
-    const diagonal = vec3(inputs.drag(plate)).toVar();
+    const basal = inputs.drag(plate);
+    const diagonal = (
+      Array.isArray(basal) ? vec3(basal[0].x, basal[1].y, basal[2].z) : vec3(basal)
+    ).toVar();
+    let grounded: Node;
+    if (Array.isArray(basal)) {
+      // Scale before Cholesky's scalar pivots to avoid dimensional overflow.
+      // No diagonal regularization turns an invalid/singular load into motion.
+      const scale = max(diagonal.abs().x, diagonal.abs().y, diagonal.abs().z, 1e-30).toVar();
+      const a = basal[0].div(scale).toVar(),
+        b = basal[1].div(scale).toVar(),
+        c = basal[2].div(scale).toVar();
+      const pivot = b.y.sub(a.y.mul(a.y).div(max(a.x, 1e-30))).toVar();
+      const cross = c.y.sub(a.y.mul(a.z).div(max(a.x, 1e-30))).toVar();
+      const last = c.z
+        .sub(a.z.mul(a.z).div(max(a.x, 1e-30)))
+        .sub(cross.mul(cross).div(max(pivot, 1e-30)));
+      grounded = a.x
+        .greaterThan(0)
+        .and(pivot.greaterThan(0))
+        .and(last.greaterThan(0))
+        .and(basal[0].y.equal(basal[1].x))
+        .and(basal[0].z.equal(basal[2].x))
+        .and(basal[1].z.equal(basal[2].y));
+      for (const row of basal)
+        grounded = grounded.and(row.equal(row).all()).and(row.abs().lessThan(vec3(1e30)).all());
+    } else grounded = basal.greaterThan(0).and(basal.lessThan(1e30));
     inputs.links(plate, (_other, rows) =>
       diagonal.addAssign(vec3(rows[0].x, rows[1].y, rows[2].z)),
     );
@@ -117,9 +163,7 @@ export function createPlateTorqueBalance(inputs: PlateTorqueInputs) {
     row(plate, 2).assign(vec4(drive, 0));
     row(plate, 3).assign(vec4(drive.div(max(diagonal, vec3(1e-30))), 0));
     row(plate, 4).assign(vec4(0));
-    If(inputs.drag(plate).greaterThan(0).and(inputs.drag(plate).lessThan(1e30)), () =>
-      row(plate, 4).w.assign(1),
-    );
+    If(grounded, () => row(plate, 4).w.assign(1));
     row(plate, 5).assign(vec4(diagonal, dot(drive, drive)));
   })()
     .compute(count)

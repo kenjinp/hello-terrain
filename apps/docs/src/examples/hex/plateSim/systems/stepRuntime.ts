@@ -75,6 +75,7 @@ export function createStepRuntime(world: World) {
     collisionGrip: world.uniforms.collisionGrip,
     active: (p) => world.plates.element(p.mul(3).add(1)).w.greaterThan(0),
     flow: (p) => world.plateFlow.element(p).xyz,
+    basal: mantle.basal,
     statistics: (p) => {
       const stats = census.mean(p, 0).toVar();
       const front = float(0).toVar();

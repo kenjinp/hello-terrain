@@ -3578,3 +3578,102 @@ changed, so the latest full feature results remain the pressure-face checkpoint.
 |---|---|
 | `hardware-plate-split-lifecycle-level-8.json` | `ed7cddb69176cc19bdf7bff68cf9ed69732e53df35b85fc86ced3c9f31ac1512` |
 | `hardware-plate-split-lifecycle-level-9.json` | `ef387ab21c203edcfd55dca9c63273fbe8636889d38f409548052ea7204e41ac` |
+
+
+## Shape-dependent basal resistance, live checkpoint
+
+The scalar `(2/3) weighted area` resistance assumes isotropic plate geometry.
+`plateFlow` now optionally sums the complete `I-r*r^T` tensor on GPU, and the
+live force transaction freezes/solves that matrix. The driving Stokes torque
+and finite viscous boundary law are unchanged. Prescribed rigid basal flow is
+multiplied by the same matrix, retaining free-plate equilibrium. The matrix is
+validated as finite, symmetric and positive definite before any motion publishes;
+there is no artificial diagonal resistance. Original residual tolerance is still
+1e-6. Existing scalar consumers retain their former calculation.
+
+Finite cell area matters for small plates. For an equal-area spherical cap,
+`q=solidAngle/(2 pi)` and `<cos²(theta)>=1-q+q²/3`. Its angular resistance has
+finite axial value `q-q²/3`. A cross-product expression avoids subtracting
+nearly equal float values. Equal-area cap geometry is an approximation to each
+hexagon, distinct from adding a numerical damping constant. The background
+mantle and continent coupling remain prescribed reduced models.
+
+Same RTX 4090. Fourteen torque-system groups pass independent dense elimination,
+including anisotropic matrices, strongly coupled plates, small axial resistance,
+zero force and invalid/singular/asymmetric inputs. Maximum original residual
+9.851e-7; all seven previous groups retain their checks. Seven new geometric
+projection groups pass at L8/9: independent 256×256 cap-area quadrature, coordinate
+rotation, large weighted terms, invalid publication, canonical seams and weighted
+spherical sums. Maximum tensor error is 8.98e-8 relative; the L9 one-cell axial
+error is 5.49e-6 relative. Reset/repetition is exact and empty slots clear.
+
+The isolated tensor projection owns 3844 B. For 32 warmed spherical reductions,
+GPU samples are 6.161408 / 6.162432 / 6.169600 ms at L8 and
+19.302400 / 19.316736 / 19.340288 ms at L9; median 0.192576 / 0.603648 ms per
+reduction. The fixture uses stored positions/drive, so these are not timings of
+the live Stokes-field evaluation or interactive frames. The live adapter grows
+by 4608 B and the force transaction by 2304 B, 6912 B total. All tested live
+pipelines remain within eight storage bindings.
+
+Fifteen live composition checks pass at L8/9, including changed buoyancy,
+disabled gates, exact reset, protected GPU output and failed publication/backlog.
+The angular-motion reference now independently solves the actual 3×3 spherical
+Couette balance; equating equivalent scalar flow with angular motion would be
+incorrect after this model change. Initial/reversed maximum motion error is
+7.48e-10 at L8 and 8.90e-10 rad/Myr at L9, below the unchanged 1e-7 gate.
+Both free-plate/transport clock cases pass at both levels.
+
+Full L8 is **73 pass / 32 fail / 4 info**, with every prior pass preserved.
+Collision is 11/0 at L8/9 and both half-timestep runs, restoring the preceding
+L9 height regression. The upper height gate remains 6000 m.
+
+| Collision metric | L8 | L9 | L8 half dt | L9 half dt |
+|---|---:|---:|---:|---:|
+| Belt height (m) | 5202.5772 | 5956.7708 | 5228.6238 | 5988.6110 |
+| Belt width (km) | 749.8767 | 672.6854 | 771.9319 | 672.6854 |
+| Thickest crust (km) | 69.2362 | 67.9798 | 69.4833 | 68.2913 |
+
+Symmetric L8/9 differences are 13.517% height, 10.852% width and 1.832% root.
+Half-dt changes are 0.500/0.534% height, 2.899/0% width and 0.357/0.458% root
+for L8/L9. L9 height remains close to the limit; this is not a claim of fine
+convergence. A quarter-step witness is being measured separately.
+
+Planet maximum height improves 19110→15510 m but remains far above 9500 m;
+drowned margins improve 11.4→12.6% but remain below 15%. Mean land elevation
+2120 m, highland fraction 27.1%, ocean depth 4750 m, shallow sea 0.6%, land
+23.0% and continental area 25.9% also fail their unchanged gates. Rock98.8%,
+ten plates, speed5.8cm/yr and bimodality23.5% pass. The mantle candidate remains
+unaccepted for final publication because the earlier drowned-margin pass is
+still lost.
+
+The full-suite elapsed sum rises 131.1992→201.7791 s. Most of that is the planet:
+52.87→120.22 s with 3453→6304 physical steps. Shape-dependent torque allows
+faster angular rotation of small plates, which triggers the current conservative
+global angular-speed dt bound. Collision elapsed is 8.96→10.53 s at the same 649
+steps. These are scenario runtimes, not frame times. Faster conservative surface
+bounds and bounded interactive scheduling remain required; the cost is not hidden
+by discarding requested time or loosening physical checks.
+
+Reproduce `gpu-basal-tensor` with `runPlateTorqueCheck`, `gpu-basal-resistance`
+with `runBasalResistanceCheck`/`runPlateFlowCheck`, and
+`gpu-basal-live-reference` with live mantle/freeplate checks and the full suite.
+`gpu-basal-live-half` changes only maximum physical dt by 1/2. Raw source maps
+and measurements are in the task evidence directory. Typecheck and focused
+nine-file lint pass. Stress/deformation and physical rupture, CPU bridge removal,
+bounded scheduling, unresolved physical targets and final validation remain open.
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-basal-tensor-level-0.json` | `7f6110c5e80793930879cac331e9169f188434a1b7f8dad3e67747442dca51cc` |
+| `hardware-basal-resistance-level-8.json` | `651fad88c576e59870fdafde8ad2d8a2af46b10805c6a8d74e1d7161f2c0ad14` |
+| `hardware-basal-resistance-level-9.json` | `d4bf497b80836f8b727d830beefa1c399b6ed7dac8f4a9d01cd89f50484b4d3b` |
+| `hardware-basal-scalar-preservation-level-8.json` | `0030546a33de3c95f136e1db362f2695da541ffe1b9937881f439fbabba9cd59` |
+| `hardware-basal-scalar-preservation-level-9.json` | `af539c87a861c4193919163aadeac12e4f151018841b9630f98ddf26eaaafb0b` |
+| `hardware-basal-live-reference-level-8.json` | `317476f6d88620e9d18f89817b9a464d72a5cae32c84d2c0339bbad8fad3bf3e` |
+| `hardware-basal-live-reference-level-9.json` | `143d313659c18bebc9b7b7dceb112df0ad670b423027363a44ee2dfb88ca5e65` |
+| `hardware-basal-live-freeplate-level-8.json` | `cc01a741573546925417960b65a65204b99b891854e48848fe84af92355ea589` |
+| `hardware-basal-live-freeplate-level-9.json` | `b7356ffe30f543b48e57f9031bfb8e5d66d5165d51dfc37afe638ba9dc4c1be7` |
+| `hardware-basal-live-full-level-8.json` | `8914a307c3181330c9987c52a8df83385e229bc626c7538d41c9226517a3ada8` |
+| `hardware-basal-live-collision-level-9.json` | `a194f04da77ef23299860d4118a359766c974622c6c9ca38f9f5e74ddc9b55c5` |
+| `hardware-basal-live-half-level-8.json` | `4725eed67cad44e320f2325fc8885f83fdf698b99c6192a425c6bd4af4eef8a4` |
+| `hardware-basal-live-half-level-9.json` | `2152aebef227c1b036299ec90dd61d33df31d10e88715d79ff9f81d232a97f02` |
