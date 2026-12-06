@@ -1803,3 +1803,40 @@ Proof: `hardware-gpu-river-incision-bindings-level-0.json` and
 the maximum binding count across repeated same-named pipelines instead of only
 the last instance. Docs typecheck and three-file lint pass. No physics feature
 threshold changed.
+
+
+## GPU physical column conversion (isolated, December 6)
+
+`behaviours/rockColumns.ts` supplies the same pure TSL operations exercised by
+`scenarios/rockColumns.ts`; it is not yet connected to live rivers. C/V are solid
+km, S is bulk km, and passive markers are solid-equivalent km. With existing
+crystalline density 2800 kg/m³, mantle 3300, water 1000 and saturated sediment
+2200, porosity is 1/3. Solid inventory is C + (2/3)S + V. The sediment density is
+an explicit loading approximation, consistent with a published modelling value,
+not a fitted feature target: [Patton et al. 2024, Table 2](https://doi.org/10.1016/j.earscirev.2024.104936).
+That paper uses different bedrock/water densities; this implementation retains
+this simulation's stated crystalline density and uses fresh-water density.
+Compaction, evolving porewater and volcanic flexural compensation remain omitted.
+
+Airy sediment responses are 1/3 above water and 11/23 below water, with continuous
+emergence. Subaerial erosion removes loose cover, lava, then basement, respecting
+their surface responses and available columns. It emits bulk sediment from the
+actual float32 solid removed. An unrepresentable removal emits zero sediment.
+The caller must bound the requested incision to land above sea level.
+
+On the same RTX 4090/Chrome 158 hardware, all six material fixtures and all six
+loading fixtures pass. The worst solid-inventory error is 7.46e-8 relative, marker
+error 3.50e-8, and column deviation from analytic values 1.53e-6 km. Metadata is
+unchanged; columns and markers remain nonnegative and bounded. The mixed fixture
+removes 1 km of surface elevation and emits 3.3999977 km bulk sediment, conserving
+its solid inventory exactly at the readback precision. Four storage bindings are
+used by the combined material fixture; the loading fixture uses one. These are
+material/height witnesses, not a transport or whole-planet conservation verdict.
+
+Reproduction: call `checkRockColumns(renderer)` from the scenario module with an
+initialized WebGPU renderer. Task harness bundle `gpu-rock-columns`, method
+`runRockColumnsCheck("hardware-gpu-rock-columns")`, saves
+`hardware-gpu-rock-columns-level-0.json` under the task proof directory.
+SHA256: `bbb2bfedda199bfa8cf3a75ac8a70744a17c8c072c1f3294689787ad76f46627`.
+Docs typecheck and focused two-file lint pass. Live conversion, inventory
+measurements, transport/deposition and combined feature preservation remain open.
