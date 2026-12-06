@@ -83,10 +83,13 @@ export function dock(world: World, center: Node, arrival: Arrival) {
           const welded = uint(floor(max(arrival.tag.w, 0).mul(CRUST_COUNT_SCALE))).toVar();
           arrival.crust.x.addAssign(float(welded).div(CRUST_COUNT_SCALE));
           arrival.tag.w.assign(0);
-          // The sediment on it is now sediment on a continent: not lost
-          // from the sea floor down a trench, and not new to the land.
-          const sediment = uint(
-            floor(max(arrival.rest.z, 0).mul(SEA_SEDIMENT_SCALE).add(0.5)),
+          // If that makes it continent, the sediment on it is now sediment
+          // on a continent: not lost from the sea floor down a trench, and
+          // not new to the land.
+          const sediment = select(
+            isContinent(arrival.crust),
+            uint(floor(max(arrival.rest.z, 0).mul(SEA_SEDIMENT_SCALE).add(0.5))),
+            uint(0),
           ).toVar();
           const row = world.counterRow(otherPlate);
           atomicAdd(

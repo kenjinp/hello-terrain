@@ -40,7 +40,7 @@ import {
   turnBack,
 } from "../crust";
 import type { World } from "../world";
-import { type Arrival, facingFrom } from "./arrivals";
+import { type Arrival, MOSTLY_SLIDING, facingFrom } from "./arrivals";
 import { addTorque } from "./plateForces";
 
 /** The share of a sinking floor's sediment that is scraped off against a continent's edge. */
@@ -132,7 +132,9 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
   // down either: they dock, see `docking.ts`.)
   If(lowerContinent.not().and(closing.greaterThan(0)), () => {
     const consumed = clamp(closing.mul(world.uniforms.years).div(world.cellAngle), 0, 0.5);
-    If(upperContinent, () => {
+    // Only where floor is really going under: along a boundary that
+    // mostly slides, each plate keeps its cells and nothing is consumed.
+    If(upperContinent.and(arrival.headOn.greaterThanEqual(MOSTLY_SLIDING)), () => {
       // In whole units, rounded up or down by chance so small amounts add
       // up right. The move pass will count this sediment as lost by the
       // sea floor and gained by the continent; it has only changed

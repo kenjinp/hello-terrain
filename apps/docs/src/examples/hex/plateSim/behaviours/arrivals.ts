@@ -19,7 +19,7 @@ const TOO_THICK_TO_SINK = 0.35;
  * share of their speed against each other is head-on: more than 60 degrees
  * off (`systems/faults.ts`).
  */
-const MOSTLY_SLIDING = 0.5;
+export const MOSTLY_SLIDING = 0.5;
 
 /** A parcel in or beside the cell: where it is now, whose it is, whether it is too light to sink (`land`), whether it is continent. */
 export type Seen = { at: Node; plate: Node; land: Node; continent: Node };
