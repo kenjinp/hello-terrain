@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T12:40:12Z
+updated_at: 2026-12-06T12:55:05Z
 ---
+
 
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -193,3 +194,6 @@ Isolated spherical-shell Stokes flow and GPU basal-flow projection pass hardware
 
 
 Live GPU mantle integration candidate passes15compositionchecks atL8/9: independent angularerror<=3.0e-10rad/Myr, exactreset, changedforcing, disabledgates, hostuploadprotection, failedprojectionmotion/backlogpreservation. Added1576B,<=8bindings,typecheck/lintpass. FullL8 preserves elevenisolatedverdicts includingcollision11/0, butplanetdrownedmarginsregress21.6→12.0%; total74/31/4→73/32/4. Explicitlyunacceptedcandidatependingmarginpreservation andphysicalfracture/schedulingmigration;rawhashesrecorded. Continuingstress-basedfracturemodel, no finalpublicationclaim.
+
+
+Isolated physical stress/rheology builders: plate-average traction moment and tangent principal stress pass analytic strips, covariance, reset/failure and sphericalL8/9;4996B,0.2104/0.6455msGPU. RegularizedDrucker-Prager strain lawpasses240independentRK4/scaling/subdivision/dissipationcases. Fixedsmall-incrementworkloss withdirectincrements+compensatedhistory;workerror52.48%→2.59e-6 withunchangedgates. Typecheck/lintpass,evidencehashescommitted. Notlive:completeforceassembly,thermal/mechanicalparameters,spatialfracture/deformation/ownershipsplit stillpending;planetmarginregression andallfinalgatesremainopen.
