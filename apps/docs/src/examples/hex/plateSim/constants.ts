@@ -59,6 +59,11 @@ export const PULL_GAIN = 3.6;
 /** Reference mantle Couette layer; see the force-model derivation in GPU_SYSTEMS.md. */
 export const MANTLE_VISCOSITY_PA_S = 1e20;
 export const MANTLE_SHEAR_DEPTH_KM = 200;
+/** Constant-viscosity deep-shell background, distinct from the weak basal layer. */
+export const MANTLE_BACKGROUND_VISCOSITY_PA_S = 1e22;
+export const MANTLE_CORE_RADIUS_KM = 3480;
+/** Prescribed ±100 K buoyancy anomaly: density * expansion * temperature. */
+export const MANTLE_DENSITY_ANOMALY_KG_M3 = 3300 * 3e-5 * 100;
 /** Effective viscous weak zone; viscosity/width together set slip resistance. */
 export const BOUNDARY_VISCOSITY_PA_S = 1e20;
 export const BOUNDARY_SHEAR_WIDTH_KM = 30;

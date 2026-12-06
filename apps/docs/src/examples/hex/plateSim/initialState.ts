@@ -6,6 +6,7 @@ import {
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   SEA_LEVEL_CRUST,
+  MANTLE_DENSITY_ANOMALY_KG_M3,
 } from "./constants";
 import { packDirectionCpu } from "./crust";
 import { newFlow, uploadPlates } from "./plates/motion";
@@ -110,6 +111,29 @@ export function layOutPlanet(
   }
 
   world.tag.data.fill(0);
+  // Initial buoyancy is independent of the plate partition and continent map.
+  // Rotate a trace-free quadrupole with eigenvalues (-delta, 0, +delta).
+  const mantleDice = { next: mulberry32(options.seed * 104729 + 59) };
+  const light = randomDirection(mantleDice);
+  const reference = Math.abs(light[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const across = [
+    light[1] * reference[2] - light[2] * reference[1],
+    light[2] * reference[0] - light[0] * reference[2],
+    light[0] * reference[1] - light[1] * reference[0],
+  ];
+  const length = Math.hypot(...across);
+  for (let k = 0; k < 3; k++) across[k] /= length;
+  const along = [
+    light[1] * across[2] - light[2] * across[1],
+    light[2] * across[0] - light[0] * across[2],
+    light[0] * across[1] - light[1] * across[0],
+  ];
+  const angle = mantleDice.next() * 2 * Math.PI;
+  const dense = across.map((x, k) => x * Math.cos(angle) + along[k] * Math.sin(angle));
+  const tensor = (i: number, j: number) =>
+    MANTLE_DENSITY_ANOMALY_KG_M3 * (dense[i] * dense[j] - light[i] * light[j]);
+  world.uniforms.mantleDensityDiagonal.value.set(tensor(0, 0), tensor(1, 1), tensor(2, 2));
+  world.uniforms.mantleDensityOffDiagonal.value.set(tensor(0, 1), tensor(0, 2), tensor(1, 2));
   clock.landShare = options.land;
   clock.dynamics = { forces: true, mantle: true, rifting: true };
   startClock(world, plates, clock, dice);
@@ -118,6 +142,7 @@ export function layOutPlanet(
 /** Everything a new planet starts from zero, however it was laid out. */
 function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   world.uniforms.forcesEnabled.value = clock.dynamics.forces;
+  world.uniforms.mantleEnabled.value = clock.dynamics.mantle;
   world.counters.data.fill(0);
   world.clock.data.fill(0);
   world.clock.data[8] = 1;
@@ -133,7 +158,6 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   clock.repaying = 0;
   world.uniforms.repay.value = 0;
   clock.nextSplit = 60 + dice.next() * 80;
-  clock.nextTurn = 30 + dice.next() * 40;
 
   for (const buffer of [world.rest, world.crust, world.tag]) buffer.cpuCurrent = true;
   world.rest.attributes[0].needsUpdate = true;
@@ -167,6 +191,12 @@ export function layOutScenario(
   dice: Dice,
 ): number {
   const { level, n, width, slotCount } = world;
+  world.uniforms.mantleDensityDiagonal.value.set(
+    -MANTLE_DENSITY_ANOMALY_KG_M3,
+    0,
+    MANTLE_DENSITY_ANOMALY_KG_M3,
+  );
+  world.uniforms.mantleDensityOffDiagonal.value.set(0, 0, 0);
   dice.next = mulberry32(1);
   plates.length = 0;
   for (const { spin } of setup.plates) {

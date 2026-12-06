@@ -3331,3 +3331,54 @@ evidence directory. SHA-256:
 | `hardware-mantle-flow-cartesian-level-0.json` | `6cf552e6137faaaaba63e0c367e2297afd46affd0ac48c952436145f64019ed4` |
 | `hardware-plate-flow-48-level-8.json` | `3053fcd42637e7772bc35e547a0cd797e955e121bb150a1f96ffe7134c90674c` |
 | `hardware-plate-flow-48-level-9.json` | `e1199d1bf87775cc9264cacbb8b438aa184ca14c29d3e9e6a6e0e9c8dddd00c2` |
+
+
+## Live GPU mantle candidate: preservation regression remains open
+
+Same RTX 4090 / Chrome 158 hardware as the preceding checkpoint. Frozen bundles
+`gpu-mantle-live` (full suite) and `gpu-mantle-live-fixtures` (composition).
+Reproduce with `runScenarios(8, [], label)` and `runLiveMantleCheck(level, label)`.
+The candidate replaces stochastic CPU target shifts with the shared Stokes flow
+and three-pass GPU projection. Indirect phase gating adds 36 B to the 1540 B
+projection; no movement binding is added. The physical background assumptions
+and omitted coupling are specified in GPU_SYSTEMS.
+
+All 15 live composition assertions pass at each of L8/9. Initial projection,
+changed buoyancy and force publication agree with independent double-precision
+surface quadrature within 2.992e-10 / 2.496e-10 rad/Myr. Motion equals the projected
+flow exactly in these free-plate cases. Invalid buoyancy is inert when either
+forcing flag is off. A poisoned CPU flow mirror cannot overwrite GPU flow.
+Invalid active forcing leaves prior flow/spin/load unchanged, stops after the
+already completed physical step and retains exactly half of the pending request;
+extra submitted work is inert. Reset repeats all observations bit-for-bit.
+Typecheck and focused lint pass; no pipeline exceeds eight storage bindings.
+
+Full L8 changes **74 pass / 31 fail / 4 info → 73 / 32 / 4**. All checks and
+reported values in the eleven isolated feature scenarios are bit-identical.
+Collision remains 11/0. The whole planet changes as follows:
+
+| Planet quantity | Before | Mantle candidate |
+|---|---:|---:|
+| Land | 21.7% | 22.8% |
+| Continental area | 27.4% | 25.8% |
+| Bimodal valley/peak ratio | 27.1% | 19.3% |
+| Mean land elevation | 1780 m | 2230 m |
+| Land above 3000 m | 18.1% | 29.6% |
+| Maximum elevation | 32390 m | 26750 m |
+| Mean ocean depth | 4500 m | 4970 m |
+| Ocean shallower than 200 m | 0.7% | 0.5% |
+| Drowned continental fraction | 21.6% (pass) | 12.0% (fail) |
+| Solid rock retained | 98.4% | 98.7% |
+| Plates | 12 | 10 |
+| Median plate speed | 3.7 cm/yr | 3.5 cm/yr |
+
+The drowned-margin regression prevents accepting this integration. Neither its
+15–35% gate nor any other target is relaxed. The old CPU fracture rule remains
+in this candidate; replacing it and diagnosing the planetary margins are open.
+These composition checks do not establish interactive L9 pacing or completion.
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-mantle-live-full-level-8.json` | `7b89a7db548ad942723741b84fb856eb7390d4556fca5f5657c04fd1a75e1ca6` |
+| `hardware-mantle-live-fixtures-level-8.json` | `5e04af33b661d1a8018e342b4073361e352363345c11eaaa63deea73a1519d79` |
+| `hardware-mantle-live-fixtures-level-9.json` | `b4943ebb576ed77fadb10e0b737fc14be537e69881c62b2fe77fa463df62141a` |

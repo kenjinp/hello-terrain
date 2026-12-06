@@ -76,7 +76,7 @@ markers use each reservoir's normalized storage scale and physical solid km in s
 | River routing/incision/transport | surface, columns → drainage and C/S/V/Q | GPU, live | Shared physical builders and dimensional adapter; marine feature targets still fail. |
 | Census/ledger | running counters → time integrals, budget | GPU observer live; CPU consumer pending replacement | Per-step unsigned/signed wrap decoding and physical-time weighting; diagnostic budget never repairs material. |
 | Plate forces | census, mantle, contacts, P → spin/load | GPU, live | Converged overdamped torque balance after each physical step; viscous contact and integrated lithostatic pressure; reduced slab/load laws remain approximations. |
-| Mantle forcing | time, seed → flow/target | CPU | Prescribed stochastic flow is not a convection solution. |
+| Mantle forcing | prescribed buoyancy, ownership → basal flow | GPU, live candidate | Analytic spherical-shell Stokes flow and deterministic torque projection; planet drowned-margin preservation regresses, so integration is not accepted yet. |
 | Strain/fracture selection | stress/thermal state → strain, new ownership | CPU selection, GPU rewrite | Existing size/insulation thresholds and 24-plane scoring are heuristic; replace with a documented physical approximation. |
 
 `probe`, `snapshot`, `measure`, rendering and terrain sampling are observations.
@@ -88,7 +88,7 @@ force observations against their actual duration. Its 6,912 B of state holds
 previous integer counters and five vec4 records per plate. Signed torques and
 unsigned inventories are decoded before float conversion; interval clearing
 preserves counter history and the diagnostic ledger. The GPU force transaction consumes one completed physical step per window.
-The remaining CPU mantle/fracture/ledger bridge still reads the old counters.
+The remaining CPU fracture/ledger bridge still reads the old counters.
 Independent wrap/unequal-step/idle/reset fixtures pass, and the real level-8/9
 clock fixtures have zero area, duration or step-count error. Isolated 1024-sample
 GPU cost is 21.4 ms; no physical result changes in collision/erosion preservation.
@@ -195,7 +195,7 @@ is added. Full isolated level-8 checks preserve 73/32/4; collision-height and
 erosion-width gaps remain. Warm level-9 movement median rises from 1.0878 to
 1.1298 ms per dispatch; this is not an interactive pacing result.
 
-## Tested mantle-flow components (not yet live)
+## Mantle flow and live integration candidate
 
 `behaviours/mantleFlow` evaluates an analytic incompressible Stokes solution in
 a spherical shell. Its prescribed, radially uniform, degree-two density anomaly
@@ -233,8 +233,30 @@ quadrature within 1.87e-10 rad/Myr; continuum quarter-sphere error halves
 invalid input and reset repeatability pass. Thirty-two warm reset/sample/publish
 repetitions cost median 2.4330 ms at L8 and 5.8737 ms at L9, or 0.0760/0.1836 ms
 per projection. These isolated costs do not establish interactive frame pacing.
-The current live mantle remains the legacy CPU provider until integration,
-physical feature preservation and the fracture/scheduling migration are done.
+The live candidate uses this builder after completed aging and before the force
+transaction, with a phase-controlled indirect dispatch (workgroup barriers must
+remain unconditional). The gate adds three 12 B indirect buffers, totaling
+1576 B. Projection failure blocks force publication and further movement while
+retaining pending time. Fifteen composed checks pass independently at L8/9,
+including changed buoyancy, disabled forcing, poisoned host flow uploads, failed
+projection and exact reset. Maximum angular error is 3.0e-10 rad/Myr.
+
+Background shell radii are 3480/6171 km, with constant viscosity 1e22 Pa s and
+free-slip boundaries. This chosen deep-shell reference is distinct from the
+weak 1e20 Pa s / 200 km basal Couette layer. Initial density is a seeded,
+trace-free quadrupole with eigenvalues (-9.9, 0, 9.9) kg/m³, from 3300 kg/m³,
+thermal expansion 3e-5/K and a prescribed ±100 K anomaly. These are explicit
+initial-condition/model assumptions, not a temperature evolution or uniquely
+inferred Earth viscosity. Orientation is independent of the plate/continent map.
+The spatial flow stays fixed; changed plate ownership changes its integrated
+traction. The old random target changes are removed.
+
+Full L8 candidate: 73/32/4 versus 74/31/4 before. All eleven isolated feature
+verdicts are bit-identical, but planetary drowned continental margins fall from
+21.6% (pass) to 12.0% (fail). This preservation gate remains open; the candidate
+is not accepted for final publication. Legacy CPU fracture selection still
+injects arbitrary daughter velocities and must be replaced, then the combined
+physical scenarios and interactive pacing must be measured again.
 
 ## Tested GPU river components
 
