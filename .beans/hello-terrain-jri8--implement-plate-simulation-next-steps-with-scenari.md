@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T08:36:31Z
+updated_at: 2026-12-06T08:45:18Z
 ---
+
 
 
 
@@ -188,3 +189,6 @@ Ordinary GPU response gates preserve all12 exact nonlinear/material outputs and 
 
 
 Integrated GPU poses, prescribed plume strengths and shared physical-step clock into createPlateSim. Removed CPU rotation/evolving pulses and per-step max-crust readback/exchange-count decisions; fixed GPU source-view alias and partial uploads. Full hardware L8 before/source/clock runs each79pass/26fail/4info, all individual outcomes preserved (collision11/0, erosion7/0).40 source,20 rotation,16 clock,10 runtime/reset checks pass; actual movement/exchange/age under GPU clock passes L5/8/9, <=8bindings, volume error<=2.46e-7. Final river witness and L8 provenance pass. Full check tables/hashes recorded. Transitional CPU river acknowledgement, plate reactions/fracture, request clamps, physical unit/river migration, existing feature mismatches and final interactive/resolution/no-mistakes/publication gates remain open.
+
+
+Skipped ineffective zero-valued global status atomics in isolated nonlinear GPU solver. All12 fixture arrays/material/controls identical,1000forests and sphericalL9 pass. Warm L9GPU~350→341.4ms, submit7.2ms; proof recorded, no live-river completion claim. Continuing physical-unit and GPU river integration.

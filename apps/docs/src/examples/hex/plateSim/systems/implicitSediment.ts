@@ -396,8 +396,11 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     If(isRoot(), () => {
       If(phase().notEqual(3), () => atomicAdd(status.element(0), uint(1)));
       If(phase().equal(4), () => atomicAdd(status.element(1), uint(1)));
-      atomicMax(status.element(2), uint(c(0).w));
-      atomicMax(status.element(3), uint(c(1).w));
+      // The destination was cleared to zero. Most spherical roots are dry
+      // padding/ocean outlets with no Newton work; zero cannot change a max.
+      // Avoid sending all those roots to the same two atomic addresses.
+      If(c(0).w.greaterThan(0), () => atomicMax(status.element(2), uint(c(0).w)));
+      If(c(1).w.greaterThan(0), () => atomicMax(status.element(3), uint(c(1).w)));
     });
   })()
     .compute(count)
