@@ -26,6 +26,8 @@ import {
 
 export type TreeFlowResponseInputs = {
   count: number;
+  /** Optional uniform GPU gate for an entire requested inner solve. */
+  enabled?: Node;
   /** Original children in an acyclic forest. Each child is visited once. */
   children: (slot: Node, visit: (child: Node) => void) => void;
   /**
@@ -67,15 +69,22 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
   const indirect = storage(indirectAttribute, "uint", 3);
   let from = 0;
   const reset = Fn(() => {
-    atomicStore(control.element(0), uint(count));
+    atomicStore(
+      control.element(0),
+      inputs.enabled ? select(inputs.enabled, uint(count), uint(0)) : uint(count),
+    );
     atomicStore(control.element(1), uint(0));
     atomicStore(control.element(2), uint(0));
   })()
     .compute(1)
     .setName("plateSimTreeResponsesReset");
   const initialize = Fn(() => {
-    const at = uint(instanceIndex).mul(3);
-    for (let row = 0; row < 3; row++) write[0].element(at.add(row)).assign(vec4(0));
+    const resetRows = () => {
+      const at = uint(instanceIndex).mul(3);
+      for (let row = 0; row < 3; row++) write[0].element(at.add(row)).assign(vec4(0));
+    };
+    if (inputs.enabled) If(inputs.enabled, resetRows);
+    else resetRows();
   })()
     .compute(count, [64])
     .setName("plateSimTreeResponsesInitialize");
