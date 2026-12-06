@@ -33,8 +33,7 @@ export function settleLedger(census: Census, clock: Clock, stepped: number) {
   }
   // What plates that no longer exist lost is shared among the rest.
   const orphaned =
-    ((census.crustSettled - census.crustMoved - counted) * stepped) /
-    Math.max(census.counts.length, 1);
+    ((census.crustLostInAll - counted) * stepped) / Math.max(census.counts.length, 1);
   clock.owed = 0;
   clock.repaying = 0;
   for (const { plate, joins } of census.counts) {

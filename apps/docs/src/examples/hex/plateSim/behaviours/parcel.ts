@@ -1,7 +1,7 @@
 import { exp } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { HEAT_FADE_YEARS } from "../constants";
-import { elevationFrom, isContinent, one, restPosition, trenchBend } from "../crust";
+import { elevationFrom, elevationOf, isContinent, one, restPosition, trenchBend } from "../crust";
 import type { World } from "../world";
 
 /** One cell's parcel of crust, unpacked into variables the ageing behaviours change. */
@@ -18,6 +18,12 @@ export type Parcel = {
   age: Node;
   /** Height above sea level as the column stands now (sea level is 0). */
   elevation: () => Node;
+  /**
+   * Its height as its neighbours see it this step: from the record as it
+   * was read, before it aged. What passes between two parcels is worked
+   * out from this, so that both work out the same amount.
+   */
+  seen: Node;
   /** 1 if it was continent when the pass began. */
   continent: Node;
   /** How hard it is being squeezed, 0..1. */
@@ -49,6 +55,7 @@ export function readParcel(world: World, slot: Node): Parcel {
     age,
     elevation: () =>
       elevationFrom(continental, age, sediment, volcanism, trenchBend(tag.x, squeeze)),
+    seen: elevationOf(rest, crust, tag).toVar(),
     continent: one(isContinent(crust)).toVar(),
     squeeze,
     heat: crust.z.mul(exp(years.div(-HEAT_FADE_YEARS))).toVar(),

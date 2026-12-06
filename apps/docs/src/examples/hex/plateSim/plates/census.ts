@@ -61,11 +61,10 @@ export type Census = {
   /** Continental cells on the whole planet. */
   landCells: number;
   /**
-   * Per step, over the whole planet: rock before each move, after it, and
-   * how much collision belt there is (cells, weighted by their squeeze).
+   * Per step, over the whole planet: rock the moves lost, and how much
+   * collision belt there is (cells, weighted by their squeeze).
    */
-  crustSettled: number;
-  crustMoved: number;
+  crustLostInAll: number;
   joins: number;
   /** Rock rivers took off the land, sediment they laid at coasts, and cells of coast with room, per step, as heights. */
   riverLoad: number;
@@ -91,8 +90,7 @@ export function takeCensus(
 ): Census {
   const counts: PlateCount[] = [];
   let landCells = 0;
-  let crustSettled = 0;
-  let crustMoved = 0;
+  let crustLostInAll = 0;
   let joins = 0;
   let riverLoad = 0;
   let riverLaid = 0;
@@ -122,6 +120,17 @@ export function takeCensus(
     const grip = force(COUNTER_GRIP);
     const resist = force(COUNTER_RESIST);
     landCells += continent;
+    // How much less the second running total grew than the first since
+    // the last census.
+    const signedDrop = (first: number, second: number) => {
+      const a = index * COUNTERS_PER_PLATE + first;
+      const b = index * COUNTERS_PER_PLATE + second;
+      const before = (totals[a] - clock.lastCounters[a]) | 0;
+      const after = (totals[b] - clock.lastCounters[b]) | 0;
+      clock.lastCounters[a] = totals[a];
+      clock.lastCounters[b] = totals[b];
+      return (before - after) | 0;
+    };
     // These wrap as unsigned, not signed: the totals are large.
     const count = (k: number) => {
       const at = index * COUNTERS_PER_PLATE + k;
@@ -129,12 +138,14 @@ export function takeCensus(
       clock.lastCounters[at] = totals[at];
       return delta / stepped;
     };
-    const settled = count(COUNTER_CRUST_SETTLED) / CRUST_COUNT_SCALE;
-    const moved = count(COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE;
+    // What the moves lost of this plate's crust, per step. Each total is
+    // huge and wraps; their difference is small, and comes out right when
+    // taken as a signed number.
+    const crustLost =
+      signedDrop(COUNTER_CRUST_SETTLED, COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE / stepped;
     const plateJoins = count(COUNTER_JOINS) / JOIN_SCALE;
     const crustLaid = count(COUNTER_CRUST_LAID) / RIVER_SCALE;
-    crustSettled += settled;
-    crustMoved += moved;
+    crustLostInAll += crustLost;
     joins += plateJoins;
     const seaAge = count(COUNTER_SEA_AGE) * SEA_AGE_UNIT;
     riverLoad += count(COUNTER_RIVER_LOAD) / RIVER_SCALE;
@@ -142,15 +153,8 @@ export function takeCensus(
     coast += count(COUNTER_COAST);
     arcLaid += count(COUNTER_ARC_LAID) / RIVER_SCALE;
     arcSites += count(COUNTER_ARC_SITES);
-    // The two totals are huge and wrap; their difference is small, and
-    // comes out right when taken as a signed number.
-    const settledAt = index * COUNTERS_PER_PLATE + COUNTER_SEA_SEDIMENT_SETTLED;
-    const movedAt = index * COUNTERS_PER_PLATE + COUNTER_SEA_SEDIMENT_MOVED;
-    const before = (totals[settledAt] - clock.lastCounters[settledAt]) | 0;
-    const after = (totals[movedAt] - clock.lastCounters[movedAt]) | 0;
-    clock.lastCounters[settledAt] = totals[settledAt];
-    clock.lastCounters[movedAt] = totals[movedAt];
-    seaSedimentLost += ((before - after) | 0) / SEA_SEDIMENT_SCALE;
+    seaSedimentLost +=
+      signedDrop(COUNTER_SEA_SEDIMENT_SETTLED, COUNTER_SEA_SEDIMENT_MOVED) / SEA_SEDIMENT_SCALE;
     const plate = plates[index];
     if (!plate?.active) continue;
     if (area < 1) {
@@ -169,7 +173,7 @@ export function takeCensus(
       pull,
       grip,
       resist,
-      crustLost: settled - moved,
+      crustLost,
       joins: plateJoins,
       crustLaid,
     });
@@ -177,8 +181,7 @@ export function takeCensus(
   return {
     counts,
     landCells,
-    crustSettled,
-    crustMoved,
+    crustLostInAll,
     joins,
     riverLoad,
     riverLaid,

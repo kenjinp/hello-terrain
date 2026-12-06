@@ -31,7 +31,8 @@ const VIEW_NOTES: Record<PlateSimView, string> = {
   stress: "where the crust is being squeezed by a plate pushing in",
   features: "what tectonics is doing to each place",
   land: "everything above sea level; all sea one blue",
-  volcanism: "volcanic rock: violet where old, orange to white where erupting, hotspots ringed cyan",
+  volcanism:
+    "volcanic rock: violet where old, orange to white where erupting, hotspots ringed cyan",
 };
 
 function Hud({
@@ -76,7 +77,9 @@ function Hud({
             type="button"
             onClick={() => onMap(flat)}
             className={`rounded px-1.5 py-1 transition-colors ${
-              map === flat ? "bg-white/90 text-black" : "bg-white/10 text-white/85 hover:bg-white/20"
+              map === flat
+                ? "bg-white/90 text-black"
+                : "bg-white/10 text-white/85 hover:bg-white/20"
             }`}
           >
             {flat ? "Mercator map" : "Globe"}
@@ -197,10 +200,7 @@ function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
           "volcanic rock",
           tile.volcanicPileMetres < 1 ? "none" : `${Math.round(tile.volcanicPileMetres)} m`,
         ],
-        [
-          "activity",
-          tile.erupting ? "erupting" : tile.volcanicPileMetres < 1 ? "none" : "extinct",
-        ],
+        ["activity", tile.erupting ? "erupting" : tile.volcanicPileMetres < 1 ? "none" : "extinct"],
         ["over a hotspot", tile.hotspot ? "yes" : "no"],
         kind,
       ];
@@ -324,7 +324,7 @@ function Planet({
     crumpleDepthKm,
     arcRate,
     erosionRate,
-    shelfWidthKm,
+    slopeWidthKm,
     hotspots,
     hotspotRate,
     slabPull,
@@ -336,7 +336,7 @@ function Planet({
       crumpleDepthKm,
       arcRate,
       erosionRate,
-      shelfWidthKm,
+      slopeWidthKm,
       hotspots,
       hotspotRate,
       slabPull,
@@ -348,7 +348,7 @@ function Planet({
     crumpleDepthKm,
     arcRate,
     erosionRate,
-    shelfWidthKm,
+    slopeWidthKm,
     hotspots,
     hotspotRate,
     slabPull,
@@ -518,12 +518,12 @@ export default function PlateTectonicsScene() {
           step: 0.0005,
           label: "erosion",
         },
-        shelfWidthKm: {
-          value: DEFAULT_PARAMS.shelfWidthKm,
-          min: 0,
-          max: 1500,
+        slopeWidthKm: {
+          value: DEFAULT_PARAMS.slopeWidthKm,
+          min: 25,
+          max: 500,
           step: 25,
-          label: "shelf width (km)",
+          label: "continental slope (km)",
         },
         hotspots: { value: DEFAULT_PARAMS.hotspots, min: 0, max: 12, step: 1 },
         hotspotRate: {
@@ -584,7 +584,7 @@ export default function PlateTectonicsScene() {
             crumpleDepthKm: controls.crumpleDepthKm,
             arcRate: controls.arcRate,
             erosionRate: controls.erosionRate,
-            shelfWidthKm: controls.shelfWidthKm,
+            slopeWidthKm: controls.slopeWidthKm,
             hotspots: controls.hotspots,
             hotspotRate: controls.hotspotRate,
             slabPull: controls.slabPull,

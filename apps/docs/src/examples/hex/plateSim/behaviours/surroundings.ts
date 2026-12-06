@@ -17,6 +17,8 @@ import type { Parcel } from "./parcel";
  */
 const MOST_CARRIED = 0.06;
 const MOST_SPREAD = 0.04;
+/** How deep waves stir the sea bed, as a height: about 130 m. */
+const WAVE_BASE = 0.016;
 
 export type Surroundings = {
   /** How many neighbours are continent. */
@@ -53,9 +55,10 @@ export type Surroundings = {
  *   erode however high. What comes off is laid on that neighbour as
  *   sediment.
  * - Sediment moves on downhill wherever the slope is steeper than it can
- *   rest at, under water as well as on land. That is what carries rock off
- *   the mountains to the coast and builds it out into a shelf, whose slope
- *   is the resting slope and whose width is however much has arrived.
+ *   rest at. In shallow water that is almost no slope at all, so what
+ *   rivers bring to a coast is swept outward into a flat shelf, as wide as
+ *   however much has arrived; at the shelf's edge it drops down the
+ *   continental slope, which is the slope it rests at in deep water.
  */
 export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
   const { years, erosionRate, shelfDrop } = world.uniforms;
@@ -63,7 +66,7 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
   const spreading = float(0).toVar();
 
   const silting = float(0).toVar();
-  const mine = parcel.elevation().toVar();
+  const mine = parcel.seen;
   const mineErodes = parcel.continent.greaterThan(0.5).and(mine.greaterThan(0)).toVar();
   // Shares of a difference that pass between two neighbours this step. All
   // are rates per km turned into rates per cell, and capped so that six
@@ -109,9 +112,16 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
       const fall = mine.sub(theirs).toVar();
       // Sediment: down any slope steeper than it rests at, and never more
       // than a sixth of what is there, so six neighbours cannot overdraw it.
-      // Rivers carry it across land on a tenth of the slope it holds under
-      // water.
-      const rests = select(max(mine, theirs).greaterThan(0), shelfDrop.mul(0.1), shelfDrop);
+      // Rivers carry it across land on a gentle slope. In water shallower
+      // than the waves reach it is swept on until it finds deeper water,
+      // which is what keeps a shelf flat and ends it at a sharp edge. Below
+      // that it rests on the continental slope.
+      const top = max(mine, theirs);
+      const rests = select(
+        top.greaterThan(0),
+        shelfDrop.mul(0.03),
+        select(top.greaterThan(-WAVE_BASE), float(world.sweptStep), shelfDrop),
+      );
       silting.subAssign(min(max(fall.sub(rests), 0).mul(carry), parcel.sediment.div(6)));
       silting.addAssign(
         min(max(fall.negate().sub(rests), 0).mul(carry), max(theirRest.z, 0).div(6)),
