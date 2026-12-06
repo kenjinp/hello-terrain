@@ -5,6 +5,7 @@ import {
   cross,
   dot,
   float,
+  floor,
   length,
   max,
   select,
@@ -12,8 +13,14 @@ import {
   vec4,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { PLATE_SIM_MAX_RATE } from "../constants";
-import { CAUSE_COLLISION, packPush, packRest, turnBack } from "../crust";
+import {
+  COUNTER_CRUST_SETTLED,
+  COUNTER_SEA_SEDIMENT_MOVED,
+  CRUST_COUNT_SCALE,
+  PLATE_SIM_MAX_RATE,
+  SEA_SEDIMENT_SCALE,
+} from "../constants";
+import { CAUSE_COLLISION, isContinent, packPush, packRest, turnBack } from "../crust";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 
@@ -54,7 +61,15 @@ export function dock(world: World, center: Node, arrival: Arrival) {
         .or(
           theirs.equal(mine).and(world.plateRank(otherPlate).greaterThan(world.plateRank(myPlate))),
         );
-      If(closing.greaterThan(0.05).and(theirs.greaterThan(1.5)).and(outnumbered), () => {
+      // An island is no match for a continent, however long its arc is.
+      const continentThere = float(0).toVar();
+      for (const parcel of arrival.seen) {
+        continentThere.addAssign(
+          select(parcel.plate.equal(otherPlate), parcel.continent, float(0)),
+        );
+      }
+      const island = isContinent(arrival.crust).not().and(continentThere.greaterThan(1.5));
+      If(closing.greaterThan(0.05).and(theirs.greaterThan(1.5)).and(outnumbered.or(island)), () => {
         const otherRotation = world.plateRotation(otherPlate);
         // A real landmass arriving counts as a collision front (see
         // `plates/forces.ts`); an island or a sliver does not.
@@ -66,6 +81,29 @@ export function dock(world: World, center: Node, arrival: Arrival) {
         arrival.rest.assign(
           packRest(turnBack(otherRotation, arrival.at), arrival.rest.z, otherPlate),
         );
+        // An island welded onto a continent is continent from then on:
+        // its pile of volcanic rock is counted as crust. In whole units,
+        // and added to what the move started with too, so that the ledger
+        // does not take it for crust come from nowhere.
+        If(isContinent(arrival.crust).not(), () => {
+          const welded = uint(floor(max(arrival.tag.w, 0).mul(CRUST_COUNT_SCALE))).toVar();
+          arrival.crust.x.addAssign(float(welded).div(CRUST_COUNT_SCALE));
+          arrival.tag.w.assign(0);
+          // The sediment on it is now sediment on a continent: not lost
+          // from the sea floor down a trench, and not new to the land.
+          const sediment = uint(
+            floor(max(arrival.rest.z, 0).mul(SEA_SEDIMENT_SCALE).add(0.5)),
+          ).toVar();
+          const row = world.counterRow(otherPlate);
+          atomicAdd(
+            world.counters.node.element(row.add(uint(COUNTER_CRUST_SETTLED))),
+            welded.add(sediment),
+          );
+          atomicAdd(
+            world.counters.node.element(row.add(uint(COUNTER_SEA_SEDIMENT_MOVED))),
+            sediment,
+          );
+        });
         // The join is squeezed like any other collision.
         arrival.crust.y.assign(max(arrival.crust.y, clamp(closing, 0, 1)));
         arrival.tag.assign(

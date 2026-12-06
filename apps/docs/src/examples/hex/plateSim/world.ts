@@ -217,11 +217,11 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       })().compute(slotCount),
 
     /** Run `visit` for each of a cell's neighbours (six, or four beside a square cell). */
-    forEachNeighbour: (cell: Node, visit: (slot: Node) => void) => {
+    forEachNeighbour: (cell: Node, visit: (slot: Node, k: number) => void) => {
       for (let k = 0; k < 6; k++) {
         const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
         If(neighbour.z.equal(1), () => {
-          visit(slotOfCell(neighbour));
+          visit(slotOfCell(neighbour), k);
         });
       }
     },

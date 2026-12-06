@@ -1,7 +1,18 @@
 import { If, cross, dot, float, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { elevationOf, isContinent, one, restPosition, settledTag, turn } from "../crust";
+import {
+  elevationOf,
+  isContinent,
+  one,
+  restPosition,
+  settledTag,
+  trenchBend,
+  turn,
+} from "../crust";
 import type { World } from "../world";
+
+/** A pile of volcanic rock thicker than this, as a height (about 3 km), does not go down a trench. */
+const TOO_THICK_TO_SINK = 0.35;
 
 /**
  * Plates count as sliding past each other, not closing, when less than this
@@ -10,8 +21,8 @@ import type { World } from "../world";
  */
 const MOSTLY_SLIDING = 0.5;
 
-/** A parcel in or beside the cell: where it is now, whose it is, whether it is land. */
-export type Seen = { at: Node; plate: Node; land: Node };
+/** A parcel in or beside the cell: where it is now, whose it is, whether it is too light to sink (`land`), whether it is continent. */
+export type Seen = { at: Node; plate: Node; land: Node; continent: Node };
 
 /** What a cell found when it looked for the crust that has arrived in it. */
 export type Arrival = {
@@ -92,20 +103,43 @@ export function findArrivals(
   const headOn = world.fault.node.element(slot).toVar();
   const slides = headOn.lessThan(MOSTLY_SLIDING).toVar();
 
-  const consider = (theirSlot: Node) => {
+  // What each of the seven cells held is noted for later (which way a
+  // boundary faces, what is docking against what). The notes are declared
+  // here, at the top: a neighbour is looked at inside a branch, and a
+  // variable first declared inside a branch is not seen outside it.
+  for (let k = 0; k < 7; k++) {
+    seen.push({
+      at: vec3(0).toVar(),
+      plate: float(0).toVar(),
+      land: float(0).toVar(),
+      continent: float(0).toVar(),
+    });
+  }
+  const consider = (theirSlot: Node, which: number) => {
     const rest = world.rest.read[0].element(theirSlot).toVar();
-    const seenAt = vec3(0).toVar();
-    const seenPlate = float(0).toVar();
-    const seenLand = float(0).toVar();
-    seen.push({ at: seenAt, plate: seenPlate, land: seenLand });
+    const note = seen[which];
+    const seenAt = note.at;
+    const seenPlate = note.plate;
+    const seenLand = note.land;
+    const seenContinent = note.continent;
     If(rest.w.greaterThan(0.5), () => {
       const crust = world.crust.read[0].element(theirSlot).toVar();
       const tag = world.tag.read[0].element(theirSlot).toVar();
       const at = turn(world.plateRotation(rest.w), restPosition(rest)).toVar();
-      const land = one(elevationOf(rest, crust, tag).greaterThan(0)).toVar();
+      // Land, for the purposes of who can go under whom: continent,
+      // drowned or dry; anything that stands above the sea (or would, were
+      // it not being bent down into a trench); and any pile of volcanic
+      // rock some 3 km thick, an island arc or an ocean plateau. All are
+      // too thick and light to sink.
+      const land = one(
+        isContinent(crust)
+          .or(elevationOf(rest, crust, tag).add(trenchBend(tag.x, crust.y)).greaterThan(0))
+          .or(tag.w.greaterThan(TOO_THICK_TO_SINK)),
+      ).toVar();
       seenAt.assign(at);
       seenPlate.assign(rest.w);
       seenLand.assign(land);
+      seenContinent.assign(one(isContinent(crust)));
       const offset = at.sub(center).toVar();
       const gap = dot(offset, offset).toVar();
       If(rest.w.notEqual(home), () => {
@@ -134,7 +168,7 @@ export function findArrivals(
         // is decided for a whole plate at a time (`plates/buoyancy.ts`):
         // decided cell by cell, the two would interleave and shred each
         // other.
-        const continent = isContinent(crust);
+        const continent = land.greaterThan(0.5);
         const lift = one(continent)
           .mul(4194304)
           .add(one(continent.and(rest.w.equal(home))).mul(2097152))
@@ -183,8 +217,8 @@ export function findArrivals(
     });
   };
 
-  consider(slot);
-  world.forEachNeighbour(cell, consider);
+  consider(slot, 0);
+  world.forEachNeighbour(cell, (theirSlot, k) => consider(theirSlot, k + 1));
 
   return {
     found,
