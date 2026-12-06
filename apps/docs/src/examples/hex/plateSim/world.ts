@@ -73,10 +73,6 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
   const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
-  // Which plate each cell's parcel is to be handed to, when pieces come adrift (`plates/pieces.ts`).
-  const captureData = new Float32Array(slotCount);
-  const captureAttribute = new StorageBufferAttribute(captureData, 1);
-  const captureNode = storage(captureAttribute, "float", slotCount).toReadOnly();
   const repayByPlate = uniformArray(
     Array.from({ length: PLATE_SIM_MAX_PLATES }, () => 0),
     "float",
@@ -143,12 +139,6 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     crust,
     tag,
     plates: { data: plateData, attribute: plateAttribute },
-    capture: {
-      data: captureData,
-      attribute: captureAttribute,
-      node: captureNode,
-      neighbours: null as Int32Array | null,
-    },
     counters: { data: counterData, attribute: counterAttribute, node: counters },
     hotspots: { data: hotspotData, attribute: hotspotAttribute, node: hotspots },
 

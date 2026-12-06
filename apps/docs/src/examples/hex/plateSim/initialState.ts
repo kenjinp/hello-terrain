@@ -135,8 +135,6 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   }
   clock.nextSplit = 60 + dice.next() * 80;
   clock.nextTidy = 0;
-  clock.tidyMs = 0;
-  clock.tidies = 0;
   clock.nextTurn = 30 + dice.next() * 40;
 
   world.rest.attributes[0].needsUpdate = true;

@@ -258,7 +258,7 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           const acc = planet.status().accounts;
           const pc = (v: number) => ((100 * v) / rock0).toFixed(1);
           say(
-            `        of the starting rock: crust ${pc(crustSum)}%, sediment on continents ${pc(landSed)}%, on sea floor ${pc(seaSed)}%, volcanic ${pc(volc)}%; accounts: collisions ${pc(acc.crust)}%, rivers ${pc(acc.rivers)}%, arcs ${pc(acc.arcs)}%; looking for stray pieces: ${planet.status().tidy.times} times, ${(planet.status().tidy.ms / Math.max(planet.status().tidy.times, 1)).toFixed(0)} ms each`,
+            `        of the starting rock: crust ${pc(crustSum)}%, sediment on continents ${pc(landSed)}%, on sea floor ${pc(seaSed)}%, volcanic ${pc(volc)}%; accounts: collisions ${pc(acc.crust)}%, rivers ${pc(acc.rivers)}%, arcs ${pc(acc.arcs)}%`,
           );
         }
         if (T + EVERY > END) {

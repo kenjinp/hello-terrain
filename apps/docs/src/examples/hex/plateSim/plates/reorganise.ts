@@ -1,9 +1,9 @@
-import { captureStrayPieces } from "./pieces";
 import { settleArcs } from "./arcs";
 import { settleRivers } from "./rivers";
 import { rankPlates } from "./buoyancy";
 import type { WebGPURenderer } from "three/webgpu";
 import type { Clock, Dice, Plate } from "../types";
+import type { CapturePieces } from "../systems/capturePieces";
 import type { World } from "../world";
 import { takeCensus } from "./census";
 import { type ForceTuning, balanceForces } from "./forces";
@@ -20,11 +20,14 @@ import { buildStrain, riftStrainedPlate } from "./rifting";
  * strain builds, and a plate strained past its limit rifts. Meant to be
  * called a few times a second, one call at a time.
  */
+/** How often pieces of plate adrift are looked for, in million years. */
+const WELD_MYR = 20;
+
 export async function reorganisePlates(
   world: World,
   renderer: WebGPURenderer,
   splitPass: unknown,
-  capturePass: unknown,
+  pieces: CapturePieces,
   plates: Plate[],
   clock: Clock,
   dice: Dice,
@@ -51,6 +54,10 @@ export async function reorganisePlates(
   }
   rankPlates(plates);
   uploadPlates(world, plates);
-  // After the upload: the capture pass needs each plate's rotation as it now is.
-  await captureStrayPieces(world, renderer, capturePass, clock);
+  // Pieces adrift join the plate around them (`systems/capturePieces.ts`).
+  // After the upload: that pass needs each plate's rotation as it now is.
+  if (clock.time >= clock.nextTidy) {
+    clock.nextTidy = clock.time + WELD_MYR;
+    pieces.run(renderer);
+  }
 }
