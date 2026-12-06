@@ -1242,3 +1242,100 @@ The five-cell quartic stencil retains hotspot6/2/1; island height rises −470�
 This candidate adds one preparation pass and expands the existing source buffer by16,810,000bytes at level9. It uploads only the plate/plume prefix, leaving GPU correction capacities resident. Preparation uses4storage bindings and movement/aging retain8. Level6 uniform-column execution passes (maximum inventory error1.2721e-8, variation2.2056e-5). Additional pass/memory and final level9 timing are mandatory selection criteria, not hidden costs. Evidence: `fct-check.py`, `fct-uniform-level-6.json`, frozen `harness-fct.js`; it is not in the selected implementation.
 
 The combined preservation checkpoint subsequently finishes at23/2/2: collision11/0, transform5/2/1 and erosion7/0/1. Erosion retains42.9% height,1.57× width,100% rock,45.5% west sediment,98.5% delivery to sea and48-km root. Evidence: completed `progress-preserve-level-8.json`. The selected-source weathering invariant also reproduces its2.5022e-7 error and passes (`selected-weathering-level-6.json`, frozen `harness-progress-v3.js`).
+
+
+## Combined ownership preservation and slower-spreading comparison
+
+Frozen `progress-v2` includes home preservation, basin spill, breakup thermal age and the shared slab geometry, before conservative volcanic weathering. Its collision/transform/accretion run finishes with the following results. Collision retains all eleven passing checks; transform height/area and accretion remain open. Evidence: `progress-v2-preserve-level-8.json`. Durations overlap other correctness jobs on SwiftShader and are not performance benchmarks.
+
+### collision: 11 pass / 0 fail / 0 deferred
+
+860.36 s; 649 steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor left between the continents | 0 km | at most 44 km | pass |
+| Joins between the two plates across the belt | 1 | 1 to 1 | pass |
+| Continental crust kept, whole planet | 97.0% | 97.0% to 103.0% | pass |
+| Crust kept on the line across the bench | 97.2% | 92.0% to 108.0% | pass |
+| Height of the belt (averaged along it) | 5,670 m | 4,000 m to 6,000 m | pass |
+| Highest single point | 5,860 m | at most 9,000 m | pass |
+| Width of the belt above 2,000 m | 970 km | 300 km to 1500 km | pass |
+| Thickest crust under the belt | 72 km | 55 km to 80 km | pass |
+| The interiors, 1,500 km and more from the join, stay low | 70 m | at most 800 m | pass |
+| The plates slow once the continents meet (closing speed against the start) | 10.8% | at most 60.0% | pass |
+| Sediment shed from the belt, thickest pile | 3,290 m | at least 1,000 m | pass |
+
+### transform: 5 pass / 2 fail / 1 deferred
+
+550.25 s; 487 steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The two halves are out of line by | 1500 km | 1350 km to 1650 km | pass |
+| Area of continent kept | 102.3% | 98.0% to 102.0% | fail |
+| Continental crust kept | 98.8% | 98.0% to 102.0% | pass |
+| Highest ground within 300 km of the fault | 3,320 m | at most 1,200 m | fail |
+| Sea let in along the fault | 0.0% | at most 5.0% | pass |
+| The fault strays from its line by | 36 km | at most 44 km | pass |
+| Volcanic rock made, thickest | 0 m | at most 50 m | pass |
+| Basins and ranges where the fault bends | not measurable | A fault here is the edge between cells; it has no bends of its own to pull apart or press together | deferred |
+
+### accretion: 3 pass / 3 fail / 0 deferred
+
+455.51 s; 405 steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Island rock that ends up on the continent's plate, as volcanic rock or new crust | -15.9% | 50.0% to 110.0% | fail |
+| Island rock still riding the sinking plate | 0.0% | at most 10.0% | pass |
+| The continent's plate has grown seaward by | 11 km | 50 km to 400 km | fail |
+| The sea floor behind carries on going under (share of what was swallowed) | 86.8% | 85.0% to 110.0% | pass |
+| The continent loses no crust of its own | 99.1% | at least 98.0% | pass |
+| In time the welded islands count as continent (crust under them) | none | at least 15 km | fail |
+
+Reducing gravitational spreading from12000 to4000 km²/Myr and using shortening0.2 retains collision11/0. Andes is10/3: height3810m passes, root49km misses50km, consumption83.8% misses85%, shelf0km remains absent. Compared with shortening0.3, area recovers to97.6% but root loses its pass. This calibration is not selected; defaults remain unchanged. Evidence: `collapse-4000-shortening-20-level-8.json` (690steps each; Andes780.94s, collision868.85s).
+
+## Drowned arc retention experiment
+
+A task-only candidate retains incoming volcanic cover when its combined solid column exceeds the existing buoyancy threshold, independently of whether water covers it. Coastal conversion then transfers existing rock under compression. The candidate improves accretion to4/2: island retention21.3% still misses50%; lower-plate remainder0.1%, seaward growth55km, ocean consumption96.4% and continental retention100.8% pass; the reported welded root5km still fails15km. It is not selected pending preservation and diagnosis. Evidence: `buried-accretion-level-8.json`,494.60s/405steps.
+
+The fixture's root measurement selects the waterward fringe ending one cell before the first majority-continental profile sample. That is not a direct measurement of the welded islands. For this run the measured interval ends near−985.5km, where mean root is5.15km; the first majority-continental sample at−941.4km has21.82km. This potential measurement mismatch is recorded, not treated as a pass, and the target/check is unchanged. Drowned relief is not universally unsinkable: [subduction experiments](https://doi.org/10.1029/2012JB009316) distinguish arc/plateau behavior by structure and rheology; they do not validate this simplified column threshold.
+
+## Transform compression probes
+
+Selected weathering source at level7 yields transform5/2/1: height3000m and area102.8% fail, all other modelled checks pass. Disabling extension alone gives3010m and102.4%, disproving extension as the main height cause. A shared vertex stream-function candidate for classified sliding contacts lowers the peak to2690m, but area102.5% still fails; it is not selected. The boundary classifier uses a fixed300-km physical radius and the original10% normal/relative-speed criterion. Its uniform-column invariant passes with no extra storage bindings; a wider-radius classification probe is pending. Evidence: `transform-probe-level-7.json`, `transform-no-extension-level-7.json`, `transform-flux-level-7.json`, `transform-flux-uniform-level-6.json`.
+
+The highest cells in the shared-flux probe still carry compressive/rift metadata rather than the candidate's sliding marker. This motivates checking contact-direction estimation before changing compression physics or thresholds. No transform target has been relaxed.
+
+## Flux-corrected volcanic transport: spherical measurements
+
+The bounded seven-cell candidate retains40.90% of the rotating Gaussian's peak after40Myr at level8, versus29.5% selected and37.98% quartic. Width grows55.00→85.14km, centroid error21.74km, relative mass error−2.10e−7, with nonnegative columns. It takes585.29s/640steps under overlapping load. The hotspot run remains6/2/1: continuous length463km and island−140m still fail, while track103.2%, five separate volcanoes, width176km, eruption reach348km, old/young pile69.6% and no distant islands pass. This is insufficient to select its additional pass and16.81MB at level9; sharp-pile, accretion and isolated cost checks remain pending. Evidence: `fct-peak-level-8.json`, `fct-features-level-8.json`.
+
+A full level8 checkpoint of selected source19b9a58 (conservative weathering included) is now running. It is an intermediate combined-physics comparison, not final delivery validation. Remaining physical mismatches, level8/9 agreement, final level9 timing, no-mistakes and publication are still outstanding.
+
+
+## Accretion measurement correction: advect the original edge
+
+The original `shore` was the first currently continental profile sample, but it was labelled “old edge”. Measuring the welded root only from the trench to one cell *before* that sample excludes the new continent itself. Growth then measured the underwater fringe rather than added territory. The corrected material edge is the known upper-plate translation: −35km/Myr ×25Myr =−875km. Both measurements now use that original edge; root sampling excludes one cell next to it so the old continent's root cannot supply the result. The50–400km growth and≥15km root targets are unchanged. Two regression cases cover a welded strip and exclusion of a pre-existing root. Docs tests8/8, typecheck and focused lint pass.
+
+Retrospective evaluation uses saved profiles, without rerunning or altering physical state. Original result files/tables remain intact. Baseline and the isolated pre/post-conservation runs still fail both checks. The earlier F/F-weathering apparent growth passes are exposed as failures; the buried-arc candidate gains a measured root pass and becomes5/1, still failing retained island rock21.3% against50%. Evidence: `accretion-measurement-review.json`.
+
+| Saved level8 run | Corrected growth km | Corrected root km | Growth/root |
+|---|---:|---:|---|
+| after-conservation-level-8.json | -209 | none | fail/fail |
+| baseline-level-8.json | -11 | none | fail/fail |
+| before-conservation-level-8.json | 33 | none | fail/fail |
+| buried-accretion-level-8.json | 122 | 28.81 | pass/pass |
+| f-fixed-level-8.json | -11 | none | fail/fail |
+| f-wear-level-8.json | -11 | none | fail/fail |
+| origin-fixed-level-8.json | -11 | none | fail/fail |
+| progress-v2-preserve-level-8.json | -11 | none | fail/fail |
+
+The current combined-weathering full checkpoint was frozen before this measurement correction. Its saved accretion profile must be evaluated with the corrected measurement as well; future frozen bundles use current scenario measurements. No already-running bundle was replaced.
+
+## Spill and sliding-contact follow-up
+
+The isolated basin-spill planet7 run improves5/7 to6/6: land above3000m becomes4.9% (passes), highest point drops13210→4730m (now below the6000–9500m range). Land19.8%, continent27.1%, sea4950m, shallow sea2.6% and median speed1.8cm/yr still fail. Mean land710m, bimodality7%, drowned margins27.4%, rock96.1% and11plates pass. This confirms removal of the deposit spike, not completion of global targets. Evidence: `spill-planet-level-7.json`,1747.68s/1600steps under overlapping load.
+
+Expanding sliding-contact normal estimation to600km yields transform6/1/1 at level7: maximum310m fixes the3000m compression artifact, crust99.0% and the other five modelled checks pass; area102.4% still misses102%. The dense estimator is not selected because its samples grow with resolution. A fixed128-sample, two-ring600km estimator is under test before level8 preservation and level9 cost. An explicitly diagnostic all-sliding interface control isolates flux accuracy; it is not eligible as production physics or feature-completion evidence. Evidence: `transform-flux-600-level-7.json`,312.92s/240steps.
