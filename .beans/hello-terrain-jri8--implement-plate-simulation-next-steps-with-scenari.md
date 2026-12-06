@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T15:47:44Z
+updated_at: 2026-12-06T16:06:40Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -222,3 +222,5 @@ Shared per-world shader geometry preserves every all-slot center/canonical/neigh
 Isolated finite-cell membrane energy products pass200 GPU cases against independent80-point cap quadrature: basal3.90e-7/membrane2.49e-7 normalizederror, positive self energies, exactrepeat. Factored coupled weak mode atL9 retains6.06e-12 with2.39e-8relative error, no damping floor. Eight-pass200-sample fixture costs19.08–30.37ms per128 evaluations; not live assembly/frame cost. No live pass/storage; typecheck/lintpass and equations/hashes recorded. Next mechanics work is coupled force assembly/solve and conservative deformation/localization before physical fracture can replace the CPU bridge. Feature targets and final rendered pacing/validation remain open.
 
 Isolated signed64 fixed-point/paired publication passes22 independent BigInt GPU cases: exact words, invalid-input exclusion, rounding boundaries, carries/cancellation and repeat; decoded error0. Synthetic32cycles median1.49504msGPU, <=2bindings, no live pass/storage change. Independent L9 one-cell matrix witness shows float32 soft-mode stiffness8.09times too large; paired entries preserve it. Typecheck/lint pass, hashes recorded. Coupled force matrix/solve, conservative deformation/localization/fracture and all physical/pacing/final gates remain open.
+
+Coupled8-mode GPU equilibrium passes19 analytic/manufactured/finite-cap/lifecycle groups, original14torque and22accumulator checks retained. Paired block LDL/PCG, internal1e-10 and independent1e-6 original-residual/correction gates,4096iteration failure limit. Strong-contact amplitude error0.2423%→3.76e-11;L9 onecell error9.88e-7.48plates/384modes converge87iterations, two128tick solves52.41–53.45msGPU, worstbatch.893ms;40,384Bscratch,<=3bindings. Rejected shader-loop/symmetry/stopping variants documented;typecheck/lintpass. No live force integration: matrix/load assembly, deformation/localization/rupture, feature targets and final interactive pacing remain open.

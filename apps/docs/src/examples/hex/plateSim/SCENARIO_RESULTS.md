@@ -4106,3 +4106,57 @@ remain open; no full-suite claim is attached to these isolated helpers.
 | `harness-gpu-wide-float.js.map` | `8174e5df6fc71a22d24b4db6d4311cc7f5fcedd037a870f9110b9f8f384f085a` |
 | `membrane-conditioning.py` | `76d14b3c20adb04b37ac51c7d6b72ff7ae5d7d8538f7fef0f254bb050aa0d630` |
 | `membrane-conditioning.json` | `a3a7a9c5762509fe07c25bc079e2f30981e17345934b2f7e962d8d510a238dd6` |
+
+
+## Coupled eight-mode GPU solver
+
+Frozen `gpu-membrane-balance-final`, `runMembraneBalanceCheck`, Chrome158/RTX4090:
+all19 groups pass. They cover full-sphere analytic motion, fourL8/L9 finite-cap
+weak-mode systems, manufactured symmetric inter-plate dissipation, eight-decade
+basal contrast,1e-10/1e10 equation scaling,384 coupled modes, zero load, invalid
+matrices/loads, publication gates and exact repeated resets. The manufactured
+contact directions test algebra; they are not physical spherical-edge assembly.
+
+The one-cellL9 low-viscosity solution has9.88e-7 relative amplitude error and
+1.09e-9 reported original residual. Contact strengths5/1000/1e6 converge in5/7/8
+iterations, with amplitude errors2.41e-10/3.76e-11/3.47e-8. The48-plate system
+converges in87 iterations, amplitude error8.57e-11 and original residual5.71e-12.
+All failed and incomplete solves preserve the publication sentinel. The additional
+nonzero1e-25 load explicitly fails its underflowed squared-norm range check.
+Original torque balance14groups and exact accumulation22cases also still pass.
+Final typecheck and focused lint pass. The final source differs from the frozen
+bundle only by explanatory solver comments.
+
+Three final samples each run two complete48-plate solves with128 fixed ticks
+per solve (including idle tails):52.413440/53.448704/53.297152msGPU,
+4.3/4.0/4.1msCPU submission,60.4/60.6/58.8ms queue completion. Maximum iteration
+batch times are0.728064/0.892928/0.730112ms. These do not include force assembly,
+material evolution or rendering and cannot establish final interactive performance.
+Solver scratch is40,384B, dense input1,182,720B, maximum bindings3. No live pass
+or storage changes; physical feature results remain73/32/4 with all existing
+mismatches and final pacing gates still open.
+
+Rejected development results are retained. The first generated shader shadowed
+nested loop counters, producing `i<=i` and a device timeout; explicit distinct
+shader counter names corrected it. The task-only hardware browser session was
+restarted and the NVIDIA nonfallback adapter verified. The next run correctly
+rejected low-word asymmetry in the independently filled fixture triangles;
+mirroring each constructed entry fixed the fixture without relaxing symmetry.
+A1e-6 recursive stopping threshold then accepted the strong-contact case with
+0.2423% amplitude error. Adding only the block-preconditioned correction check
+reduced that to0.01031%, still failing. The retained1e-10 recursive target and
+independent original residual/correction checks remove that failure. Residuals
+are normalized before squaring to avoid unit-dependent underflow in verification.
+The original1e-6 validation and all amplitude thresholds remain intact.
+
+| Coupled solver evidence | SHA-256 |
+|---|---|
+| `hardware-membrane-balance-failure-level-0.json` | `33c53b06a6a87d15c2fc35f89c21d10b55fa3d7d1afaae6d5e9199285cd19f26` |
+| `hardware-membrane-balance-loops-level-0.json` | `4b3d4f98a68ed2a2e1ed1a804b599e5d6525641cedf91ca3b0b867e3f48552a6` |
+| `hardware-membrane-balance-symmetric-level-0.json` | `a3fc9e86d7d559eead033285f7717cfb8f20ecd703a2999ec7ac49433fd945a9` |
+| `hardware-membrane-balance-correction-level-0.json` | `0aa4371b9c924ae91f9d34f693d943898f924eef34ee5e33870813a13c434f97` |
+| `hardware-membrane-balance-refined-level-0.json` | `901d2e6614f73838dfeb8a3307008b96b83ae9e400ae78d5c7cdf770a73588a4` |
+| `hardware-membrane-balance-final-level-0.json` | `fcf795e0f30974591e9fff95232db4531d2cfe2d815b985746fc7c9713dae508` |
+| `hardware-membrane-balance-wide-preservation-level-0.json` | `91455321eee987777aa17a5d6d6371bc9790ddf1184219d94d09e355a3c62b68` |
+| `hardware-membrane-balance-torque-preservation-level-0.json` | `ace8ee88a189602513cb499ef4f243f4b43b9cabfb1855d9085c1c44320b8389` |
+| `harness-gpu-membrane-balance-final.js.map` | `bee16cbe4b24d03116e2cb28f5c4fa19818932e573c72e89006ed83531758334` |
