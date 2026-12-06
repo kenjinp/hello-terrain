@@ -153,3 +153,11 @@ maintains buffer parity and gates on river completion; compensated time error is
 at most4.66e-10Myr in the fixtures. State plus indirect records use124bytes.
 Shared source-buffer integration, actual river completion, physical-time plate
 balance/topology and removal of both host backlog clamps remain required.
+
+
+`systems/treeFlowResponses.ts` adds fixed-policy rational subtree evaluation for
+nonlinear sediment transport. Six hardware fixtures and spherical L7/8/9 local
+recurrence checks pass; L9 uses11rounds,2.739msGPU and100,860,024bytes. A separate
+CPU reference with temporary smoothing and an exact final unsmoothed check passes
+five analytical cases and1000randombranchingforests. GPU nonlinear convergence,
+line search, physical/marker application and marine behavior are still required.
