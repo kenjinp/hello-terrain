@@ -434,12 +434,15 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     collectStatus,
   ];
   return {
+    initializationPasses,
+    stepPasses,
     bytes: count * 176 + 16 + responses.bytes + reduction.bytes,
     attribute: current.attribute,
     controlAttribute: control.attribute,
     statusAttribute,
     field: (slot: Node) => current.node.element(slot).xy.add(current.node.element(slot).zw),
     complete: completedStatus.element(0).equal(0).and(completedStatus.element(1).equal(0)),
+    failed: completedStatus.element(1).greaterThan(0),
     initialize(renderer: WebGPURenderer) {
       renderer.compute(initializationPasses as never);
     },

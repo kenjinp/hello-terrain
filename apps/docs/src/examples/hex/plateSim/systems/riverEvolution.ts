@@ -13,6 +13,7 @@ import {
 import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
 import { erodeRockColumns, sedimentLoadedElevation } from "../behaviours/rockColumns";
 import { streamPowerWeight } from "../behaviours/streamPower";
+import { createComputeGate } from "./computeGate";
 import { createDrainageArea, DRAINAGE_OUTLET } from "./drainageArea";
 import { createDrainageRoutes } from "./drainageRoutes";
 import { createImplicitSediment } from "./implicitSediment";
@@ -32,14 +33,17 @@ export type RiverEvolutionInputs = {
   neighbours: (slot: Node, visit: (near: Node, distanceKm: Node) => void) => void;
   /** Changes material components only; coordinate/age/origin metadata stays intact. */
   write: (slot: Node, columns: Node, markers: Node) => void;
+  /** Optional GPU clock request. A new sequence starts once the previous solve completes. */
+  request?: { active: Node; sequence: Node; interval: Node; rate: Node };
 };
 
 /**
  * Compose the tested GPU routing/incision/material/capacity/mixing builders.
  * All material decisions and evolution execute on GPU; inputs stay immutable
- * until a completed solve is applied. This first composition still observes
- * convergence between fixed command batches. The runtime stage controller must
- * replace that host observation loop before GPU-only scheduling is complete.
+ * until a completed solve is applied. Every tick submits the same command list.
+ * GPU stage gates select initialization, routing, incision, capacity iteration,
+ * positive transfer and final application without convergence readbacks.
+ * A partial solve persists across ticks; extra ticks after completion are inert.
  *
  * Ocean outlets retain the delivered sediment in this operation. Subsequent
  * marine transport is a separate physical system, not an instantaneous basin
@@ -48,8 +52,54 @@ export type RiverEvolutionInputs = {
  */
 export function createRiverEvolution(inputs: RiverEvolutionInputs) {
   const { count } = inputs;
-  const years = uniform(1),
-    erodibility = uniform(1);
+  const requested = {
+    active: uniform(false),
+    sequence: uniform(0),
+    interval: uniform(1),
+    rate: uniform(1),
+  };
+  const request = inputs.request ?? requested;
+  // (phase, sequence, capacity steps, error), (interval, rate, route rounds, carry rounds).
+  // 0idle,1prepare,2route,3incise,4capacity,5prepare transfer,6transfer,7apply,8done,9error.
+  const controlAttribute = new StorageBufferAttribute(new Float32Array(8), 4);
+  const control = storage(controlAttribute, "vec4", 2);
+  const state = () => control.element(uint(0)),
+    parameters = () => control.element(uint(1));
+  const phase = () => state().x;
+  const years = parameters().x,
+    erodibility = parameters().y;
+  const gate = createComputeGate();
+  const start = Fn(() => {
+    If(
+      request.active
+        .and(request.sequence.notEqual(state().y))
+        .and(phase().equal(0).or(phase().equal(8))),
+      () => {
+        state().assign(vec4(1, request.sequence, 0, 0));
+        parameters().assign(vec4(request.interval, request.rate, 0, 0));
+        If(request.interval.lessThan(0).or(request.rate.lessThan(0)), () => {
+          phase().assign(9);
+          state().w.assign(1);
+        });
+      },
+    );
+  })()
+    .compute(1)
+    .setName("plateSimRiverStart");
+  const reset = Fn(() => {
+    state().assign(vec4(0));
+    parameters().assign(vec4(0));
+  })()
+    .compute(1)
+    .setName("plateSimRiverReset");
+  const advance = (from: number, to: number) =>
+    Fn(() => {
+      If(phase().equal(from), () => {
+        phase().assign(to);
+      });
+    })()
+      .compute(1)
+      .setName(`plateSimRiverStage${from}to${to}`);
   // Rows per slot: original C/S/V/h; bare/available S/k/receiver;
   // retained C/V/marked C/marked V; marked sediment/0/0/valid.
   const attribute = new StorageBufferAttribute(new Float32Array(count * 16), 4);
@@ -72,6 +122,7 @@ export function createRiverEvolution(inputs: RiverEvolutionInputs) {
     .setName("plateSimRiverPrepareColumns");
   const routes = createDrainageRoutes({
     count,
+    enabled: phase().equal(2),
     height: (slot) => row(slot, 0).w,
     outlet: (slot) => valid(slot).not().or(row(slot, 0).w.lessThanEqual(0)),
     neighbours: inputs.neighbours,
@@ -143,8 +194,12 @@ export function createRiverEvolution(inputs: RiverEvolutionInputs) {
   });
   const transfer = createSedimentTransfer({
     ...material,
+    enabled: phase().equal(6),
     markedSolidKm: (slot) => row(slot, 3).x,
-    requestedFlowKm: (slot) => capacity.field(slot).y,
+    // Exact zero capacity has no flux, including residual-scale Newton noise.
+    // The positive mixer still conserves all material when requests are finite.
+    requestedFlowKm: (slot) =>
+      select(row(slot, 1).z.greaterThan(0), capacity.field(slot).y, float(0)),
   });
   const prepareResult = Fn(() => {
     const slot = uint(instanceIndex);
@@ -165,67 +220,116 @@ export function createRiverEvolution(inputs: RiverEvolutionInputs) {
   })()
     .compute(count)
     .setName("plateSimRiverApplyColumns");
+  const afterRoutes = Fn(() => {
+    If(phase().equal(2), () => {
+      parameters().z.assign(float(routes.iterations));
+      If(routes.ready, () => {
+        phase().assign(3);
+      }).ElseIf(routes.iterations.greaterThan(uint(count)), () => {
+        phase().assign(9);
+        state().w.assign(2);
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimRiverAfterRoutes");
+  const afterCapacity = Fn(() => {
+    If(phase().equal(4), () => {
+      state().z.addAssign(1);
+      If(capacity.failed, () => {
+        phase().assign(9);
+        state().w.assign(3);
+      })
+        .ElseIf(capacity.complete, () => {
+          phase().assign(5);
+        })
+        .ElseIf(state().z.greaterThanEqual(4096), () => {
+          phase().assign(9);
+          state().w.assign(4);
+        });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimRiverAfterCapacity");
+  const afterTransfer = Fn(() => {
+    If(phase().equal(6), () => {
+      parameters().w.assign(float(transfer.iterations));
+      If(transfer.ready, () => {
+        phase().assign(7);
+      }).ElseIf(transfer.iterations.greaterThan(uint(count + 1)), () => {
+        phase().assign(9);
+        state().w.assign(5);
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimRiverAfterTransfer");
+  const afterPrepare = advance(1, 2),
+    afterIncision = advance(3, 4),
+    afterTransferPrepare = advance(5, 6),
+    afterApply = advance(7, 8);
+  const passes = [
+    start,
+    ...gate.group(
+      phase().equal(1),
+      [prepare, ...routes.initializationPasses],
+      "plateSimRiverPrepareGate",
+    ),
+    afterPrepare,
+    ...routes.iterationPasses,
+    ...routes.iterationPasses,
+    afterRoutes,
+    ...gate.group(
+      phase().equal(3),
+      [...area.passes, ...incision.passes, convert, ...capacity.initializationPasses],
+      "plateSimRiverIncisionGate",
+    ),
+    afterIncision,
+    ...gate.group(phase().equal(4), capacity.stepPasses, "plateSimRiverCapacityGate"),
+    afterCapacity,
+    ...gate.group(phase().equal(5), transfer.initializationPasses, "plateSimRiverTransferGate"),
+    afterTransferPrepare,
+    ...transfer.iterationPasses,
+    ...transfer.iterationPasses,
+    afterTransfer,
+    ...gate.group(phase().equal(7), [prepareResult, apply], "plateSimRiverApplyGate"),
+    afterApply,
+  ];
   return {
+    passes,
+    controlAttribute,
+    statusAttribute: capacity.statusAttribute,
+    diagnosticAttributes: {
+      input: attribute,
+      solution: capacity.attribute,
+      basins: capacity.controlAttribute,
+    },
+    complete: phase().equal(8),
+    failed: phase().equal(9),
     bytes:
       attribute.array.byteLength +
+      controlAttribute.array.byteLength +
+      gate.bytes +
       routes.bytes +
       area.bytes +
       incision.bytes +
       capacity.bytes +
       transfer.bytes,
-    async run(
-      renderer: WebGPURenderer,
-      interval: number,
-      rate: number,
-      current: () => boolean = () => true,
-    ) {
-      years.value = interval;
-      erodibility.value = rate;
-      renderer.compute(prepare as never);
-      routes.initialize(renderer);
-      let routeControl = new Uint32Array([1, 0]);
-      for (let step = 0; step < count + 16 && routeControl[0] > 0; step += 16) {
-        for (let i = 0; i < 16; i++) routes.step(renderer);
-        routeControl = new Uint32Array(await renderer.getArrayBufferAsync(routes.controlAttribute));
-        if (!current()) return undefined;
-      }
-      if (routeControl[0] !== 0)
-        throw new Error("GPU river routing exceeded its finite graph convergence bound");
-      area.run(renderer);
-      incision.run(renderer);
-      renderer.compute(convert as never);
-      capacity.initialize(renderer);
-      let status = new Uint32Array([1, 0, 0, 0]),
-        scheduledSteps = 0;
-      while (status[0] > 0 && status[1] === 0 && scheduledSteps < 4096) {
-        for (let i = 0; i < 16; i++) capacity.step(renderer);
-        scheduledSteps += 16;
-        status = new Uint32Array(await renderer.getArrayBufferAsync(capacity.statusAttribute));
-        if (!current()) return undefined;
-      }
-      if (status[0] !== 0 || status[1] !== 0)
-        throw new Error(`GPU sediment capacity incomplete/error: ${Array.from(status).join(",")}`);
-      transfer.solve(renderer);
-      let transferControl = new Uint32Array(
-        await renderer.getArrayBufferAsync(transfer.controlAttribute),
-      );
-      if (!current()) return undefined;
-      for (let batch = 0; transferControl[0] > 0 && batch < 64; batch++) {
-        for (let i = 0; i < 16; i++) transfer.step(renderer);
-        transferControl = new Uint32Array(
-          await renderer.getArrayBufferAsync(transfer.controlAttribute),
-        );
-        if (!current()) return undefined;
-      }
-      if (transferControl[0] !== 0) throw new Error("GPU sediment transfer incomplete");
-      renderer.compute(prepareResult as never);
-      renderer.compute(apply as never);
-      return {
-        routingIterations: routeControl[1],
-        scheduledSteps,
-        status: Array.from(status),
-        transferRounds: transferControl[1],
-      };
+    request(interval: number, rate: number) {
+      if (inputs.request) throw new Error("River requests belong to the supplied GPU clock");
+      if (!Number.isFinite(interval) || interval < 0 || !Number.isFinite(rate) || rate < 0)
+        throw new Error("River interval and erodibility must be finite and nonnegative");
+      requested.active.value = true;
+      requested.sequence.value += 1;
+      requested.interval.value = interval;
+      requested.rate.value = rate;
+    },
+    tick(renderer: WebGPURenderer, batches = 1) {
+      for (let batch = 0; batch < batches; batch++) renderer.compute(passes as never);
+    },
+    reset(renderer: WebGPURenderer) {
+      requested.active.value = false;
+      renderer.compute(reset as never);
     },
     dispose() {
       routes.dispose();
@@ -233,7 +337,23 @@ export function createRiverEvolution(inputs: RiverEvolutionInputs) {
       incision.dispose();
       capacity.dispose();
       transfer.dispose();
-      for (const pass of [prepare, convert, prepareResult, apply]) pass.dispose();
+      gate.dispose();
+      for (const pass of [
+        start,
+        reset,
+        prepare,
+        convert,
+        prepareResult,
+        apply,
+        afterPrepare,
+        afterRoutes,
+        afterIncision,
+        afterCapacity,
+        afterTransferPrepare,
+        afterTransfer,
+        afterApply,
+      ])
+        pass.dispose();
     },
   };
 }

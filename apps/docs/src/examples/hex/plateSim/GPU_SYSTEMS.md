@@ -79,8 +79,12 @@ river readbacks are still advancement dependencies, explicitly pending removal.
 
 ## Tested GPU river components
 
-These builders are not yet wired into live river evolution. Each owns instance
-state; their immutable input/output contracts permit isolated deterministic tests.
+These builders compose in `riverEvolution`, whose GPU stage controller owns
+requests, convergence, errors and final application without host polling. Six
+material/lifecycle fixtures and coupled clock barriers pass. It is not yet wired
+into live river evolution: the large mixed-cover spherical basin is too slow at
+level 7 and fails budget/line-search gates at levels 8/9. Each builder owns instance
+state; immutable input/output contracts permit isolated deterministic tests.
 
 | Builder | Contract / algorithm | Hardware evidence |
 |---|---|---|
@@ -93,7 +97,7 @@ state; their immutable input/output contracts permit isolated deterministic test
 | `treeCarry`, `sedimentTransfer` | Positive fractional bulk/solid-marker mixing on receiver forests, paired affine coefficient products. | Seven carry cases; all nonlinear/material cases nonnegative and conservative. |
 | `treeLinearSolve` | Grounded-tree Schur elimination; incomplete/singular solves remain gated. | Nine fixtures and real spherical levels 7/8/9 manufactured solutions; not currently needed by the selected nonlinear request solver. |
 
-Latest isolated spherical transport benchmark: level 9 roughly 350 ms GPU and 7 ms
+Latest isolated spherical transport benchmark: level 9 roughly 341 ms GPU and 7 ms
 instrumented submission for 256 scheduled outer steps; nonlinear scratch
 319,390,032 B plus transfer 67,240,020 B before reuse. This is not an interactive
 performance result. Routing, incision and marine redistribution are outside that
@@ -109,7 +113,8 @@ produce land response 1/3 and marine response 11/23, continuous across emergence
 The density source and explicit differences from that source are recorded in
 SCENARIO_RESULTS. Fixed porosity/saturation and rigid volcanic support are
 approximations; compaction, porewater evolution and volcanic flexure are omitted.
-Six conversion and six loading fixtures pass. All live transfers, elevation,
+Six conversion, six loading and seven water-loaded basement fixtures pass.
+Zero removal preserves markers exactly; full removal leaves zero markers. All live transfers, elevation,
 initial conditions, measurements and markers must adopt consistent units before
 this model can replace the live river material conversion.
 

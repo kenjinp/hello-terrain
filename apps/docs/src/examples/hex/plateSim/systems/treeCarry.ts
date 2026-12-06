@@ -23,6 +23,8 @@ import {
 
 export type TreeCarryInputs = {
   count: number;
+  /** Optional GPU stage gate; inactive iterations preserve convergence state. */
+  enabled?: Node;
   /** Four nonnegative conserved amounts initially present at this node. */
   load: (slot: Node) => Node;
   /** Fraction carried downstream, bounded to [0,1]. Outlets must supply zero. */
@@ -98,7 +100,8 @@ export function createTreeCarry(inputs: TreeCarryInputs) {
     .compute(count, [64])
     .setName("plateSimTreeCarryInitialize");
   const prepare = Fn(() => {
-    const active = atomicLoad(control.element(0)).greaterThan(0);
+    const pending = atomicLoad(control.element(0)).greaterThan(0);
+    const active = inputs.enabled ? pending.and(inputs.enabled) : pending;
     indirect.element(0).assign(select(active, uint(Math.ceil(count / 64)), uint(0)));
     If(active, () => {
       atomicStore(control.element(0), uint(0));
@@ -166,6 +169,9 @@ export function createTreeCarry(inputs: TreeCarryInputs) {
     ...Array.from({ length: 64 }, (_, i) => stepPasses[i % 2]).flat(),
   ];
   return {
+    initializationPasses: [reset, initialize],
+    iterationPasses: stepPasses.flat(),
+    iterations: completedControl.element(1),
     solvePasses,
     solve(renderer: WebGPURenderer) {
       from = 0;

@@ -93,8 +93,67 @@ export async function checkRiverEvolution(renderer: WebGPURenderer) {
       },
     });
     try {
-      const diagnostics = await river.run(renderer, 1, fixture.rate);
+      river.request(1, fixture.rate);
+      river.tick(renderer);
+      const firstControl = new Float32Array(
+        await renderer.getArrayBufferAsync(river.controlAttribute),
+      );
+      const firstColumns = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+      const incompletePreservesInput =
+        firstControl[0] === 8 || firstColumns.every((v, i) => v === initial[i]);
+      // Fixed submission budget, not a host convergence loop. GPU gates choose
+      // all stages and completion; the fixture observes results only afterward.
+      river.tick(renderer, 47);
+      const control = new Float32Array(await renderer.getArrayBufferAsync(river.controlAttribute));
+      const status = new Uint32Array(await renderer.getArrayBufferAsync(river.statusAttribute));
+      const diagnostics = {
+        control: Array.from(control),
+        status: Array.from(status),
+        bytes: river.bytes,
+      };
       const actual = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+      river.tick(renderer, 8);
+      const repeated = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+      const extraTicksInert = repeated.every((v, i) => v === actual[i]);
+      river.request(1, 0);
+      river.tick(renderer, 16);
+      const secondControl = new Float32Array(
+        await renderer.getArrayBufferAsync(river.controlAttribute),
+      );
+      const second = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+      const secondMaximumChange = second.reduce(
+        (maximum, v, i) => Math.max(maximum, Math.abs(v - actual[i])),
+        0,
+      );
+      const nextRequest =
+        secondControl[0] === 8 && secondControl[1] === 2 && second.every((v, i) => v === actual[i]);
+      river.reset(renderer);
+      river.tick(renderer, 8);
+      const resetControl = new Float32Array(
+        await renderer.getArrayBufferAsync(river.controlAttribute),
+      );
+      const resetColumns = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+      const resetIdle = resetControl[0] === 0 && resetColumns.every((v, i) => v === second[i]);
+      let cancelledIncomplete = true;
+      if (fixture.name.startsWith("bedrock")) {
+        attribute.array.set(initial);
+        attribute.needsUpdate = true;
+        river.request(1, fixture.rate);
+        river.tick(renderer);
+        const pending = new Float32Array(
+          await renderer.getArrayBufferAsync(river.controlAttribute),
+        );
+        river.reset(renderer);
+        river.tick(renderer, 48);
+        const cancelled = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+        const idle = new Float32Array(await renderer.getArrayBufferAsync(river.controlAttribute));
+        cancelledIncomplete =
+          pending[0] !== 8 && idle[0] === 0 && cancelled.every((v, i) => v === initial[i]);
+        river.request(1, fixture.rate);
+        river.tick(renderer, 48);
+        const restarted = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+        cancelledIncomplete &&= restarted.every((v, i) => v === actual[i]);
+      }
       let before = 0,
         after = 0,
         markedBefore = 0,
@@ -131,6 +190,13 @@ export async function checkRiverEvolution(renderer: WebGPURenderer) {
       const sillRetained =
         !fixture.name.startsWith("a dry sill") || Math.abs(actual[17] - initial[17]) < 2e-6;
       const pass =
+        control[0] === 8 &&
+        control[3] === 0 &&
+        incompletePreservesInput &&
+        extraTicksInert &&
+        nextRequest &&
+        resetIdle &&
+        cancelledIncomplete &&
         inventoryError < 2e-6 &&
         markerError < 2e-6 &&
         minimum >= 0 &&
@@ -141,6 +207,13 @@ export async function checkRiverEvolution(renderer: WebGPURenderer) {
       cases.push({
         name: fixture.name,
         diagnostics,
+        incompletePreservesInput,
+        extraTicksInert,
+        nextRequest,
+        secondControl: Array.from(secondControl),
+        secondMaximumChange,
+        resetIdle,
+        cancelledIncomplete,
         before,
         after,
         inventoryError,

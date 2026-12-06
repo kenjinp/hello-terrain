@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T08:55:49Z
+updated_at: 2026-12-06T09:19:26Z
 ---
+
 
 
 
@@ -196,3 +197,6 @@ Skipped ineffective zero-valued global status atomics in isolated nonlinear GPU 
 
 
 Composed physical GPU river builders:6 end-to-end column/marker/metadata cases pass, solid inventory error<7e-10. Seven water-loaded basement cases plus existing12 rock/loading cases pass. Typecheck/focused lintpass; hashesrecorded. Still isolated, host convergence polling and live unit/marine migration remain pending.
+
+
+GPU river stage controller replaces host convergence polling in the isolated composition. Six lifecycle/material fixtures, coupled clock barriers, all component checks and1000forests pass; zero-removal marker drift fixed. Ordinary flags cut matchedL7 scheduling651→127ms. Large spherical basin reveals pending nonlinear limits: L7converges2227ticks with5.35e-12inventoryerror; L8budget/L9line-search fail safely withunchangedinput. Rawfailedsystems,timings,CPUreferencesrecorded;8bindings,typechecklintpass. Notliveyet; numericalperformance,units/marineintegration and all finalfeature/interactivegatesremainopen.
