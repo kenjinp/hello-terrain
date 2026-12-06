@@ -2336,3 +2336,25 @@ Raw evidence SHA256:
 - `hardware-gpu-tree-responses-basin-inner-level-0.json`: `540ac063790848858384aa85f9e9773060fd8dddad2d03b1fd7abed2dc4dd9cb`.
 - `hardware-gpu-tree-carry-basin-inner-level-0.json`: `349e8d749c2308262c7d106e704c001013fbadf5d1ab741bb4e96f13270cd5b7`.
 - `hardware-gpu-forest-norm-basin-inner-level-0.json`: `9dac1bd9b7ef8c643ce5c91908dcedaa788a3bc01004d3d8e13dbc82f47f63be`.
+
+
+## Ordinary GPU response gates (December 6)
+
+The response solver now uses a one-word GPU-written gate with ordinary read-only loads instead of indirect dispatch for its many idle rounds. No host convergence decision, equation or threshold changes. All12 sediment/material fixtures, the1000 seeded forests and6 response fixtures pass; sphericalL7/8/9 completion and inventory checks pass. All12 physical result arrays and material metrics match the preceding per-basin-inner results exactly. Docs typecheck and focused lint pass.
+
+| Level | Warm GPU ms (three samples) | Warm submit ms (three samples) | Warm completion ms (three samples) |
+|---|---|---|---|
+| 7 | 34.915/34.885/35.158 | 7.100/6.800/6.900 | 40.600/39.600/39.600 |
+| 8 | 89.750/89.624/83.154 | 7.200/7.200/7.000 | 94.800/95.100/87.300 |
+| 9 | 350.202/350.060/350.442 | 7.400/7.200/7.800 | 355.700/354.400/355.300 |
+
+Level9 nonlinear scratch is319,390,032B, eight bytes less than the previous indirect record. Transfer scratch remains67,240,020B. These are isolated timings; live integration and actual interactive pacing remain required. Reproduce bundle`gpu-sediment-direct-flag` with the same fixture/benchmark methods as above.
+
+Raw evidence SHA256:
+
+- `hardware-gpu-sediment-direct-flag-level-0.json`: `6801c0a485c1c0103e086d3d6104cc3501b1e67849f755187ef4291237905d36`.
+- `hardware-gpu-sediment-direct-flag-level-7.json`: `000614f731d58087b1dfa1e3f0bc2baee04f458e2191e898ce8e0ca182d533f9`.
+- `hardware-gpu-sediment-direct-flag-level-8.json`: `006441af0fdb9e2e38a1cd1b8cba9c010b1fe2ad953b768335e1c081d5842f62`.
+- `hardware-gpu-sediment-direct-flag-level-9.json`: `e92d6ee5e0b26c5f79c2e93a312759731b9163eeea1bd0d96d8d9231074756de`.
+- `hardware-gpu-sediment-direct-flag-random-level-0.json`: `287f713621f2fcac22b98c2d6c7962cf5055ce32358e4956816208696aacbab0`.
+- `hardware-gpu-tree-responses-direct-flag-level-0.json`: `adb7de73ff43ab27b06770d624acbc47ea420574ee0a96fadfec4a46cda0be48`.

@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T07:55:33Z
+updated_at: 2026-12-06T08:11:49Z
 ---
+
 
 
 
@@ -180,3 +181,6 @@ Implemented positive GPU sediment/marker transfer from converged requests. Seven
 
 
 Measured spherical GPU transport atL7/8/9, all conservation/positivity/convergence checks pass. Fixed shared atomic completion-read contention, batched GPU commands, and retained partial inner solves with per-basin completion. L9 warm median GPU6238.72→364.01ms, instrumented submission6781→7.5ms for256 scheduled steps. All12 nonlinear/material outputs match exactly;1000 forests and existing component checks pass. Full timing and rejected global-inner scheduling result recorded. Live integration/interactive pacing, marine physics, final feature suites and publication remain outstanding.
+
+
+Ordinary GPU response gates preserve all12 exact nonlinear/material outputs and pass1000forest/6response/L7–9spherical checks. Level9 warmGPU350ms; final one-word gate saves8bytes. Typecheck/lintpass; raw hashes/timings recorded. Live GPU state/schedule integration remains next; no final completion claim.

@@ -17,12 +17,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import {
-  IndirectStorageBufferAttribute,
-  StorageBufferAttribute,
-  type Node,
-  type WebGPURenderer,
-} from "three/webgpu";
+import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
 
 export type TreeFlowResponseInputs = {
   count: number;
@@ -74,8 +69,9 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
   // Consumers run after the writer dispatch. Ordinary loads avoid sending every
   // terrain invocation through one contended atomic address.
   const completedControl = storage(controlAttribute, "uint", 3).toReadOnly();
-  const indirectAttribute = new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1);
-  const indirect = storage(indirectAttribute, "uint", 3);
+  const dispatchAttribute = new StorageBufferAttribute(new Uint32Array(1), 1);
+  const dispatch = storage(dispatchAttribute, "uint", 1);
+  const readDispatch = storage(dispatchAttribute, "uint", 1).toReadOnly();
   let from = 0;
   const reset = Fn(() => {
     atomicStore(
@@ -113,7 +109,7 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
     const active = atomicLoad(control.element(0))
       .greaterThan(0)
       .and(atomicLoad(control.element(2)).equal(0));
-    indirect.element(0).assign(select(active, uint(Math.ceil(count / 64)), uint(0)));
+    dispatch.element(0).assign(select(active, uint(1), uint(0)));
     If(active, () => {
       atomicStore(control.element(0), uint(0));
       atomicAdd(control.element(1), uint(1));
@@ -123,99 +119,97 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
     .setName("plateSimTreeResponsesPrepare");
   const relax = [0, 1].map((source) =>
     Fn(() => {
-      const slot = uint(instanceIndex),
-        at = slot.mul(3);
-      const r0 = read[source].element(at).toVar(),
-        r1 = read[source].element(at.add(1)).toVar(),
-        r2 = read[source].element(at.add(2)).toVar();
-      const setConstant = (a: Node, b: Node, denominator: Node) => {
-        If(abs(denominator).greaterThan(1e-30), () => {
-          // Cache both ratios before changing either source row.
-          const value = vec2(a, b).div(denominator).toVar();
-          r0.assign(vec4(value, 0, -1));
-          r1.assign(vec4(0, 0, 0, 2));
-          r2.assign(vec4(0));
-        }).Else(() => atomicAdd(control.element(2), uint(1)));
-      };
-      const setMatrix = (rows: readonly [Node, Node, Node], dependency: Node) => {
-        const a = rows[0].toVar(),
-          b = rows[1].toVar(),
-          c = rows[2].toVar();
-        const largest = max(
-          abs(a.x),
-          abs(a.y),
-          abs(a.z),
-          abs(b.x),
-          abs(b.y),
-          abs(b.z),
-          abs(c.x),
-          abs(c.y),
-          abs(c.z),
-        ).toVar();
-        // Removing the mantissa gives an exact power-of-two rescaling. An
-        // arbitrary divisor would add rounding at every composition level.
-        const scale = uintBitsToFloat(
-          max(floatBitsToUint(largest).bitAnd(uint(0x7f800000)), uint(0x00800000)),
-        ).toVar();
-        If(largest.greaterThan(0), () => {
-          r0.assign(vec4(a.div(scale), float(dependency)));
-          r1.assign(vec4(b.div(scale), 1));
-          r2.assign(vec4(c.div(scale), 0));
-        }).Else(() => atomicAdd(control.element(2), uint(1)));
-      };
-      If(r1.w.lessThan(1.5), () => {
-        atomicAdd(control.element(0), uint(1));
-        If(r1.w.lessThan(0.5), () => {
-          const known = vec2(0).toVar(),
-            unresolved = uint(0).toVar(),
-            dependency = uint(0).toVar();
-          inputs.children(slot, (child) => {
-            const childAt = child.mul(3);
-            If(read[source].element(childAt.add(1)).w.greaterThan(1.5), () =>
-              known.addAssign(read[source].element(childAt).xy),
-            ).Else(() => {
-              unresolved.addAssign(uint(1));
-              dependency.assign(child);
+      If(readDispatch.element(0).greaterThan(0), () => {
+        const slot = uint(instanceIndex),
+          at = slot.mul(3);
+        const r0 = read[source].element(at).toVar(),
+          r1 = read[source].element(at.add(1)).toVar(),
+          r2 = read[source].element(at.add(2)).toVar();
+        const setConstant = (a: Node, b: Node, denominator: Node) => {
+          If(abs(denominator).greaterThan(1e-30), () => {
+            // Cache both ratios before changing either source row.
+            const value = vec2(a, b).div(denominator).toVar();
+            r0.assign(vec4(value, 0, -1));
+            r1.assign(vec4(0, 0, 0, 2));
+            r2.assign(vec4(0));
+          }).Else(() => atomicAdd(control.element(2), uint(1)));
+        };
+        const setMatrix = (rows: readonly [Node, Node, Node], dependency: Node) => {
+          const a = rows[0].toVar(),
+            b = rows[1].toVar(),
+            c = rows[2].toVar();
+          const largest = max(
+            abs(a.x),
+            abs(a.y),
+            abs(a.z),
+            abs(b.x),
+            abs(b.y),
+            abs(b.z),
+            abs(c.x),
+            abs(c.y),
+            abs(c.z),
+          ).toVar();
+          // Removing the mantissa gives an exact power-of-two rescaling. An
+          // arbitrary divisor would add rounding at every composition level.
+          const scale = uintBitsToFloat(
+            max(floatBitsToUint(largest).bitAnd(uint(0x7f800000)), uint(0x00800000)),
+          ).toVar();
+          If(largest.greaterThan(0), () => {
+            r0.assign(vec4(a.div(scale), float(dependency)));
+            r1.assign(vec4(b.div(scale), 1));
+            r2.assign(vec4(c.div(scale), 0));
+          }).Else(() => atomicAdd(control.element(2), uint(1)));
+        };
+        If(r1.w.lessThan(1.5), () => {
+          atomicAdd(control.element(0), uint(1));
+          If(r1.w.lessThan(0.5), () => {
+            const known = vec2(0).toVar(),
+              unresolved = uint(0).toVar(),
+              dependency = uint(0).toVar();
+            inputs.children(slot, (child) => {
+              const childAt = child.mul(3);
+              If(read[source].element(childAt.add(1)).w.greaterThan(1.5), () =>
+                known.addAssign(read[source].element(childAt).xy),
+              ).Else(() => {
+                unresolved.addAssign(uint(1));
+                dependency.assign(child);
+              });
+            });
+            If(unresolved.lessThanEqual(uint(1)), () => {
+              const rows = inputs.matrix(slot, known);
+              If(unresolved.equal(uint(0)), () =>
+                setConstant(rows[0].z, rows[1].z, rows[2].z),
+              ).Else(() => setMatrix(rows, dependency));
+            });
+          }).Else(() => {
+            const dependency = uint(r0.w).mul(3);
+            const d0 = read[source].element(dependency).toVar(),
+              d1 = read[source].element(dependency.add(1)).toVar(),
+              d2 = read[source].element(dependency.add(2)).toVar();
+            If(d1.w.greaterThan(1.5), () => {
+              const value = vec3(d0.xy, 1).toVar();
+              const a = r0.xyz.dot(value).toVar(),
+                b = r1.xyz.dot(value).toVar(),
+                denominator = r2.xyz.dot(value).toVar();
+              setConstant(a, b, denominator);
+            }).ElseIf(d1.w.greaterThan(0.5), () => {
+              const a = d0.xyz.mul(r0.x).add(d1.xyz.mul(r0.y)).add(d2.xyz.mul(r0.z)).toVar();
+              const b = d0.xyz.mul(r1.x).add(d1.xyz.mul(r1.y)).add(d2.xyz.mul(r1.z)).toVar();
+              const c = d0.xyz.mul(r2.x).add(d1.xyz.mul(r2.y)).add(d2.xyz.mul(r2.z)).toVar();
+              setMatrix([a, b, c], uint(d0.w));
             });
           });
-          If(unresolved.lessThanEqual(uint(1)), () => {
-            const rows = inputs.matrix(slot, known);
-            If(unresolved.equal(uint(0)), () => setConstant(rows[0].z, rows[1].z, rows[2].z)).Else(
-              () => setMatrix(rows, dependency),
-            );
-          });
-        }).Else(() => {
-          const dependency = uint(r0.w).mul(3);
-          const d0 = read[source].element(dependency).toVar(),
-            d1 = read[source].element(dependency.add(1)).toVar(),
-            d2 = read[source].element(dependency.add(2)).toVar();
-          If(d1.w.greaterThan(1.5), () => {
-            const value = vec3(d0.xy, 1).toVar();
-            const a = r0.xyz.dot(value).toVar(),
-              b = r1.xyz.dot(value).toVar(),
-              denominator = r2.xyz.dot(value).toVar();
-            setConstant(a, b, denominator);
-          }).ElseIf(d1.w.greaterThan(0.5), () => {
-            const a = d0.xyz.mul(r0.x).add(d1.xyz.mul(r0.y)).add(d2.xyz.mul(r0.z)).toVar();
-            const b = d0.xyz.mul(r1.x).add(d1.xyz.mul(r1.y)).add(d2.xyz.mul(r1.z)).toVar();
-            const c = d0.xyz.mul(r2.x).add(d1.xyz.mul(r2.y)).add(d2.xyz.mul(r2.z)).toVar();
-            setMatrix([a, b, c], uint(d0.w));
-          });
         });
+        write[1 - source].element(at).assign(r0);
+        write[1 - source].element(at.add(1)).assign(r1);
+        write[1 - source].element(at.add(2)).assign(r2);
       });
-      write[1 - source].element(at).assign(r0);
-      write[1 - source].element(at.add(1)).assign(r1);
-      write[1 - source].element(at.add(2)).assign(r2);
     })()
       .compute(count, [64])
       .setName(`plateSimTreeResponsesRelax${source}`),
   );
-  // three's WebGPU backend reads a per-node indirect dispatch override. The
-  // installed @types/three omits that runtime property. Keeping it on the node
-  // lets one command pass contain the control/indirect-dispatch sequence.
-  for (const kernel of relax)
-    (kernel as typeof kernel & { dispatchSize: IndirectStorageBufferAttribute }).dispatchSize =
-      indirectAttribute;
+  // A uniform shader gate avoids indirect-dispatch overhead on
+  // the many idle rounds. The prepare pass still owns the decision on GPU.
   const stepPasses = relax.map((kernel) => [prepare, kernel]);
   const batchRounds = inputs.roundsPerBatch ?? 64;
   if (!Number.isSafeInteger(batchRounds) || batchRounds < 2 || batchRounds % 2 !== 0)
@@ -231,7 +225,7 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
       from = 0;
       renderer.compute(solvePasses as never);
     },
-    bytes: count * 96 + 24,
+    bytes: count * 96 + 16,
     attribute: attributes[0],
     controlAttribute,
     response: (slot: Node) => read[0].element(slot.mul(3)).xy,
