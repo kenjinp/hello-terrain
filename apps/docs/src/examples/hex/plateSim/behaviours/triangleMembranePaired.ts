@@ -15,6 +15,7 @@ export function triangleMembranePaired(
   high: [Node, Node, Node],
   low: [Node, Node, Node],
   etaH: Node,
+  calculatePower = true,
 ) {
   const axes = ["x", "y", "z"] as const,
     finite = (v: Node) => v.abs().lessThan(3.4028234e38),
@@ -78,13 +79,15 @@ export function triangleMembranePaired(
       a2 = axes.map((axis) => add(mul(secondX, t[axis]), mul(secondY, u[axis]))),
       a0 = a1.map((v, k) => add(v, a2[k]).negate()),
       divergence = add(ux, vy),
-      dissipation = mul(
-        add(
-          add(product(ux, ux), product(vy, vy)),
-          add(mul(product(shear, shear), float(2)), product(divergence, divergence)),
-        ),
-        weight,
-      );
+      dissipation = calculatePower
+        ? mul(
+            add(
+              add(product(ux, ux), product(vy, vy)),
+              add(mul(product(shear, shear), float(2)), product(divergence, divergence)),
+            ),
+            weight,
+          )
+        : vec2(0);
     for (const pair of [ux, vy, shear, ...a0, ...a1, ...a2, dissipation])
       valid.andAssign(finite(pair).all());
     If(valid, () => {

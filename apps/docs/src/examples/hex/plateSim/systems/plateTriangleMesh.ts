@@ -116,6 +116,7 @@ export function createPlateTriangleMesh(level: number) {
     passes: [reset, sample, finish],
     attribute,
     controlAttribute,
+    level,
     slots,
     bytes: attribute.array.byteLength + controlAttribute.array.byteLength,
     complete: state.element(0).equal(1).and(state.element(1).equal(0)),

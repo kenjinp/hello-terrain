@@ -1,0 +1,314 @@
+import {
+  Fn,
+  If,
+  cross,
+  float,
+  instanceIndex,
+  storage,
+  uint,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
+import { addFloatPair, multiplyFloatPair } from "../behaviours/pairedFloat";
+import { createPlateTriangleMesh } from "../systems/plateTriangleMesh";
+import {
+  createPlateMembranePairedOperator,
+  plateTangentFrame,
+} from "../systems/plateMembranePairedOperator";
+import { createPlateMembranePressure } from "../systems/plateMembranePressure";
+import { createPlateMembraneBalance } from "../systems/plateMembraneBalance";
+
+/** Fixed-budget GPU equilibrium, independent continuum pressure solution and
+ * publication lifecycle. Readbacks only assess completed fixed experiments. */
+export async function checkPlateMembraneBalance(
+  renderer: WebGPURenderer,
+  level = 3,
+  timed?: (run: () => void) => Promise<unknown>,
+  budget = 512,
+  multilevel = false,
+) {
+  if (!Number.isInteger(budget) || budget < 2 || budget > 4097)
+    throw new Error("Local balance fixture needs2..4097 submitted iterations");
+  const mesh = createPlateTriangleMesh(level),
+    n = 2 ** level,
+    eta = uniform(0.05),
+    drag = uniform(1),
+    kind = uniform(0, "int"),
+    scalarDrive = uniform(0),
+    heterogeneous = uniform(0, "int"),
+    targetAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4),
+    target = storage(targetAttribute, "vec4", mesh.slots),
+    loadAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4),
+    load = storage(loadAttribute, "vec4", mesh.slots),
+    publishedAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4).fill(7), 4),
+    published = storage(publishedAttribute, "vec4", mesh.slots);
+  const viscosity = (a: Node, b: Node, c: Node) => {
+    const z = mesh.position(a).z.add(mesh.position(b).z).add(mesh.position(c).z).div(3),
+      value = eta.toVar();
+    If(heterogeneous.equal(1), () => {
+      value.mulAssign(z.mul(z).mul(8).add(1));
+    });
+    return value;
+  };
+  const basal = (slot: Node) => {
+    const x = mesh.position(slot).x,
+      value = drag.toVar();
+    If(heterogeneous.equal(1), () => {
+      value.mulAssign(x.mul(x).mul(3).add(0.2));
+    });
+    return value;
+  };
+  const pairDot = (v: Node, direction: Node) =>
+    (["x", "y", "z"] as const).reduce<Node>(
+      (sum, axis) => addFloatPair(sum, multiplyFloatPair(vec2(v[axis], 0), direction[axis])),
+      vec2(0),
+    );
+  const seed = Fn(() => {
+    const slot = uint(instanceIndex);
+    target.element(slot).assign(vec4(0));
+    If(mesh.active(slot), () => {
+      const p = mesh.position(slot).toVar(),
+        { t, u } = plateTangentFrame(p),
+        er = vec3(p.x.mul(1 / Math.sqrt(2)), p.y.mul(-1 / Math.sqrt(2)), 0).toVar(),
+        e = er.sub(p.mul(er.dot(p).div(p.dot(p)))).toVar(),
+        v = e.add(cross(vec3(0.2, -0.3, 0.1), p)).toVar();
+      If(kind.equal(1), () => {
+        v.assign(e.mul(float(-2).div(drag.add(eta.mul(22)))));
+      });
+      target.element(slot).assign(vec4(pairDot(v, t), pairDot(v, u)));
+    });
+  })()
+    .compute(mesh.slots)
+    .setName("plateSimLocalBalanceFixtureSeed");
+  const reference = createPlateMembranePairedOperator({
+      mesh,
+      velocity: (slot) => target.element(slot),
+      etaH: viscosity,
+      basal,
+    }),
+    pressure = createPlateMembranePressure({
+      mesh,
+      pressure: (slot) => {
+        const p = mesh.position(slot);
+        return p.x
+          .mul(p.x)
+          .sub(p.y.mul(p.y))
+          .mul(1 / Math.sqrt(2));
+      },
+      velocity: () => vec3(0),
+    }),
+    prepare = Fn(() => {
+      const slot = uint(instanceIndex);
+      load.element(slot).assign(vec4(0));
+      If(mesh.active(slot), () => {
+        If(kind.equal(0), () => {
+          load.element(slot).assign(reference.action(slot));
+        });
+        If(kind.equal(1), () => {
+          const { t, u } = plateTangentFrame(mesh.position(slot)),
+            f = pressure.force(slot);
+          load.element(slot).assign(vec4(pairDot(f, t), pairDot(f, u)));
+        });
+        If(kind.equal(3).and(slot.equal(n * (2 * n + 1) + n)), () => {
+          load.element(slot).assign(vec4(scalarDrive, 0, 0, 0));
+        });
+      });
+    })()
+      .compute(mesh.slots)
+      .setName("plateSimLocalBalanceFixtureLoad"),
+    solver = createPlateMembraneBalance({
+      mesh,
+      multilevel,
+      drive: (slot) => load.element(slot),
+      etaH: viscosity,
+      basal,
+    }),
+    publish = Fn(() => {
+      If(solver.complete, () => {
+        published.element(instanceIndex).assign(solver.solution(uint(instanceIndex)));
+      });
+    })()
+      .compute(mesh.slots)
+      .setName("plateSimLocalBalanceFixturePublish");
+  const cases: Record<string, unknown>[] = [],
+    timings = [];
+  const configure = (scenario: number) => {
+    eta.value = 0.05;
+    drag.value = 1;
+    kind.value = scenario;
+    publishedAttribute.array.fill(7);
+    publishedAttribute.needsUpdate = true;
+    renderer.compute(seed);
+    renderer.compute(reference.passes as never);
+    renderer.compute(pressure.passes as never);
+    renderer.compute(prepare);
+    solver.initialize(renderer);
+  };
+  const observe = async () => {
+    renderer.compute(publish);
+    const [control, stats, solution, wanted] = await Promise.all([
+        renderer.getArrayBufferAsync(solver.controlAttribute),
+        renderer.getArrayBufferAsync(solver.statsAttribute),
+        renderer.getArrayBufferAsync(publishedAttribute),
+        renderer.getArrayBufferAsync(targetAttribute),
+      ]),
+      flags = Array.from(new Uint32Array(control)),
+      diagnostics = Array.from(new Float32Array(stats)),
+      actual = new Float32Array(solution),
+      expected = new Float32Array(wanted);
+    let difference = 0,
+      norm = 0;
+    for (let slot = 0; slot < mesh.slots; slot++)
+      for (let k = 0; k < 2; k++) {
+        const at = slot * 4 + k * 2,
+          a = actual[at] + actual[at + 1],
+          b = expected[at] + expected[at + 1];
+        difference += (a - b) ** 2;
+        norm += b * b;
+      }
+    return { flags, diagnostics, actual, error: Math.sqrt(difference / Math.max(norm, 1e-30)) };
+  };
+  try {
+    renderer.compute(mesh.passes as never);
+    configure(0);
+    solver.tick(renderer, 1);
+    const partial = await observe();
+    cases.push({
+      name: "incomplete local solve cannot publish",
+      phase: partial.flags[0],
+      iterations: partial.flags[1],
+      pass: partial.flags[0] === 1 && partial.actual.every((v) => v === 7),
+    });
+    if (timed) timings.push(await timed(() => solver.tick(renderer, budget - 1)));
+    else solver.tick(renderer, budget - 1);
+    const manufactured = await observe();
+    cases.push({
+      name: "known local field recovered from its discrete load",
+      flags: manufactured.flags,
+      diagnostics: manufactured.diagnostics,
+      relativeError: manufactured.error,
+      pass:
+        manufactured.flags[0] === 3 &&
+        manufactured.flags[2] === 0 &&
+        manufactured.diagnostics[8] <= 1e-6 &&
+        manufactured.error < 3e-5,
+    });
+    configure(1);
+    if (timed) timings.push(await timed(() => solver.tick(renderer, budget)));
+    else solver.tick(renderer, budget);
+    const physical = await observe();
+    cases.push({
+      name: "pressure equilibrium matches independent spherical solution",
+      flags: physical.flags,
+      diagnostics: physical.diagnostics,
+      relativeError: physical.error,
+      pass:
+        physical.flags[0] === 3 &&
+        physical.flags[2] === 0 &&
+        physical.diagnostics[8] <= 1e-6 &&
+        physical.error < 6 / (n * n) + 3e-5,
+    });
+    configure(2);
+    solver.tick(renderer, 8);
+    const zero = await observe();
+    cases.push({
+      name: "zero load completes with zero velocity",
+      flags: zero.flags,
+      pass: zero.flags[0] === 3 && zero.flags[1] === 0 && zero.actual.every((v) => v === 0),
+    });
+    configure(0);
+    eta.value = -1;
+    solver.tick(renderer, 8);
+    const invalid = await observe();
+    cases.push({
+      name: "invalid local resistance preserves prior publication",
+      flags: invalid.flags,
+      pass:
+        invalid.flags[0] === 4 && invalid.flags[2] !== 0 && invalid.actual.every((v) => v === 7),
+    });
+    configure(0);
+    eta.value = 0;
+    drag.value = 0;
+    solver.tick(renderer, 8);
+    const singular = await observe();
+    cases.push({
+      name: "nonzero load with zero resistance rejects",
+      flags: singular.flags,
+      pass:
+        singular.flags[0] === 4 && singular.flags[2] === 3 && singular.actual.every((v) => v === 7),
+    });
+    for (const [name, value] of [
+      ["underflowing nonzero load", 1e-25],
+      ["overflowing load norm", 1e30],
+      ["nonfinite load", NaN],
+    ] as const) {
+      scalarDrive.value = value;
+      configure(3);
+      solver.tick(renderer, 8);
+      const rejected = await observe();
+      cases.push({
+        name,
+        flags: rejected.flags,
+        pass:
+          rejected.flags[0] === 4 &&
+          rejected.flags[2] !== 0 &&
+          rejected.actual.every((v) => v === 7),
+      });
+    }
+    configure(0);
+    solver.tick(renderer, budget);
+    const recovered = await observe();
+    cases.push({
+      name: "explicit reset recovers exact local solution",
+      flags: recovered.flags,
+      pass:
+        recovered.flags[0] === 3 &&
+        recovered.flags[2] === 0 &&
+        recovered.actual.every((v, i) => v === manufactured.actual[i]),
+    });
+    heterogeneous.value = 1;
+    configure(0);
+    solver.tick(renderer, budget);
+    const varying = await observe();
+    cases.push({
+      name: "heterogeneous physical viscosity and drag recover discrete field",
+      flags: varying.flags,
+      diagnostics: varying.diagnostics,
+      relativeError: varying.error,
+      pass:
+        varying.flags[0] === 3 &&
+        varying.flags[2] === 0 &&
+        varying.diagnostics[8] <= 1e-6 &&
+        varying.error < 3e-5,
+    });
+    heterogeneous.value = 0;
+    let stageTiming;
+    if (timed) {
+      configure(0);
+      stageTiming = await timed(() => {
+        for (let k = 0; k < 4; k++) for (const pass of solver.iteration) renderer.compute(pass);
+      });
+    }
+    return {
+      level,
+      pass: cases.every((c) => c.pass),
+      cases,
+      budget,
+      multilevel,
+      bytes: solver.bytes,
+      meshBytes: mesh.bytes,
+      passesPerIteration: solver.iteration.length,
+      timings,
+      stageTiming,
+    };
+  } finally {
+    solver.dispose();
+    reference.dispose();
+    pressure.dispose();
+    mesh.dispose();
+    for (const pass of [seed, prepare, publish]) pass.dispose();
+  }
+}

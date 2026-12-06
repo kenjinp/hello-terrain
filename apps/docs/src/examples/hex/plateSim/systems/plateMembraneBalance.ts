@@ -1,0 +1,356 @@
+import {
+  Fn,
+  If,
+  atomicLoad,
+  atomicMax,
+  atomicStore,
+  instanceIndex,
+  select,
+  sqrt,
+  storage,
+  uint,
+  vec2,
+  vec4,
+} from "three/tsl";
+import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
+import { addFloatPair, divideFloatPairs, multiplyFloatPairs } from "../behaviours/pairedFloat";
+import { createComputeGate } from "./computeGate";
+import { createComputeDispatchGate } from "./computeDispatchGate";
+import { createPairedSum } from "./pairedSum";
+import { createPlateMembranePairedOperator } from "./plateMembranePairedOperator";
+import { createPlateMembraneMultilevel } from "./plateMembraneMultilevel";
+import type { createPlateTriangleMesh } from "./plateTriangleMesh";
+
+/** Experimental GPU conjugate-gradient solve in two tangent coordinates.
+ * Coefficients and drive remain immutable until completion or explicit reset.
+ * All iterates, products, reductions, convergence/failure decisions and work
+ * gating are GPU resident. Host iteration budgets only submit a fixed list.
+ * The recursive target is1e-10; publication eligibility requires an independent
+ * original-equation residual <=1e-6. Failed/incomplete x is scratch only.
+ * No artificial drag, iteration-selected readback, or material update occurs.
+ * Optional additive multilevel preconditioning changes search directions only;
+ * cost and convergence must be measured before live integration.
+ */
+export function createPlateMembraneBalance(options: {
+  mesh: ReturnType<typeof createPlateTriangleMesh>;
+  drive: (slot: Node) => Node;
+  etaH: (a: Node, b: Node, c: Node) => Node;
+  basal: (slot: Node) => Node;
+  multilevel?: boolean;
+}) {
+  const { mesh, drive } = options,
+    attribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 12), 4),
+    field = storage(attribute, "vec4", mesh.slots * 3),
+    controlAttribute = new StorageBufferAttribute(new Uint32Array(5), 1),
+    control = storage(controlAttribute, "uint", 5).toAtomic(),
+    statsAttribute = new StorageBufferAttribute(new Float32Array(12), 4),
+    stats = storage(statsAttribute, "vec4", 3),
+    at = (slot: Node, k: number) => field.element(slot.mul(3).add(k)),
+    phase = atomicLoad(control.element(0)),
+    iterations = atomicLoad(control.element(1)),
+    error = atomicLoad(control.element(2)),
+    active = phase.equal(1).or(phase.equal(2)),
+    finite = (v: Node) => v.abs().lessThan(3.4028234e38).all(),
+    value = (v: Node) => v.x.add(v.y),
+    dot = (a: Node, b: Node) =>
+      addFloatPair(multiplyFloatPairs(a.xy, b.xy), multiplyFloatPairs(a.zw, b.zw)),
+    combine = (a: Node, b: Node, factor: Node) =>
+      vec4(
+        addFloatPair(a.xy, multiplyFloatPairs(b.xy, factor)),
+        addFloatPair(a.zw, multiplyFloatPairs(b.zw, factor)),
+      ),
+    fail = (code: number) => {
+      atomicStore(control.element(0), uint(4));
+      atomicMax(control.element(2), uint(code));
+    };
+  const operator = createPlateMembranePairedOperator({
+    mesh,
+    etaH: options.etaH,
+    basal: options.basal,
+    calculatePower: false,
+    velocity: (slot) => select(phase.equal(2), at(slot, 0), at(slot, 2)),
+  });
+  const preconditioner = options.multilevel
+    ? createPlateMembraneMultilevel({
+        mesh,
+        residual: (slot) => at(slot, 1),
+        etaH: options.etaH,
+        basal: options.basal,
+      })
+    : undefined;
+  const residualNorm = createPairedSum(
+      mesh.slots,
+      (slot) => dot(at(slot, 1), at(slot, 1)),
+      "plateSimLocalResidualSum",
+    ),
+    curvature = createPairedSum(
+      mesh.slots,
+      (slot) => dot(at(slot, 2), operator.action(slot)),
+      "plateSimLocalCurvatureSum",
+    ),
+    preconditionedNorm = preconditioner
+      ? createPairedSum(
+          mesh.slots,
+          (slot) => dot(at(slot, 1), preconditioner.solution(slot)),
+          "plateSimLocalPreconditionedSum",
+        )
+      : residualNorm,
+    gate = createComputeDispatchGate(),
+    bodyGate = createComputeGate();
+  const reset = Fn(() => {
+    atomicStore(control.element(0), uint(1));
+    atomicStore(control.element(1), uint(0));
+    atomicStore(control.element(2), uint(0));
+    atomicStore(control.element(3), uint(0));
+    atomicStore(control.element(4), uint(0));
+    for (let k = 0; k < 3; k++) stats.element(k).assign(vec4(0));
+    If(mesh.complete.not(), () => {
+      fail(6);
+    });
+  })()
+    .compute(1)
+    .setName("plateSimLocalBalanceReset");
+  const initialize = Fn(() => {
+    const slot = uint(instanceIndex);
+    for (let k = 0; k < 3; k++) at(slot, k).assign(vec4(0));
+    If(phase.equal(1).and(mesh.active(slot)), () => {
+      const load = drive(slot).toVar();
+      If(finite(load), () => {
+        at(slot, 1).assign(load);
+        at(slot, 2).assign(load);
+        If(load.notEqual(vec4(0)).any(), () => {
+          atomicMax(control.element(3), uint(1));
+        });
+      }).Else(() => {
+        atomicMax(control.element(2), uint(1));
+      });
+    });
+  })()
+    .compute(mesh.slots)
+    .setName("plateSimLocalBalanceInitialize");
+  const initializeNorm = Fn(() => {
+    If(phase.equal(1), () => {
+      If(
+        error.notEqual(0).or(residualNorm.finite.not()).or(preconditionedNorm.finite.not()),
+        () => {
+          fail(1);
+        },
+      ).Else(() => {
+        stats.element(1).assign(vec4(preconditionedNorm.sum, residualNorm.sum));
+        If(value(residualNorm.sum).equal(0), () => {
+          If(atomicLoad(control.element(3)).equal(0), () => {
+            atomicStore(control.element(0), uint(3));
+          }).Else(() => {
+            fail(5);
+          });
+        });
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimLocalBalanceInitializeNorm");
+  const alpha = Fn(() => {
+    atomicStore(control.element(4), uint(0));
+    If(active, () => {
+      If(operator.failed.or(operator.complete.not()).or(error.notEqual(0)), () => {
+        fail(2);
+      }).Else(() => {
+        If(phase.equal(1), () => {
+          If(
+            curvature.finite
+              .and(value(curvature.sum).greaterThan(0))
+              .and(value(stats.element(1).xy).greaterThan(0)),
+            () => {
+              const coefficient = divideFloatPairs(stats.element(1).xy, curvature.sum).toVar();
+              If(finite(coefficient), () => {
+                stats.element(0).xy.assign(coefficient);
+              }).Else(() => {
+                fail(3);
+              });
+            },
+          ).Else(() => {
+            fail(3);
+          });
+        });
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimLocalBalanceAlpha");
+  const update = Fn(() => {
+    const slot = uint(instanceIndex);
+    If(phase.equal(1), () => {
+      const coefficient = stats.element(0).xy;
+      at(slot, 0).assign(combine(at(slot, 0), at(slot, 2), coefficient));
+      at(slot, 1).assign(combine(at(slot, 1), operator.action(slot), coefficient.negate()));
+      If(
+        finite(at(slot, 0))
+          .and(finite(at(slot, 1)))
+          .not(),
+        () => {
+          atomicMax(control.element(2), uint(1));
+        },
+      );
+    });
+    If(phase.equal(2).and(mesh.active(slot)), () => {
+      const load = drive(slot),
+        applied = operator.action(slot);
+      at(slot, 1).assign(
+        vec4(
+          addFloatPair(load.xy, applied.xy.negate()),
+          addFloatPair(load.zw, applied.zw.negate()),
+        ),
+      );
+    });
+    If(active.and(at(slot, 1).notEqual(vec4(0)).any()), () => {
+      atomicMax(control.element(4), uint(1));
+    });
+  })()
+    .compute(mesh.slots)
+    .setName("plateSimLocalBalanceUpdate");
+  const advance = Fn(() => {
+    If(active, () => {
+      If(
+        error
+          .notEqual(0)
+          .or(residualNorm.finite.not())
+          .or(preconditionedNorm.finite.not())
+          .or(
+            value(residualNorm.sum)
+              .equal(0)
+              .and(atomicLoad(control.element(4)).notEqual(0)),
+          ),
+        () => {
+          fail(5);
+        },
+      ).Else(() => {
+        const relative = sqrt(
+          value(divideFloatPairs(residualNorm.sum, stats.element(1).zw)),
+        ).toVar();
+        If(finite(relative).not(), () => {
+          fail(5);
+        }).Else(() => {
+          If(phase.equal(2), () => {
+            stats.element(2).x.assign(relative);
+            If(relative.lessThanEqual(1e-6), () => {
+              atomicStore(control.element(0), uint(3));
+            }).Else(() => {
+              If(iterations.greaterThanEqual(4096), () => {
+                fail(4);
+              }).Else(() => {
+                stats.element(1).xy.assign(preconditionedNorm.sum);
+                stats.element(0).zw.assign(vec2(0));
+                atomicStore(control.element(0), uint(1));
+              });
+            });
+          }).Else(() => {
+            atomicStore(control.element(1), iterations.add(1));
+            stats.element(2).y.assign(relative);
+            If(relative.lessThanEqual(1e-10), () => {
+              atomicStore(control.element(0), uint(2));
+            }).Else(() => {
+              If(iterations.greaterThanEqual(4096), () => {
+                fail(4);
+              }).Else(() => {
+                const coefficient = divideFloatPairs(
+                  preconditionedNorm.sum,
+                  stats.element(1).xy,
+                ).toVar();
+                If(finite(coefficient), () => {
+                  stats.element(0).zw.assign(coefficient);
+                  stats.element(1).xy.assign(preconditionedNorm.sum);
+                }).Else(() => {
+                  fail(5);
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimLocalBalanceAdvance");
+  const direction = Fn(() => {
+    const slot = uint(instanceIndex);
+    If(phase.equal(1), () => {
+      at(slot, 2).assign(
+        combine(
+          preconditioner ? preconditioner.solution(slot) : at(slot, 1),
+          at(slot, 2),
+          stats.element(0).zw,
+        ),
+      );
+    });
+  })()
+    .compute(mesh.slots)
+    .setName("plateSimLocalBalanceDirection");
+  const preconditionPasses = (condition: Node, name: string) =>
+    preconditioner
+      ? [
+          ...bodyGate.group(condition, preconditioner.passes, name + "Body"),
+          ...gate.group(condition, preconditionedNorm.passes, name + "Reduction"),
+        ]
+      : [];
+  const initialization = [
+      reset,
+      initialize,
+      ...(preconditioner?.setup ?? []),
+      ...preconditionPasses(phase.equal(1), "plateSimLocalInitialPreconditionGate"),
+      ...gate.group(phase.equal(1), residualNorm.passes, "plateSimLocalInitialNormGate"),
+      initializeNorm,
+      ...bodyGate.group(phase.equal(1), [direction], "plateSimLocalInitialDirectionGate"),
+    ],
+    iteration = [
+      ...bodyGate.group(active, operator.passes, "plateSimLocalMatrixGate"),
+      ...gate.group(phase.equal(1), curvature.passes, "plateSimLocalCurvatureGate"),
+      alpha,
+      ...bodyGate.group(active, [update], "plateSimLocalUpdateGate"),
+      ...gate.group(active, residualNorm.passes, "plateSimLocalNormGate"),
+      ...preconditionPasses(active, "plateSimLocalPreconditionGate"),
+      advance,
+      ...bodyGate.group(phase.equal(1), [direction], "plateSimLocalDirectionGate"),
+    ];
+  return {
+    attribute,
+    controlAttribute,
+    statsAttribute,
+    operator,
+    initialization,
+    iteration,
+    bytes:
+      attribute.array.byteLength +
+      controlAttribute.array.byteLength +
+      statsAttribute.array.byteLength +
+      operator.bytes +
+      residualNorm.bytes +
+      curvature.bytes +
+      (preconditioner ? preconditioner.bytes + preconditionedNorm.bytes : 0) +
+      gate.bytes +
+      bodyGate.bytes,
+    complete: phase.equal(3),
+    failed: phase.equal(4),
+    solution: (slot: Node) => at(slot, 0),
+    initialize(renderer: WebGPURenderer) {
+      renderer.compute(initialization as never);
+    },
+    tick(renderer: WebGPURenderer, budget = 1) {
+      if (!Number.isInteger(budget) || budget < 1 || budget > 4097)
+        throw new Error("Invalid local balance iteration budget");
+      for (let k = 0; k < budget; k++) renderer.compute(iteration as never);
+    },
+    dispose() {
+      gate.dispose();
+      bodyGate.dispose();
+      operator.dispose();
+      if (preconditioner) {
+        preconditioner.dispose();
+        preconditionedNorm.dispose();
+      }
+      curvature.dispose();
+      residualNorm.dispose();
+      for (const pass of [reset, initialize, initializeNorm, alpha, update, advance, direction])
+        pass.dispose();
+    },
+  };
+}

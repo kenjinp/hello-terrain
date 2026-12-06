@@ -5310,7 +5310,7 @@ All numerical groups pass; largest relative discrepancy5.212e-15. L9 uses
 Consumers must freeze inputs through the passes and reject nonfinite results.
 Barrier kernels require dispatch gating, not a nonuniform branch wrapper.
 
-A separate, uncommitted whole-sphere paired-operator experiment passes energy,
+The initial whole-sphere paired-operator experiment passes energy,
 work and reciprocity, but its strict1e-8 correction probe fails at L8/L9 when
 subtracting independently evaluated large fields. It is not claimed complete.
 A separate correction equation is under investigation to avoid that cancellation;
@@ -5328,3 +5328,123 @@ and `runTriangleMembraneCheck(label)` in `gpu-local-solve-numerics-complete`.
 | `hardware-triangle-paired-complete-level-0.json` | `395b37225e6d0bd37cacf9bce85ac55e29505dcdbd831afd15d4b80a6ccc4335` |
 | `hardware-triangle-single-preserved-level-0.json` | `75984169fdd9728f292126fd0993b47c8e6da9c478f53a9f36d7ca20e688a739` |
 | `harness-gpu-local-solve-numerics-complete.js.map` | `dbfb7db24d39a06fa70f2954439f4d14451629f3defbc49106cfa6450ae963ab` |
+
+
+## Local tangent-field equilibrium and multilevel acceleration (experimental)
+
+`plateMembranePairedOperator` now represents each node by two tangent coordinates,
+with high/low words for each coordinate. Its least-aligned-axis frame is only a
+numerical basis. Canonically ordered triangle strain and transpose-strain share
+coefficients, with positive nodal basal drag added after internal force summation.
+The force-only path skips diagnostic power and saves8,405,000B at L9; it changes
+neither the represented physical action nor the original default element path.
+The original128 single-word and138 paired-element case values remain exactly
+unchanged. Mesh metadata now exposes its immutable level.
+
+The operator's standalone energy/work/reciprocity/rigid/basal/invalid groups pass
+at L3/L8/L9, but its strict tiny-perturbation witness remains a recorded failure:
+`A(v+1e-8 e)-A(v)` differs from `1e-8 A(e)` by0.0048658/0.0194621 at L8/L9,
+against the unchanged1e-4 limit. Two-word field rounding followed by fine-grid
+stiffness amplifies this subtraction. It is not fixed by the solver below, and
+no check is removed or relabelled as passing. Separate correction representation
+and preservation of the existing exact rigid-motion transport remain open.
+
+`plateMembraneBalance` is an isolated GPU conjugate-gradient transaction with
+paired x/r/p fields and hierarchical paired dot products. It freezes geometry,
+viscosity, drag and load for the solve. The recursive relative target is1e-10;
+completion additionally requires recomputing the original equation's residual
+and satisfying1e-6. A failed verification restarts from that residual, within a
+4096-iteration limit. GPU phases reject invalid inputs, nonpositive curvature,
+nonfinite/overflowing reductions and nonzero loads or residuals whose squared
+norm underflows. Scratch cannot publish while partial or failed. Reset must be
+explicit. All state, residual decisions and work gating are GPU resident; the
+host submits a fixed budget and observations do not select iterations. This is
+still experimental, not a full-range floating-point solver or a live field update.
+
+Optional `plateMembraneMultilevel` applies the symmetric additive inverse
+`sum_l P_l D_l^-1 transpose(P_l)`. Each refinement copies old vertices and gives
+edge midpoints half of each endpoint's world tangent vector, then projects into
+the fine tangent frame. Restriction uses the transpose of the same rounded
+coefficients. Finest scalar D is half the nodal stiffness trace. Coarser viscous
+D uses one quarter of restricted fine D (2D scaling), while basal mass uses the
+unscaled restriction. These are numerical approximations to an inverse; they
+add no physical drag and never change the equation being verified. The design
+uses the additive multilevel idea described by
+[Bramble, Pasciak and Xu](https://digital.library.unt.edu/ark:/67531/metadc1208264/);
+no optimal-convergence theorem is claimed for this curved tangent discretization.
+
+Four algebra groups pass L3/L8/L9 for uniform, spatially varying and purely basal
+coefficients, plus exact zero/reset behavior. At L9 all1,398,120 canonical nodes
+across the hierarchy contribute. Maximum reciprocity discrepancy is4.29e-16;
+independently summed additive energy differs by at most1.01e-13. The first energy
+observer reconstructed GPU reciprocals using CPU division and failed1e-10 with
+errors up to1.10e-8. The reciprocal is now stored and used by both the actual GPU
+operator and its independent energy observation; unchanged bounds pass. Initial
+failures remain in the evidence. The hierarchy uses89,806,696B at L9, including
+coarse meshes and all restricted residuals/corrections/diagonals.
+
+Eleven complete equilibrium/lifecycle groups pass L3/L8/L9. They include an
+independent spherical pressure solution, manufactured discrete fields, variable
+viscosity/drag, true zero, invalid/zero resistance, underflow/overflow/NaN loads,
+partial-publication exclusion and exact reset recovery. For uniform etaH=.05,
+beta=1, pressure Pi=r.E.r has continuum velocity `-2 P E r/(beta+22 etaH)`.
+The same full operator constructs the manufactured loads; the pressure reference
+is independent. The independent pressure errors converge with grid refinement:
+
+| Level | Manufactured / pressure iterations | Manufactured relative error | Pressure continuum error | Heterogeneous iterations / error |
+|---|---:|---:|---:|---:|
+| 3 | 32 / 27 | 1.61e-11 | .0279692 | 45 / 2.22e-11 |
+| 8 | 85 / 82 | 2.01e-13 | 2.77147e-5 | 92 / 1.43e-13 |
+| 9 | 91 / 88 | 9.64e-14 | 6.97414e-6 | 98 / 1.02e-13 |
+
+Largest fresh equation residual in those completed solves is4.67e-10, below the
+unchanged1e-6 gate. Heterogeneous etaH varies by9x and basal drag by16x. The
+unpreconditioned path also retains all11 checks at L3. The initial implementation
+mixed writable atomic and readonly aliases of its control buffer in one shader;
+WebGPU correctly rejected it. All evolving phase reads now use atomicLoad. That
+initial error capture is retained.
+
+Hardware is Windows Chrome158 WebGPU on RTX4090, driver610.88, nonfallback with
+hardware timestamps. L9 unpreconditioned solves needed2000/1895 iterations.
+Measured active GPU time was25,187.541/23,378.507ms, plus2618.043/2635.557ms of
+submitted work after convergence in a4097-step budget. The first multilevel
+version needed91/88 iterations and1415.815/1581.285ms active GPU, with256-step
+whole budgets1845.253/2204.080ms. Force-only assembly and hybrid gating preserve
+all solution values and reduce L9 submission from70 to49 passes per iteration.
+The final192-step experiment measures571.882/404.295ms active GPU and
+21.836/22.849ms after convergence; CPU submission10.4/9.2ms. Other hybrid trials
+measured1209.763/1214.380ms active. These are unpaired, contention-affected
+observations, not a claimed stable speedup or rendered frame-pacing result.
+A read-only device sample after this task's queue was idle still showed96% GPU
+utilization and6406MiB used. No other workload was inspected or modified.
+
+Four individually timestamped warm L9 iterations attribute9.148ms to matrix
+application,2.511ms to updates,2.355ms to search directions, and.830ms to finest
+prolongation; these measurements add per-pass submission overhead. The largest
+whole-iteration timestamp in the final uniform trials is11.031ms. The optional
+solver uses157,145,836B, plus the separately owned67,240,008B fine mesh and source
+buffers; its force shader is347,593characters before varying fixture-source
+expressions, with seven bindings. These costs do not yet establish live usability.
+
+No live scene, feature target, passing collision check, or deferred physics was
+changed. The full physical suite remains73 passing/32 failing/4 deferred at its
+latest full run. Local material compatibility, thermal state, physical yielding
+and rupture, all outstanding feature mismatches, and actual interactive L9 cold/
+warm/river/rift pacing remain open. Typecheck and focused lint pass.
+
+Reproduce the final solver with `runPlateMembraneBalanceCheck(level,label,192,true)`
+in frozen `gpu-local-balance-complete`; use `(3,label,512,false)` for its retained
+unpreconditioned path. `runPlateMembraneMultilevelCheck(level,label)` in
+`gpu-local-balance-profile` checks the represented reciprocal; the preceding
+`gpu-multilevel-algebra` bundle preserves the failed observer. Frozen
+`gpu-local-balance-unpreconditioned-rows` supplies the L9 baseline with4097 ticks.
+The final map contains202 plateSim sources matching this checkpoint exactly.
+All45 raw/frozen artifacts are enumerated in task-data `local-balance-artifacts.json`
+(SHA-256 c95dac62e6855d1a56e2e49c67a8b492073515b7cd3fd642fe44e20181be35da).
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-local-balance-unpreconditioned-rows-level-9.json` | `348f2d8eb73c990ef5b5d90be9a4af3e1534170252af654a6ec25e60f6d6a7a3` |
+| `hardware-local-balance-complete-level-9.json` | `1896fa1c7297705306d1b06eba571947a437de2dcab0bc69f91dc46993309b81` |
+| `hardware-multilevel-represented-level-9.json` | `4d8cf9da01d54adb3eff4ee213a129576ccf9607090c8d7bb775055eedcfe193` |
+| `harness-gpu-local-balance-complete.js.map` | `2254ca93d779e95426fb751b7a682ac8b2874cac272a74f68a4fbe9997c9f1c7` |
