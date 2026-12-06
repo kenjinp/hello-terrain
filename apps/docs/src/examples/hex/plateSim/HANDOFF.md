@@ -27,19 +27,21 @@ Also at level 9: mean sea depth 4,650 to 4,950 m (Earth 3,700 m; was 5,000 to 5,
 
 ### Failing checks at level 8, by cause
 
+As of the commit that added `systems/flex.ts` (17 fail, 114 pass).
+
 | Cause | Checks | Count |
 |---|---|---|
-| A new margin sinks at once instead of slowly as it cools, so sediment cannot keep up | Rift: shelf 22 and 44 km (wants 30), sediment 470 and 720 m (wants 500 each). | 2 |
 | No forearc: land runs straight to the trench | Andes: no shelf on the active margin. | 1 |
-| Lowlands sit at their rivers' grade and nothing lifts interiors | Planet: mean height of the land 450 m (wants 600). | 1 |
-| Margin test's deep floor now shallower | Margin: rise 1.93x on one side (wants 2). | 1 |
-| Nothing lifts or bends the plate | Rift shoulders 0 m (wants 300 to 1,200). Collision: no foreland basin. | 2 |
-| Squeeze from a collision reaches too far and piles a little too high | Plateau: mean 5,600 m (limit 5,500), relief 1,850 m (limit 1,500). Oblique belt 397 km wide (limit 350). Inland range: 740 m high (wants 1,500), 440 m above its surroundings (wants 800), crust 40 km (wants 45). | 6 |
-| Arc range built only from recycled sediment, in a band one cell wide at level 7 | Andes: 2,790 m (wants 3,000). Levels 7 against 8: crest 27% apart, width 22% apart (limit 15%). | 3 |
-| Plates held by collision joins; old floor not recycled fast enough | Planet: mean sea depth 5,180 m (wants 3,300 to 4,100), median plate speed 1.7 to 1.8 cm/yr (wants 2 to 8). | 2 |
-| One each | Island arc: no back-arc basin. Ridge: no transform offsets (5 km, wants 100). Stretching: crust thins to 17 km (wants 22). Hotspot: 419 km of unbroken volcano (limit 400). | 4 |
+| No sediment is ever laid on land, and squeeze thickens the ground at a belt's foot | Collision: foreland basin 10 m (wants 1,000). | 1 |
+| A margin thins over 350 km and wears down to its rivers' grade; nothing warms its flank | Rift shoulders -80 m (wants 300 to 1,200). | 1 |
+| Lowlands sit at their rivers' grade and nothing lifts interiors | Planet: mean height of the land 430 m (wants 600). | 1 |
+| Squeeze from a collision reaches too far and piles a little too high (F) | Plateau: mean 5,670 m (limit 5,500), relief 1,810 m (limit 1,500). Oblique belt 375 km wide (limit 350). Inland range: 930 m high (wants 1,500), 630 m above its surroundings (wants 800), crust 41 km (wants 45). | 6 |
+| Arc range in a band one cell wide at level 7 (G) | Levels 7 against 8: crest 37% apart (limit 15%). The bending lifts a narrow range more on the finer grid, so this got worse (was 30%). | 1 |
+| Floor not recycled fast enough | Planet: mean sea depth 4,530 m (wants 3,300 to 4,100). | 1 |
+| Young planet starts slow while the mantle is even | Planet: highest ground 4,450 to 5,300 m between runs (wants 5,000). | 1 |
+| One each (H) | Island arc: no back-arc basin. Ridge: no transform offsets (5 km, wants 100). Stretching: crust thins to 17 km (wants 22). Hotspot: 419 km of unbroken volcano (limit 400). | 4 |
 
-The count is 21 because the full-suite run and the latest single-test runs differ by run-to-run noise on the plateau and planet checks.
+Median plate speed passes at level 8 since C (2.3 to 2.5 cm a year) but is 0.9 to 1.9 at level 9; see C.
 
 ### Known faults that no check catches
 
@@ -47,7 +49,8 @@ The count is 21 because the full-suite run and the latest single-test runs diffe
 - **Silted sea floor becomes continent with a full column** (`shapeSeaFloor`, "silted"): adds about 0.4 of a column of crust that no ledger sees.
 - **A plate's leading edge is drawn up to a cell further out than painted** on the first steps: a one-off gain of about 1 to 2% of rock in tests with a continent over a trench.
 - **Level 7 planet test loses rock** (91%). Level 7 is not a target, but it says something is level-dependent.
-- **Plate speed is noisy between runs** at the 2 cm/yr limit, so that check flips.
+- **Land above 3 km swings between 0.1% and 2% within a level 9 run** since C, so the audit's reading at the end can fail on its own. The audit should judge the mean over the run's second half.
+- **Plates creep towards the limit of 20** at level 9 since C (17 to 21 at 2,000 Myr).
 - **Mean sea depth is still about 4,800 m** with Earth's depth curve in. The floor is old because plates are slow; this now waits on C and D, not on the curve.
 - **Oldest sea floor reads exactly run time plus 500 Myr**: some floor is never recycled at all. Not looked into.
 
