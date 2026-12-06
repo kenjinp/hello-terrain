@@ -26,8 +26,14 @@ import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
 import { eruptVolcanoes } from "./volcanism";
 
-/** The height crust can be stacked to before it gives way, as a height: about 5,900 m. */
-const STRONGEST = 0.9;
+/** The height crust can be stacked to before it gives way, as a height: about 5,600 m. */
+const STRONGEST = 0.86;
+/** Crust standing above this is the root of an old belt, and weak, as a height: about 600 m. */
+const OLD_BELT = 0.09;
+/** How much of a push an old belt takes up, for each unit of height it stands above `OLD_BELT`. */
+const GIVES_WAY = 50;
+/** A belt this far above `OLD_BELT` is as weak as it gets, as a height: about 500 m. */
+const WEAKEST = 0.08;
 /** The most crust a cell of collision belt is handed back in one step, as a height (about 130 m). */
 const MOST_PER_STEP = 0.02;
 
@@ -78,7 +84,17 @@ export function shapeContinent(
   // already stands near that limit takes no more, so what is still owed
   // goes to the lower ground beside it and the belt grows outward instead
   // of upward. That is how a long collision turns a chain into a plateau.
-  const room = clamp(float(STRONGEST).sub(height()).div(0.15), 0, 1);
+  // The limit is on how high the ground stands, bend of the plate and all.
+  const room = clamp(float(STRONGEST).sub(height().add(parcel.flex)).div(0.15), 0, 1);
+  // Old belts give way first. Crust that has been thickened before is
+  // weak, and a push reaches it across strong ground that does not yield:
+  // so thick crust takes a share that falls off far more slowly from the
+  // join (as the squeeze to the power one and a half, not eight) and goes
+  // with how thick it is. Near a join this is most of what a belt is
+  // given: it is what gathers a range onto ground already raised and
+  // keeps a plateau level. 1,500 km inland it is a few parts in a hundred
+  // of the collision's crust, which is enough to raise an old root again.
+  const weak = clamp(height().sub(OLD_BELT), 0, WEAKEST).mul(GIVES_WAY);
   //
   // No cell is given more than it can take in a step. When the middle of a
   // belt is full, the share for each unit of weight rises, and the flanks,
@@ -86,7 +102,11 @@ export function shapeContinent(
   // each cell is given is counted in whole units, so the ledger is exact.
   const row = world.counterRow(parcel.plate);
   const belt = floor(
-    one(cause.equal(CAUSE_COLLISION)).mul(pow(squeeze, 8)).mul(room).mul(JOIN_SCALE).add(0.5),
+    one(cause.equal(CAUSE_COLLISION))
+      .mul(pow(squeeze, 8).add(pow(squeeze, 1.5).mul(weak)))
+      .mul(room)
+      .mul(JOIN_SCALE)
+      .add(0.5),
   ).toVar();
   atomicAdd(world.counters.node.element(row.add(uint(COUNTER_JOINS))), uint(belt));
   const chance = fract(

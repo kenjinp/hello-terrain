@@ -16,7 +16,7 @@ const SHORTEST_JOIN_KM = 600;
 /** Two plates moving against each other more slowly than this have stopped, in cm a year. */
 const STOPPED = 0.4;
 /** How long a join has to have been still before the plates are one, in million years. */
-const SETS_IN_MYR = 60;
+const SETS_IN_MYR = 40;
 
 /**
  * Welding: two plates whose continents have collided and come to rest
@@ -32,7 +32,7 @@ const SETS_IN_MYR = 60;
  *
  * The GPU counts, for every pair of plates, the cells where the continent
  * of one presses on the continent of the other (`behaviours/subduction.ts`).
- * A pair with a long join that has moved hardly at all for 60 million
+ * A pair with a long join that has moved hardly at all for 40 million
  * years is merged: the smaller plate's parcels are handed to the larger
  * (`systems/mergePlate.ts`), and its accounts with them.
  */

@@ -6,7 +6,7 @@ History of every round, with what was tried and dropped, is in `claude/level9-lo
 
 ## 1. Where things stand
 
-**Level 8 feature tests: 17 checks fail**, 114 pass (kenbox GPU, whole suite in one run).
+**Level 8 feature tests: 11 checks fail**, 120 pass (kenbox GPU, whole suite in one run).
 
 **Level 9 audit at 2,000 Myr**, seeds 4 and 11 (seed 23 was run before the depth curve and passed the same checks):
 
@@ -27,21 +27,20 @@ Also at level 9: mean sea depth 4,650 to 4,950 m (Earth 3,700 m; was 5,000 to 5,
 
 ### Failing checks at level 8, by cause
 
-As of the commit that added `systems/flex.ts` (17 fail, 114 pass).
+As of the commit for item F (11 fail, 120 pass).
 
 | Cause | Checks | Count |
 |---|---|---|
 | No forearc: land runs straight to the trench | Andes: no shelf on the active margin. | 1 |
 | No sediment is ever laid on land, and squeeze thickens the ground at a belt's foot | Collision: foreland basin 10 m (wants 1,000). | 1 |
 | A margin thins over 350 km and wears down to its rivers' grade; nothing warms its flank | Rift shoulders -80 m (wants 300 to 1,200). | 1 |
-| Lowlands sit at their rivers' grade and nothing lifts interiors | Planet: mean height of the land 430 m (wants 600). | 1 |
-| Squeeze from a collision reaches too far and piles a little too high (F) | Plateau: mean 5,670 m (limit 5,500), relief 1,810 m (limit 1,500). Oblique belt 375 km wide (limit 350). Inland range: 930 m high (wants 1,500), 630 m above its surroundings (wants 800), crust 41 km (wants 45). | 6 |
-| Arc range in a band one cell wide at level 7 (G) | Levels 7 against 8: crest 37% apart (limit 15%). The bending lifts a narrow range more on the finer grid, so this got worse (was 30%). | 1 |
-| Floor not recycled fast enough | Planet: mean sea depth 4,530 m (wants 3,300 to 4,100). | 1 |
-| Young planet starts slow while the mantle is even | Planet: highest ground 4,450 to 5,300 m between runs (wants 5,000). | 1 |
+| Lowlands sit at their rivers' grade and nothing lifts interiors | Planet: mean height of the land 430 to 550 m (wants 600). | 1 |
+| One sample over | Oblique belt 353 km wide (limit 350). | 1 |
+| Arc range in a band one cell wide at level 7 (G) | Levels 7 against 8: crest 37% apart (limit 15%). | 1 |
+| Floor not recycled fast enough | Planet: mean sea depth about 4,500 m (wants 3,300 to 4,100). | 1 |
 | One each (H) | Island arc: no back-arc basin. Ridge: no transform offsets (5 km, wants 100). Stretching: crust thins to 17 km (wants 22). Hotspot: 419 km of unbroken volcano (limit 400). | 4 |
 
-Median plate speed passes at level 8 since C (2.3 to 2.5 cm a year) but is 0.9 to 1.9 at level 9; see C.
+The planet's checks wander between runs: median plate speed 2.2 to 2.9 cm a year (wants 2), highest ground 4,640 to 5,520 m (wants 5,000), land above 3 km 0.7 to 4.1% (wants 0.5 to 5).
 
 ### Known faults that no check catches
 
@@ -50,7 +49,6 @@ Median plate speed passes at level 8 since C (2.3 to 2.5 cm a year) but is 0.9 t
 - **A plate's leading edge is drawn up to a cell further out than painted** on the first steps: a one-off gain of about 1 to 2% of rock in tests with a continent over a trench.
 - **Level 7 planet test loses rock** (91%). Level 7 is not a target, but it says something is level-dependent.
 - **Land above 3 km swings between 0.1% and 2% within a level 9 run** since C, so the audit's reading at the end can fail on its own. The audit should judge the mean over the run's second half.
-- **Plates creep towards the limit of 20** at level 9 since C (17 to 21 at 2,000 Myr).
 - **Mean sea depth is still about 4,800 m** with Earth's depth curve in. The floor is old because plates are slow; this now waits on C and D, not on the curve.
 - **Oldest sea floor reads exactly run time plus 500 Myr**: some floor is never recycled at all. Not looked into.
 
@@ -84,7 +82,7 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - **Watch:** drift reaches 8 to 9 cm a year under some plates, near top speed. Median land height falls all run (107 to 129 m at 2,000 Myr).
 
 ### D. Collided plates become one: done, but it did not fix plate speed
-- `plates/welding.ts`, `systems/mergePlate.ts`: a pair of plates with over 600 km of continent-on-continent join that has moved under 0.4 cm a year for 60 Myr becomes one. About 35 welds in 2,000 Myr at level 9, with rifting keeping pace: 12 to 20 plates throughout.
+- `plates/welding.ts`, `systems/mergePlate.ts`: a pair of plates with over 600 km of continent-on-continent join that has moved under 0.4 cm a year for 40 Myr becomes one (60 until item F). About 35 welds in 2,000 Myr at level 9, with rifting keeping pace: 12 to 20 plates throughout.
 - **What was learnt.** Welding alone ran away to a single plate within 500 Myr (level 9, seed 4), because a plate with old sea floor and continents all over it could never rift: foundering wants a cut that misses every continent, and it blocked ordinary rifting too. The floor's weight is now kept apart from ordinary strain (`plate.weight`), and a plate that cannot founder can still tear through a continent once strained in the ordinary way.
 - **Level 9, 2,000 Myr, seeds 4 and 11:** every check passes but oldest sea floor. Mean sea depth 4,400 to 4,700 m.
 - **Not fixed:** median plate speed is still 1.1 to 2.9 cm a year and the level 8 check still flips between runs (2.5 and 1.6 in two runs of the same code). Welding removes the grip between plates at rest, but most plates are slow for another reason; C is the next thing to try.
@@ -100,10 +98,19 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - **Not done:** hot mantle lifting the surface and cold pulling it down. The mantle's heat is on a 350 km grid with a 100 Myr response; the flex pass could read `mantle.heatAt`.
 - **Note:** an earlier attempt to lift warm *crust* by its heat channel failed (Andes +40 m, plateau over its limit).
 
-### F. Squeeze that reaches the right distance
-- **What:** scale collision squeeze by how head-on the boundary is; let old thick belts take squeeze first; retune the strength limit in the same change.
-- **Fixes:** plateau, oblique, inland range (six checks).
-- **Risk:** highest. These tests pull against each other; scaling by head-on alone broke the plateau once.
+### F. Squeeze that reaches the right distance: done
+- **What is in** (`behaviours/mountains.ts`):
+  1. The stacking limit is on the true height of the ground, bend of the plate included, and is 5,600 m (`STRONGEST = 0.86`, was 0.9).
+  2. Old belts give way first. Crust standing above about 600 m takes a share of a collision's crust that goes as squeeze to the power 1.5 (not 8) times how far it stands above 600 m, up to 500 m (`OLD_BELT`, `WEAKEST`, `GIVES_WAY`).
+  3. A set collision welds after 40 Myr, not 60 (`plates/welding.ts`): plates had crept to 21.
+- **Level 8 feature tests: 11 fail** (17 before). All of the plateau and inland range checks pass. The oblique range is 353 km wide against a limit of 350; the section is sampled every 22 km, so it is one sample over.
+- **Level 9, 2,000 Myr, seeds 4 / 11:** every check passes but oldest sea floor. Plates 13 / 18, land 29 / 33%, land above 3 km 2.1 / 2.7% (0.5 to 5.7% during the runs), shallow sea 8.3 / 5.0%, rock 101.6 / 101.8%, median speed 1.1 to 2.8 cm a year.
+- **What was learnt.** The share for thick crust does two jobs. Near the join it is most of what a belt gets, and it is what keeps the plateau flat and the oblique range narrow: turned down to a few percent, both fail again. Far from the join it is what raises the old belt, and there a very little goes a long way: an old root 300 km wide needs under 2% of a collision's crust. So the fall-off with distance is the only free number:
+  - squeeze to the power 1 (as far as squeeze itself reaches): passes level 8, but at level 9 every highland in reach of a collision keeps rising and land above 3 km ends at 4.6 to 7.2%.
+  - power 2: the old belt rises only to 1,190 m.
+  - power 1.5: both hold.
+  - Fading the share out above 2 km (so that only the join builds higher) took all the high ground off the young planet: belts lean on this share to get high at all.
+- **Scaling squeeze by how head-on the boundary is** was not needed and is not in.
 
 ### G. Arc crust by distance, not by squeeze band
 - **What:** lay arc crust at a distance from the trench in km, so the same amount lands in the same width at every level.
