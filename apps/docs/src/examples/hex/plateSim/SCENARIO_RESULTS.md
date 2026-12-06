@@ -3636,7 +3636,9 @@ L9 height regression. The upper height gate remains 6000 m.
 Symmetric L8/9 differences are 13.517% height, 10.852% width and 1.832% root.
 Half-dt changes are 0.500/0.534% height, 2.899/0% width and 0.357/0.458% root
 for L8/L9. L9 height remains close to the limit; this is not a claim of fine
-convergence. A quarter-step witness is being measured separately.
+convergence. The additional L9 quarter-step witness also passes all eleven checks: height
+5909.2185 m, width661.6578 km and root68.6846 km. Its nonmonotone height change
+confirms that the half-step result alone is not a fine-convergence claim.
 
 Planet maximum height improves 19110→15510 m but remains far above 9500 m;
 drowned margins improve 11.4→12.6% but remain below 15%. Mean land elevation
@@ -3677,3 +3679,77 @@ bounded scheduling, unresolved physical targets and final validation remain open
 | `hardware-basal-live-collision-level-9.json` | `a194f04da77ef23299860d4118a359766c974622c6c9ca38f9f5e74ddc9b55c5` |
 | `hardware-basal-live-half-level-8.json` | `4725eed67cad44e320f2325fc8885f83fdf698b99c6192a425c6bd4af4eef8a4` |
 | `hardware-basal-live-half-level-9.json` | `2152aebef227c1b036299ec90dd61d33df31d10e88715d79ff9f81d232a97f02` |
+
+Additional frozen `gpu-basal-live-quarter` evidence: `hardware-basal-live-quarter-level-9.json` SHA-256
+`43e034139f4c9ae11b2b217af70b9429e10718b010b1c2804e0431fe6c06185b`. Only maximum dt changes to 1/4.
+
+
+## GPU occupied-surface speed bound
+
+The preceding shape-dependent drag permits a compact plate to rotate quickly
+about its own center without large local surface velocity. Bounding all motion
+by global `|omega|` then makes dt unnecessarily small. `surfaceSpeed` now reduces
+`min(|omega|, |omega × center| + |omega| radius)` over occupied cells. The radius
+bounds both transport face vertices and representative parcels. The maximum
+neighbor chord is computed once on GPU, with a conservative global fallback when
+the local cap is not geodesically convex. A small active-plate scan bypasses dense
+work when the existing reference-rate step is already safe. Ownership and motion
+remain GPU inputs; no observation chooses dt or reduction work.
+
+The two finite nonnegative maximum reductions and controller add 80 B. Eleven
+fixture groups pass on the same RTX 4090 at both L8/9: independent geometry and
+speed references, axial/oblique compact plates, whole sphere, stationary and slow
+paths, reset/repetition/new sequences, signed-zero and partial workgroups,
+invalid input, and actual live movement. The maximum CPU/GPU bound discrepancy
+is 2.83e-8 rad/Myr. A .5 rad/Myr compact plate has bounds .09039867 / .08786555
+at L8/9; whole-sphere ownership retains .5. Live .1 Myr transport takes 9/17
+physical steps versus 49/97 with the old bound, keeps every column nonnegative,
+and has inventory errors 3.12e-9 / 4.86e-9. Injecting nonfinite spin stops before
+motion, preserves every material bit and the previous published bound, and keeps
+the additional .05 Myr pending. Repeated failed work is inert.
+
+For 32 warmed reset+bound cycles, L9 GPU samples are 2.814976 / 2.808832 /
+2.803712 ms on the slow path and 3.008512 / 3.011584 / 3.014656 ms on the compact
+fast path: medians .087776 / .094112 ms per cycle. L8 samples in the same queued
+run are 20.743168 / 20.537344 / 20.550656 and 21.773312 / 21.764096 / 21.706752 ms.
+These large between-run differences prevent inferring a resolution speedup;
+within-run samples and raw timestamps are retained. Timing includes the fixture
+reset and whole command array, despite the final-pass group label. It does not
+measure interactive rendering, cold compilation, or complete physical-step cost.
+All tested live pipelines still use at most eight storage bindings.
+
+The first full L8 surface-bound suite preserves **73 pass / 32 fail / 4 info**;
+L9 collision remains 11/0. Planet steps fall 6304→5042 and full-suite elapsed sum
+201.7791→195.2704 s, but maximum planet height worsens 15510→35250 m. Drowned
+margins remain failing at13.3%; mean land2030m, highland24.9%, ocean4740m,
+shallow sea0.6%, land22.9% and continental area26.2% also fail. The new numerical
+trajectory and remaining CPU call-based fracture mean this is not a physical
+convergence claim. The old endpoint is199.9999999972Myr with199 river events;
+the new endpoint is200Myr with200 events. The public request/runner endpoint
+handling needs correction before final comparisons.
+
+The additional slow-path gate preserves every full-suite verdict exactly, with
+73/32/4 in195.9412s (planet108.6271s,5042steps). L9 collision is11/0: height
+5956.7708m, width672.6854km and root67.9798km, identical to the preceding
+shape-dependent-drag head. The collision
+quarter-step witness above also passes all eleven checks. No feature target,
+conservation gate or iteration tolerance was relaxed. Physical fracture,
+readback-dependent outer scheduling, final interactive pacing and all outstanding
+feature mismatches remain open.
+
+Reproduce frozen `gpu-surface-speed-gated` with `runSurfaceSpeedCheck(8/9)`,
+`runScenarios(8, [])`, and `runScenarios(9, ["collision"])` in the task harness.
+The ungated comparison uses `gpu-surface-speed-live`; the added invalid-live
+fixture uses `gpu-surface-speed-failure`. Typecheck and focused lint pass.
+
+| Surface-bound evidence | SHA-256 |
+|---|---|
+| `hardware-surface-speed-failure-level-8.json` | `b4f7a632a59f1a28b76f3d8a4972b4e29f60a11faa09436218db414e09c118a9` |
+| `hardware-surface-speed-failure-level-9.json` | `1c78a7212f7211535279da6209821f9bd2ad19da8d5738cfa40af84bba8307d7` |
+| `hardware-surface-speed-full-level-8.json` | `13d2e1e27abdee2b2625831e112ebb0557d776a537ab3b3af5fb9469976bdd3d` |
+| `hardware-surface-speed-collision-level-9.json` | `15b743ee65b0ae64b6aeb79a3ceab286a9529323e59eaadf9c123b0154b2d666` |
+| `hardware-surface-speed-gated-level-8.json` | `2b8a12c707790cff4dcc10869fd60f203bab1c0efea0b32883df2b28ec539a04` |
+| `hardware-surface-speed-gated-level-9.json` | `61af6dde3dd3d1e5abbbae8a8000110c022e26696a66da86175c9535710d29bd` |
+| `hardware-surface-speed-gated-full-level-8.json` | `88159f41bff893b1febc92b8ed72722e92cf2689ee04721c43b1868324647a62` |
+| `hardware-surface-speed-gated-collision-level-9.json` | `fa27cf2ef5f25dcd9782fb5cd69010276fb627a0a1aedb150ef399f78284b080` |
+| `harness-gpu-surface-speed-gated.js.map` | `458d3d21eb3d40f39c973063b5c354ed41a3bcd5e48a4ccf208b5724a0a496c3` |

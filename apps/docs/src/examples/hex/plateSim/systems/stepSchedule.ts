@@ -52,7 +52,7 @@ function addTimePair(high: Node, low: Node, delta: Node) {
  * controller accepts completion from the GPU river system.
  *
  * Records: (timeHi,timeLo,pendingHi,pendingLo), (dt,exchangeDt,remaining,phase),
- * (nextRiver,endsAtRiver,steps,lastExchangeCount), (totalExchanges,rivers,error,0).
+ * (nextRiver,endsAtRiver,steps,lastExchangeCount), (totalExchanges,rivers,error,runtime diagnostic).
  * Phases:0idle,1move,2exchange,3age,4river,5error,6reaction.
  * Error1 invalid step;2 invalid count;3 river failure;4 reaction failure.
  */
