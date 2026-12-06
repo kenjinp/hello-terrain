@@ -10,6 +10,7 @@ import { createAgeCrust } from "./systems/ageCrust";
 import { createMoveCrust } from "./systems/moveCrust";
 import { createProbe } from "./systems/probe";
 import { createCapturePieces } from "./systems/capturePieces";
+import { createFaults } from "./systems/faults";
 import { createSplitPlate } from "./systems/splitPlate";
 import { createSurveyPlate } from "./systems/surveyPlate";
 import { PLUME_DRAW_KM } from "./plates/rifting";
@@ -49,6 +50,9 @@ export type {
   TileInfo,
 } from "./types";
 
+/** How many steps between looks at which way each boundary is moving (`systems/faults.ts`). */
+const FAULTS_EVERY = 4;
+
 /**
  * Plate tectonics that keeps running: plates turn, crust rides on them, sea
  * floor is made where plates part and destroyed where they meet, and
@@ -77,6 +81,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
+  const faults = createFaults(world);
   const surveyor = createSurveyPlate(world, Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM));
   const pieces = createCapturePieces(world);
   const probe = createProbe(world);
@@ -160,6 +165,9 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         uploadPlates(world, plates);
         pulseHotspots(world, params.hotspots, clock.time);
         world.uniforms.years.value = dt;
+        // Boundaries shift by a fraction of a cell a step, and their
+        // direction is known a few cells either side.
+        if (clock.steps % FAULTS_EVERY === 0) faults.run(renderer);
         renderer.compute(movePass as never);
         renderer.compute(agePass as never);
         clock.time += dt;
@@ -190,6 +198,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     dispose() {
       for (const pass of [movePass, agePass, splitPass]) pass.dispose();
       pieces.dispose();
+      faults.dispose();
       surveyor.dispose();
       probe.dispose();
     },

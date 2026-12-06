@@ -1,4 +1,4 @@
-import { CRUST_KM_PER_HEIGHT, LAND_METRES, PLANET_RADIUS_KM } from "../constants";
+import { CRUST_KM_PER_HEIGHT, LAND_METRES, PLANET_RADIUS_KM, SEDIMENT_METRES } from "../constants";
 import type { Column, Snapshot } from "../types";
 
 /**
@@ -187,7 +187,7 @@ export function swallowedShare(start: Snapshot, end: Snapshot, closingKmPerMyr: 
 
 /** A parcel's rock as one thickness: continental crust plus sediment, in the simulation's own unit. */
 export const rockOf = (column: Column) =>
-  column.crustKm / CRUST_KM_PER_HEIGHT + column.sediment / LAND_METRES;
+  column.crustKm / CRUST_KM_PER_HEIGHT + column.sediment / SEDIMENT_METRES;
 
 /** Totals over the planet, or over the part of it a test cares about. */
 export function totals(
@@ -201,7 +201,7 @@ export function totals(
     sum.cells++;
     sum.rock += rockOf(column);
     sum.crust += column.crustKm / CRUST_KM_PER_HEIGHT;
-    sum.sediment += column.sediment / LAND_METRES;
+    sum.sediment += column.sediment / SEDIMENT_METRES;
     sum.volcanic += column.volcanic / LAND_METRES;
     if (column.continent) sum.continent++;
     if (column.land) sum.land++;

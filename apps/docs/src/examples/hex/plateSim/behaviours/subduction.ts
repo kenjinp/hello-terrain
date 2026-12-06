@@ -5,23 +5,30 @@ import {
   cross,
   dot,
   float,
+  floor,
+  fract,
   length,
   max,
   min,
   normalize,
   select,
+  sin,
   uint,
+  vec3,
   vec4,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import {
+  COUNTER_CRUST_SETTLED,
   COUNTER_GRIP,
   COUNTER_PULL,
   COUNTER_RESIST,
+  COUNTER_SEA_SEDIMENT_MOVED,
   COUNTER_TRENCH,
   FORCE_SCALE,
   OROGENY_STRESS,
   PLATE_SIM_MAX_RATE,
+  RIVER_SCALE,
   SEAMOUNT_HEIGHT,
   SEA_LEVEL_CRUST,
   TYPICAL_CLOSING,
@@ -37,6 +44,9 @@ import {
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 import { addTorque } from "./plateForces";
+
+/** The share of a sinking floor's sediment that is scraped off against a continent's edge. */
+const SCRAPED = 0.15;
 
 /**
  * Subduction: where two plates overlap, the one underneath is lost and the
@@ -59,11 +69,17 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
   ).toVar();
   // From the lower plate's parcels towards the upper plate's.
   const facing = facingFrom(arrival.seen, center, upperPlate, arrival.underPlate);
+  // How fast they close, going by which way the boundary faces from here.
+  // A ragged edge can seem to face any way, so where the plates are known
+  // to be sliding past each other along the boundary as a whole
+  // (`systems/faults.ts`) this counts for nothing.
   const closing = select(
     length(facing).greaterThan(world.cellAngle * 0.05),
     dot(relative, normalize(facing)),
     float(0),
-  );
+  )
+    .mul(clamp(arrival.headOn.mul(2), 0, 1))
+    .toVar();
   const upperLand = arrival.land.greaterThan(0.5);
   const lowerLand = arrival.underLand.greaterThan(0.5);
   // Sea floor going under is squeezed by how fast it goes: the faster, the
@@ -111,12 +127,32 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
 
   // Scraped off. A volcanic pile tall enough to be an island is too thick
   // and too light to sink: the whole arc is plastered onto the upper plate,
-  // at the rate the lower plate is being consumed. Sediment is not handled
-  // here. What the sea floor loses of it is counted by the move pass and
-  // comes back up under the arc (`arcs.ts`); adding a share here as well
-  // would count it twice.
+  // at the rate the lower plate is being consumed. And a share of the
+  // sediment riding on the sinking floor is scraped off against a
+  // continent's edge and pressed into rock there: the wedge, which is how
+  // a margin over a trench grows seaward and builds its coastal ranges.
   If(lowerContinent.not().and(closing.greaterThan(0)), () => {
     const consumed = clamp(closing.mul(world.uniforms.years).div(world.cellAngle), 0, 0.5);
+    If(upperContinent, () => {
+      // In whole units, rounded up or down by chance so small amounts add
+      // up right. The move pass will count this sediment as lost by the
+      // sea floor and gained by the continent; it has only changed
+      // hands, so it is added to the other side of both counts as well.
+      const chance = fract(
+        sin(dot(center, vec3(39.346, 11.135, 83.155)).add(arrival.crust.w.mul(57.3))).mul(
+          43758.5453,
+        ),
+      );
+      const scraped = uint(
+        floor(
+          max(arrival.underSediment, 0).mul(consumed).mul(SCRAPED).mul(RIVER_SCALE).add(chance),
+        ),
+      ).toVar();
+      arrival.crust.x.addAssign(float(scraped).div(RIVER_SCALE));
+      const row = world.counterRow(upperPlate);
+      atomicAdd(world.counters.node.element(row.add(uint(COUNTER_CRUST_SETTLED))), scraped);
+      atomicAdd(world.counters.node.element(row.add(uint(COUNTER_SEA_SEDIMENT_MOVED))), scraped);
+    });
     If(lowerLand, () => {
       arrival.tag.w.assign(
         min(arrival.tag.w.add(max(arrival.underVolcanic, 0).mul(consumed)), SEAMOUNT_HEIGHT),

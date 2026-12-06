@@ -6,6 +6,7 @@ import {
   LAND_METRES,
   PLANET_RADIUS_KM,
   SEA_METRES,
+  SEDIMENT_METRES,
 } from "./constants";
 import { elevationCpu, trenchBendCpu } from "./crust";
 import type { Clock, Column, Plate, Snapshot } from "./types";
@@ -57,7 +58,7 @@ export async function takeSnapshot(
       land: elevation > 0,
       elevation: elevation > 0 ? elevation * LAND_METRES : elevation * SEA_METRES,
       crustKm: continental * CRUST_KM_PER_HEIGHT,
-      sediment: sediment * LAND_METRES,
+      sediment: sediment * SEDIMENT_METRES,
       volcanic: volcanic * LAND_METRES,
       age,
       squeeze: crust[slot * 4 + 1],

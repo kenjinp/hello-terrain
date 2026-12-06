@@ -1,13 +1,14 @@
 import { hexCenter } from "@hello-terrain/hex";
 import { locateJittered } from "../hexPlayground";
 import {
+  CONTINENT_MIN,
+  CRUST_KM_PER_HEIGHT,
   LAND_METRES,
   PLAINS,
   PLANET_RADIUS_KM,
   PLATE_SIM_MAX_HOTSPOTS,
   SEA_METRES,
-  CONTINENT_MIN,
-  CRUST_KM_PER_HEIGHT,
+  SEDIMENT_METRES,
 } from "./constants";
 import {
   CAUSE_COLLISION,
@@ -113,7 +114,7 @@ export function describeTile(
     hotspot,
     volcanicPileMetres: pile * (land ? LAND_METRES : SEA_METRES),
     crustKm: continental * CRUST_KM_PER_HEIGHT,
-    sedimentMetres: sediment * (land ? LAND_METRES : SEA_METRES),
+    sedimentMetres: sediment * SEDIMENT_METRES,
     erupting: pile > 0.03 && heat > 0.6,
   };
 }

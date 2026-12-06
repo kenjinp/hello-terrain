@@ -14,7 +14,7 @@ import {
   vec4,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST, SEDIMENT_FLOATS } from "./constants";
+import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST } from "./constants";
 
 /**
  * The crust column: what a parcel of crust is made of, how that is packed
@@ -106,8 +106,9 @@ export const oceanDepthCpu = (age: number) => RIDGE_HEIGHT - 0.55 * (1 - Math.ex
  * of the thickness that stands at sea level is `SEA_LEVEL_CRUST`, and more
  * or less than that stands higher or lower by the difference, though never
  * lower than bare sea floor of its age. Sediment and volcanic rock lie on
- * top; the rock under a pile of sediment sinks beneath its weight, so a
- * pile raises the surface by under half its thickness (`SEDIMENT_FLOATS`).
+ * top, each kept as the height it adds. (The rock under a pile of sediment
+ * sinks beneath its weight, so the pile is thicker than the height it
+ * adds: see `SEDIMENT_FLOATS`.)
  * Sea floor about to go under another plate is bent down by `bend`
  * (`trenchBend`).
  */
@@ -117,11 +118,7 @@ export const elevationFrom = (
   sediment: Node,
   volcanic: Node,
   bend: Node,
-) =>
-  max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST))
-    .add(sediment.mul(SEDIMENT_FLOATS))
-    .add(volcanic)
-    .sub(bend);
+) => max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(sediment).add(volcanic).sub(bend);
 export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
   elevationFrom(crust.x, crust.w, rest.z, tag.w, trenchBend(tag.x, crust.y));
 export const elevationCpu = (
@@ -130,11 +127,7 @@ export const elevationCpu = (
   sediment: number,
   volcanic: number,
   bend: number,
-) =>
-  Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) +
-  sediment * SEDIMENT_FLOATS +
-  volcanic -
-  bend;
+) => Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + sediment + volcanic - bend;
 
 /**
  * A trench. A plate going under another is bent down as it nears the edge:

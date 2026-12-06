@@ -1,7 +1,7 @@
 import { hexCellCount } from "@hello-terrain/hex";
 import { hexCanonical, hexCellsEqual, hexNeighbor } from "@hello-terrain/hex/tsl";
 import { Fn, If, instanceIndex, int, ivec2, storage, uint, uniform, uniformArray } from "three/tsl";
-import { StorageBufferAttribute, Vector3 } from "three/webgpu";
+import { StorageBufferAttribute, Vector3, Vector4 } from "three/webgpu";
 import type { Node } from "three/webgpu";
 import { createHexJitter } from "../hexJitter";
 import {
@@ -66,11 +66,12 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   const crust = pair();
   const tag = pair();
 
-  // Per plate: rotation quaternion, angular velocity, then the load it puts
-  // on its collisions (see `plates/forces.ts`).
-  const plateData = new Float32Array(PLATE_SIM_MAX_PLATES * 12);
-  const plateAttribute = new StorageBufferAttribute(plateData, 4);
-  const plateInfo = storage(plateAttribute, "vec4", PLATE_SIM_MAX_PLATES * 3).toReadOnly();
+  // Per plate: rotation quaternion, angular velocity (with its rank), then
+  // the load it puts on its collisions (see `plates/forces.ts`). A few
+  // numbers a plate, so they go as uniforms and leave the storage buffers a
+  // pass may use for the cells.
+  const plateRows = Array.from({ length: PLATE_SIM_MAX_PLATES * 3 }, () => new Vector4(0, 0, 0, 1));
+  const plateInfo = uniformArray(plateRows, "vec4");
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
   const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
@@ -84,9 +85,19 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE,
   ).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
+  // For each cell near a plate boundary: how head-on the plates there are
+  // closing, from 1 through 0 (sliding past) to -1 (parting). See
+  // `systems/faults.ts`.
+  const faultAttribute = new StorageBufferAttribute(new Float32Array(slotCount).fill(1), 1);
+  const fault = storage(faultAttribute, "float", slotCount);
+  // Hotspots: where each is and how strongly it burns. A handful of
+  // numbers, so they go as uniforms too.
   const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
-  const hotspotAttribute = new StorageBufferAttribute(hotspotData, 4);
-  const hotspots = storage(hotspotAttribute, "vec4", PLATE_SIM_MAX_HOTSPOTS).toReadOnly();
+  const hotspotRows = Array.from({ length: PLATE_SIM_MAX_HOTSPOTS }, () => new Vector4());
+  const hotspots = uniformArray(hotspotRows, "vec4");
+  const uploadHotspots = () => {
+    hotspotRows.forEach((row, h) => row.fromArray(hotspotData, h * 4));
+  };
 
   // Depth gained per cell going down the continental slope: from the shelf's
   // edge to the deep sea floor over the slope's width.
@@ -99,7 +110,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
 
   const cellOfSlot = (slot: Node) =>
     ivec2(int(slot.mod(uint(width))).sub(n), int(slot.div(uint(width))).sub(n));
-  const plateRow = (plate: Node) => uint(plate.sub(1)).mul(uint(3));
+  const plateRow = (plate: Node) => int(plate.sub(1)).mul(3);
 
   return {
     level,
@@ -143,9 +154,10 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     rest,
     crust,
     tag,
-    plates: { data: plateData, attribute: plateAttribute },
+    plates: plateRows,
     counters: { data: counterData, attribute: counterAttribute, node: counters },
-    hotspots: { data: hotspotData, attribute: hotspotAttribute, node: hotspots },
+    hotspots: { data: hotspotData, upload: uploadHotspots, node: hotspots },
+    fault: { node: fault },
 
     uniforms: {
       /** Length of the step being taken, in million years. */
@@ -179,11 +191,11 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     /** A plate's rotation quaternion, by plate number + 1. */
     plateRotation: (plate: Node) => plateInfo.element(plateRow(plate)),
     /** A plate's angular velocity, by plate number + 1. */
-    plateSpin: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).xyz,
+    plateSpin: (plate: Node) => plateInfo.element(plateRow(plate).add(1)).xyz,
     /** Higher rides over lower where two sea floors meet (`plates/buoyancy.ts`). */
-    plateRank: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(1))).w,
+    plateRank: (plate: Node) => plateInfo.element(plateRow(plate).add(1)).w,
     /** The load a plate puts on its collisions, as a turning force per length of contact. */
-    plateLoad: (plate: Node) => plateInfo.element(plateRow(plate).add(uint(2))).xyz,
+    plateLoad: (plate: Node) => plateInfo.element(plateRow(plate).add(2)).xyz,
     /**
      * Crust handed back each step to a unit of each plate's collision belt
      * (`plates/ledger.ts`). A uniform, not part of the plates' buffer: the

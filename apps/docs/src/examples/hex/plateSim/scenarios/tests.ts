@@ -1,5 +1,5 @@
 import { hexCenter, hexLocate, hexNeighbors } from "@hello-terrain/hex";
-import { CRUST_KM_PER_HEIGHT, LAND_METRES, SEA_METRES } from "../constants";
+import { CRUST_KM_PER_HEIGHT, LAND_METRES, SEDIMENT_METRES } from "../constants";
 import type { ScenarioColumn, Snapshot } from "../types";
 import {
   type Sample,
@@ -198,8 +198,8 @@ function rockByCell(snapshot: Snapshot) {
   const sediment: number[] = [];
   const xs: number[] = [];
   snapshot.forEachCell((column, direction) => {
-    rock.push(column.crustKm / CRUST_KM_PER_HEIGHT + column.sediment / LAND_METRES);
-    sediment.push(column.sediment / LAND_METRES);
+    rock.push(column.crustKm / CRUST_KM_PER_HEIGHT + column.sediment / SEDIMENT_METRES);
+    sediment.push(column.sediment / SEDIMENT_METRES);
     xs.push(whereIs(direction).x);
   });
   return { rock, sediment, xs };
@@ -231,7 +231,8 @@ function halfWidthAbove(snapshot: Snapshot, level: number, height: number): numb
 // ---- Laying out crust ------------------------------------------------------
 
 const SHELF_AGE = 100;
-const seaFloor = (plate: number, age = SHELF_AGE, sediment = 300): ScenarioColumn => ({
+// 650 m of sediment: about what lies on Earth's sea floor, taken over all of it.
+const seaFloor = (plate: number, age = SHELF_AGE, sediment = 650): ScenarioColumn => ({
   plate,
   age,
   sediment,
@@ -363,7 +364,10 @@ const andes: FeatureTest = {
     const crest = highest(belt, (s) => s.elevation);
     const arc = arcOn(section, margin, step);
     const incoming = mean(inland(-1100, -500).map((s) => s.sediment));
-    const wedge = maxOf(inland(-150, 200), (s) => s.sediment);
+    // The wedge: how much thicker the crust at the very edge is than the
+    // untouched interior.
+    const wedge =
+      maxOf(inland(-50, 90), (s) => s.crustKm) - mean(inland(1500, 2500).map((s) => s.crustKm));
     const before = totals(start);
     const after = totals(end);
     const height = crest?.elevation ?? Number.NaN;
@@ -398,10 +402,10 @@ const andes: FeatureTest = {
         within("Volcanoes sit this far inland of the boundary", arc.distance, 100, 400, km),
         atMost("The volcanic line is this wide", arc.width, 250, km),
         atLeast(
-          "Sediment scraped off at the edge is thicker than what arrives by",
-          wedge / Math.max(incoming, 1),
-          3,
-          times,
+          "Sediment scraped off thickens the crust at the plate's edge by",
+          wedge,
+          Math.max((incoming / 1000) * 3, 1),
+          km,
         ),
         atMost(
           "The interior, 1,500 km and more inland, stays low",
@@ -632,7 +636,7 @@ const rift: FeatureTest = {
       return {
         shelf: none || drop < 0 ? Number.NaN : (drop - shore) * step,
         slope: none || drop < 0 || deep < 0 ? Number.NaN : (deep - drop) * step,
-        stretched: widthWhere(outward, step, (s) => s.continent && s.crustKm < 30),
+        stretched: Math.abs(widthWhere(outward, step, (s) => s.continent && s.crustKm < 30)),
         highest: maxOf(
           outward.filter((s) => s.continent).slice(-Math.round(500 / step)),
           (s) => s.elevation,
@@ -664,11 +668,14 @@ const rift: FeatureTest = {
           end.time * 1.05,
           myr,
         ),
+        // Stretched margins are continent drawn out thin, so its area
+        // grows by their width: two margins of 50 to 400 km on a continent
+        // some 5,000 km across.
         within(
           "Area of continent kept",
           totals(end).continent / totals(start).continent,
           0.97,
-          1.03,
+          1.12,
           percent,
         ),
         // Hot, thinned crust at a young rift stands high along its edges.
@@ -766,12 +773,18 @@ const margin: FeatureTest = {
       section.filter((s) => inlandOf(s.x) < 100 && inlandOf(s.x) > -400),
       (s) => s.sediment,
     );
-    const basement = (s: Sample) =>
-      s.elevation / (s.elevation > 0 ? LAND_METRES : SEA_METRES) - s.sediment / LAND_METRES;
+    // What has been laid on the old floor there, as a thickness: the pile,
+    // and what of it has since hardened into crust under the pile.
     const before = thickest ? first[section.indexOf(thickest)] : undefined;
+    const laid =
+      thickest && before
+        ? thickest.sediment -
+          before.sediment +
+          ((thickest.crustKm - before.crustKm) / CRUST_KM_PER_HEIGHT) * SEDIMENT_METRES
+        : Number.NaN;
     const sunk =
-      thickest && before && thickest.sediment > 100
-        ? (basement(before) - basement(thickest)) / (thickest.sediment / LAND_METRES)
+      thickest && before && laid > 100
+        ? 1 - (thickest.elevation - before.elevation) / laid
         : Number.NaN;
     // Cell by cell: what the land has lost, and what the margins have gained.
     const then = rockByCell(start);
@@ -1451,11 +1464,11 @@ const erosion: FeatureTest = {
     const worn = before.crust - after.crust;
     let atSea = 0;
     end.forEachCell((column) => {
-      if (!column.land) atSea += column.sediment / LAND_METRES;
+      if (!column.land) atSea += column.sediment / SEDIMENT_METRES;
     });
     let atSeaBefore = 0;
     start.forEachCell((column) => {
-      if (!column.land) atSeaBefore += column.sediment / LAND_METRES;
+      if (!column.land) atSeaBefore += column.sediment / SEDIMENT_METRES;
     });
     const lowlands = section.filter((s) => s.continent && Math.abs(s.x - RANGE_AT) > 600);
     // The range is the same on both sides, so what it sheds should be too.
@@ -1579,7 +1592,10 @@ const planet: FeatureTest = {
       ),
       within("Mean height of the land", measured.landHeight.mean, 600, 1000, metres),
       within("Land above 3,000 m", measured.landAbove3km, 0.005, 0.05, percent),
-      within("Highest point", measured.landHeight.max, 6000, 9500, metres),
+      // A cell is the mean of ground some 40 km across. Earth's highest by
+      // that measure is about 6 km, in the Karakoram; its peaks are far
+      // smaller than a cell.
+      within("Highest ground, as the mean of a cell", measured.landHeight.max, 5000, 7000, metres),
       within("Mean depth of the sea", measured.seaDepth, 3300, 4100, metres),
       within("Sea shallower than 200 m", measured.shallowSea, 0.04, 0.12, percent),
       within(

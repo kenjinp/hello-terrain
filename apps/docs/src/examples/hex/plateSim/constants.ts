@@ -90,7 +90,7 @@ export const PLANET_RADIUS_KM = 6371;
 /** Elevation of brand-new sea floor at a ridge (sea level is 0). */
 export const RIDGE_HEIGHT = -0.3;
 /** Time for new crust to lose about two thirds of its glow, in million years. */
-export const HEAT_FADE_YEARS = 12;
+export const HEAT_FADE_YEARS = 9;
 /**
  * How fast things spread sideways, in square km per million years, so that
  * they cover the same ground at every level of the grid (see
@@ -134,10 +134,13 @@ export const VOLCANIC_FIELD_HEIGHT = 0.3;
 /**
  * How much of a pile of sediment shows as height. The rest is the rock
  * beneath sinking under the load: sediment is about two thirds as dense as
- * the mantle that gives way under it.
+ * the mantle that gives way under it. The simulation keeps sediment as the
+ * height it adds; its thickness is that divided by this (`SEDIMENT_METRES`).
  */
 export const SEDIMENT_FLOATS = 0.45;
 export const LAND_METRES = 6500;
+/** Metres of sediment in a pile that adds a height of 1. */
+export const SEDIMENT_METRES = LAND_METRES / SEDIMENT_FLOATS;
 /**
  * Crust floats on the mantle (isostasy), so the height of a continent follows
  * its thickness: normal crust stands at sea level, and extra thickness shows

@@ -1,6 +1,6 @@
 import { hexCanonical, hexLocate, hexNeighbors } from "@hello-terrain/hex";
 import * as THREE from "three/webgpu";
-import { CRUST_KM_PER_HEIGHT, LAND_METRES } from "../constants";
+import { CRUST_KM_PER_HEIGHT, LAND_METRES, SEDIMENT_METRES } from "../constants";
 import { DEFAULT_PARAMS, createPlateSim } from "../index";
 import type { PlateSimParams } from "../types";
 
@@ -150,10 +150,10 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           cont[s] = c.continent ? 1 : 0;
           elev[s] = c.elevation;
           slots.push(s);
-          rock += c.crustKm / CRUST_KM_PER_HEIGHT + c.sediment / LAND_METRES;
+          rock += c.crustKm / CRUST_KM_PER_HEIGHT + c.sediment / SEDIMENT_METRES;
           crustSum += c.crustKm / CRUST_KM_PER_HEIGHT;
-          if (c.continent) landSed += c.sediment / LAND_METRES;
-          else seaSed += c.sediment / LAND_METRES;
+          if (c.continent) landSed += c.sediment / SEDIMENT_METRES;
+          else seaSed += c.sediment / SEDIMENT_METRES;
           volc += c.volcanic / LAND_METRES;
           if (!c.land) {
             sea++;

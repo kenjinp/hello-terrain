@@ -40,14 +40,19 @@ export function turnPlates(plates: Plate[], dt: number) {
 
 /** Send every plate's rotation, spin and load to the GPU. */
 export function uploadPlates(world: World, plates: Plate[]) {
-  const { data, attribute } = world.plates;
+  const rows = world.plates;
   for (let p = 0; p < PLATE_SIM_MAX_PLATES; p++) {
     const plate = plates[p];
-    data.set(plate ? plate.rotation : [0, 0, 0, 1], p * 12);
+    const [x, y, z, w] = plate ? plate.rotation : [0, 0, 0, 1];
+    rows[p * 3].set(x, y, z, w);
     // With the spin: the plate's rank, which decides who rides over whom.
-    data.set(plate?.active ? [...plate.spin, plate.rank ?? 0] : [0, 0, 0, 0], p * 12 + 4);
-    data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
+    if (plate?.active) {
+      rows[p * 3 + 1].set(plate.spin[0], plate.spin[1], plate.spin[2], plate.rank ?? 0);
+      rows[p * 3 + 2].set(plate.load[0], plate.load[1], plate.load[2], 0);
+    } else {
+      rows[p * 3 + 1].set(0, 0, 0, 0);
+      rows[p * 3 + 2].set(0, 0, 0, 0);
+    }
     world.repayByPlate.array[p] = plate?.active ? (plate.repaying ?? 0) : 0;
   }
-  attribute.needsUpdate = true;
 }
