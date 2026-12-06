@@ -114,6 +114,8 @@ export type ScenarioSetup = {
 };
 
 export type PlateSimStatus = {
+  /** Last diagnostic observation, which may lag submitted GPU work. */
+  work: { pendingYears: number; phase: number; error: number };
   /** Simulated time, in millions of years. */
   time: number;
   plates: number;
@@ -290,6 +292,15 @@ export type PlateSim = {
   setWindow: (center: Direction, up: Direction, widthKm: number) => void;
   /** Read the whole state back, to look things up in on the CPU. Slow. */
   snapshot: (renderer: WebGPURenderer) => Promise<Snapshot>;
+  /** Retain an entire interval and submit one to eight fixed GPU batches (one
+   * by default), without readback or waiting for completion. Zero years pumps
+   * pending work. Cannot overlap advance/advanceTo; reset cancels old work.
+   * Do not call the transitional CPU reorganise bridge until advanceTo has
+   * drained this work; submit alone does not migrate fracture to the GPU. */
+  submit: (renderer: WebGPURenderer, years: number, batches?: number) => void;
+  /** Refresh diagnostic status only; does not advance physical work or wait
+   * for all requested time. Status can lag subsequent submissions. */
+  observe: (renderer: WebGPURenderer) => Promise<void>;
   /** Request an interval in Myr. The transitional CPU fracture bridge caps it
    * at twelve reference steps; await completion before reorganising. */
   advance: (renderer: WebGPURenderer, years: number) => Promise<void>;

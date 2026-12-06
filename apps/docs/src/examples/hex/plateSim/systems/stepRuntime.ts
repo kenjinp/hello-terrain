@@ -238,8 +238,8 @@ export function createStepRuntime(world: World) {
       surface.reset(renderer);
     },
     request(renderer: WebGPURenderer, years: number, absolute = false) {
-      if (!Number.isFinite(years) || years < 0)
-        throw new Error("Requested time must be finite and nonnegative");
+      if (!Number.isFinite(years) || years < 0 || !Number.isFinite(Math.fround(years)))
+        throw new Error("Requested time must be finite, nonnegative and representable");
       requestedYears.value = Math.fround(years);
       requestedYearsLow.value = years - requestedYears.value;
       requestedAbsolute.value = absolute;
