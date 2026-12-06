@@ -1931,3 +1931,40 @@ finds policy cycles in random branching fixtures0,4,34(seed1827). No unconverged
 iteration or conservation-only result is accepted as transport correctness.
 The grounded tree solver remains valid for its stated linear equation; these
 failures concern the nonlinear physical transport closure and active-set method.
+
+
+## GPU advancement schedule (isolated, December 6)
+
+`systems/stepSchedule.ts` owns requested backlog, accepted physical time, step
+interval, exchange count/parity and the integer-Myr river barrier. The host
+submits the same sequence of indirect passes in each batch. A GPU callback reads
+the post-movement stability bound; no intermediate readback selects dt or the
+number of exchanges. Time advances after aging completes. The final age pass
+performs the last exchange, leaving the settled buffer authoritative. Unfinished
+river work gates further movement while preserving all pending physical time.
+The controller uses124bytes, including five indirect dispatch records; time and
+backlog use compensated float32 pairs. A nonrepresentable exchange count produces
+an explicit numerical error rather than clipping the count.
+
+Eight RTX4090/Chrome158 fixtures pass: idle batches;1/3/9exchange counts;
+backlog after a single batch; a river still pending; small increments at large
+elapsed time; invalid step/count errors; and new requests during unfinished work.
+The2.5Myr request completes10moves/ages and40total exchanges, with15each of the
+exchange-only passes and2river solves. The unfinished-river witness stays at
+1Myr with1.5Myr pending, no duplicate moves or parity errors. At elapsed
+1,000,000.125Myr, a float32request of0.002Myr is preserved to4.66e-10Myr.
+Other time-balance errors are zero. Additional requests totaling2.25Myr complete
+without dropping backlog. Shader use is at most3storage bindings in these
+fixtures. Docs typecheck and focused two-file lint pass.
+
+Reproduce with`checkStepSchedule(renderer)` or task bundle
+`gpu-step-schedule-requests`, method
+`runStepScheduleCheck("hardware-gpu-step-schedule-requests")`.
+Raw`hardware-gpu-step-schedule-requests-level-0.json` SHA256:`2da1c9c15845cb51257ead215be21a9557e576c813821f17e29a746892d69e56`.
+
+This controller is not connected to live simulation yet. Integration must place
+its shared fields where movement/aging retain the eight-binding limit, connect
+the GPU river completion gate, move plate balance/topology to GPU, and remove
+both existing host backlog clamps. The fixture's river work is an explicit
+three-batch test gate, not a replacement physical river model. No final pacing
+or throughput improvement is claimed from these scheduling fixtures.
