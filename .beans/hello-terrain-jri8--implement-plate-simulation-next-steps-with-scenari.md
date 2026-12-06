@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T21:14:09Z
+updated_at: 2026-12-06T21:34:48Z
 ---
+
 
 
 
@@ -309,3 +310,6 @@ Corrected an isolated feedback-fixture SI normalization bug: projection expects2
 
 
 Local pressure/basal/volume coupling verified:112 element groups,7 pressure groups and12 membrane/basal groupsL3/8/9. Independent continuum/gauge/work/invalid checks pass. Canonical paired flux accumulation fixes near-rigid conservation failures without weakening checks; adding basal action after internal-force summation improves linearity. Facet rigid local inflow still exists (documented), so this is not live transport. All feature/local-solve/thermal/rupture/interactive gates remain open.
+
+
+Paired element/reduction arithmetic verified:138 paired element groups (including sub-ulp corrections and low-word validity),128 original groups numerically identical, exact-superaccumulator reductions through1,050,625slots. Force/work equality reaches1.3e-13. Experimental paired sphere operator has a strict tiny-correction failure atL8/9; still uncommitted and under investigation. No feature/live completion claim.

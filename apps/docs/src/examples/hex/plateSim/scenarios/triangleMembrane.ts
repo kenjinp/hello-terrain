@@ -1,18 +1,21 @@
-import { Fn, float, instanceIndex, storage, vec4 } from "three/tsl";
+import { Fn, float, instanceIndex, storage, vec3, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
 import { triangleMembrane } from "../behaviours/triangleMembrane";
+import { triangleMembranePaired } from "../behaviours/triangleMembranePaired";
 
 /** Independent Cartesian tangent projection/barycentric-gradient reference.
  * GPU arithmetic instead uses an orthonormal two-dimensional element frame. */
 export async function checkTriangleMembrane(
   renderer: WebGPURenderer,
   timed?: (run: () => void) => Promise<unknown>,
+  paired = false,
 ) {
   type V = [number, number, number];
   type Sample = {
     name: string;
     position: V[];
     velocity: V[];
+    low?: V[];
     etaH: number;
     valid: boolean;
     rigid?: boolean;
@@ -202,19 +205,68 @@ export async function checkTriangleMembrane(
     ],
   ] as [string, Partial<Sample>][])
     samples.push({ ...base, name, ...changes, valid: false });
+  const lowStart = samples.length;
+  if (paired) {
+    for (const scale of [1, 1e-4, 1e-8, 1e-12]) {
+      const low = base.velocity.map((v) => mul(v, scale));
+      samples.push({
+        ...base,
+        name: `paired correction ${scale}`,
+        velocity: [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+        ],
+        low,
+      });
+      samples.push({
+        ...base,
+        name: `same correction below translation ulp ${scale}`,
+        velocity: [
+          [1e8, -2e8, 3e8],
+          [1e8, -2e8, 3e8],
+          [1e8, -2e8, 3e8],
+        ],
+        low,
+      });
+    }
+    samples.push({
+      ...base,
+      name: "nonfinite velocity low word",
+      low: [
+        [NaN, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+      valid: false,
+    });
+  }
+  const inputRows = paired ? 9 : 6,
+    outputRows = paired ? 8 : 4;
   const data = new Float32Array(
       samples.flatMap((s) =>
         s.position
           .flatMap((v, k) => [...v, k === 0 ? s.etaH : 0])
-          .concat(s.velocity.flatMap((v) => [...v, 0])),
+          .concat(s.velocity.flatMap((v) => [...v, 0]))
+          .concat(
+            paired
+              ? (
+                  s.low ?? [
+                    [0, 0, 0],
+                    [0, 0, 0],
+                    [0, 0, 0],
+                  ]
+                ).flatMap((v) => [...v, 0])
+              : [],
+          ),
       ),
     ),
     sourceAttribute = new StorageBufferAttribute(data, 4),
-    source = storage(sourceAttribute, "vec4", samples.length * 6).toReadOnly(),
-    attribute = new StorageBufferAttribute(new Float32Array(samples.length * 16), 4),
-    output = storage(attribute, "vec4", samples.length * 4);
+    source = storage(sourceAttribute, "vec4", samples.length * inputRows).toReadOnly(),
+    attribute = new StorageBufferAttribute(new Float32Array(samples.length * outputRows * 4), 4),
+    output = storage(attribute, "vec4", samples.length * outputRows);
   const pass = Fn(() => {
-    const i = instanceIndex.mul(6),
+    const i = instanceIndex.mul(inputRows),
       row = source.element(i).toVar(),
       position = [row.xyz, source.element(i.add(1)).xyz, source.element(i.add(2)).xyz] as [
         Node,
@@ -226,30 +278,85 @@ export async function checkTriangleMembrane(
         source.element(i.add(4)).xyz,
         source.element(i.add(5)).xyz,
       ] as [Node, Node, Node],
-      result = triangleMembrane(position, velocity, row.w),
-      at = instanceIndex.mul(4);
+      precise = paired
+        ? triangleMembranePaired(
+            position,
+            velocity,
+            [
+              source.element(i.add(6)).xyz,
+              source.element(i.add(7)).xyz,
+              source.element(i.add(8)).xyz,
+            ],
+            row.w,
+          )
+        : undefined,
+      result = precise
+        ? {
+            strain: vec3(precise.strain[0].x, precise.strain[1].x, precise.strain[2].x),
+            action: precise.actionHigh,
+            power: precise.power.x,
+            area: precise.area,
+            valid: precise.valid,
+            divergence: precise.divergence.x,
+          }
+        : triangleMembrane(position, velocity, row.w),
+      at = instanceIndex.mul(outputRows);
     output.element(at).assign(vec4(result.strain, float(result.valid)));
     output.element(at.add(1)).assign(vec4(result.action[0], result.power));
     output.element(at.add(2)).assign(vec4(result.action[1], result.area));
     output.element(at.add(3)).assign(vec4(result.action[2], result.divergence));
+    if (precise) {
+      output
+        .element(at.add(4))
+        .assign(vec4(precise.strain[0].y, precise.strain[1].y, precise.strain[2].y, 0));
+      output.element(at.add(5)).assign(vec4(precise.actionLow[0], precise.power.y));
+      output.element(at.add(6)).assign(vec4(precise.actionLow[1], 0));
+      output.element(at.add(7)).assign(vec4(precise.actionLow[2], precise.divergence.y));
+    }
   })()
     .compute(samples.length)
-    .setName("plateSimTriangleMembraneCheck");
+    .setName(paired ? "plateSimTriangleMembranePairedCheck" : "plateSimTriangleMembraneCheck");
   const run = () => renderer.compute(pass as never),
-    read = async () => new Float32Array(await renderer.getArrayBufferAsync(attribute));
+    read = async () => {
+      const raw = new Float32Array(await renderer.getArrayBufferAsync(attribute));
+      if (!paired) return raw;
+      // Preserve both words in the independent observer. Collapsing them on
+      // GPU would test an extra float32 truncation rather than this operator.
+      return Float64Array.from({ length: samples.length * 16 }, (_, k) => {
+        const at = Math.floor(k / 16) * 32 + (k % 16);
+        return raw[at] + raw[at + 16];
+      });
+    };
   try {
     run();
     const actual = await read();
     const cases = samples.map((s, i) => {
       const position = Array.from(
           { length: 3 },
-          (_, k) => Array.from(data.subarray(i * 24 + k * 4, i * 24 + k * 4 + 3)) as V,
+          (_, k) =>
+            Array.from(
+              data.subarray(i * inputRows * 4 + k * 4, i * inputRows * 4 + k * 4 + 3),
+            ) as V,
         ),
         velocity = Array.from(
           { length: 3 },
-          (_, k) => Array.from(data.subarray(i * 24 + 12 + k * 4, i * 24 + 15 + k * 4)) as V,
+          (_, k) =>
+            Array.from(
+              data.subarray(i * inputRows * 4 + 12 + k * 4, i * inputRows * 4 + 15 + k * 4),
+            ) as V,
         ),
-        etaH = data[i * 24 + 3],
+        centeredVelocity = paired
+          ? velocity.map(
+              (v, k) =>
+                v.map(
+                  (component, axis) =>
+                    component -
+                    velocity[0][axis] +
+                    (data[i * 36 + 24 + k * 4 + axis] - data[i * 36 + 24 + axis]),
+                ) as V,
+            )
+          : velocity,
+        etaH = data[i * inputRows * 4 + 3],
         observed = {
           area: actual[i * 16 + 11],
           power: actual[i * 16 + 7],
@@ -259,7 +366,7 @@ export async function checkTriangleMembrane(
           ),
         },
         expected = s.valid
-          ? reference({ ...s, position, velocity, etaH })
+          ? reference({ ...s, position, velocity: centeredVelocity, etaH })
           : {
               area: 0,
               power: 0,
@@ -281,8 +388,10 @@ export async function checkTriangleMembrane(
           norm(sub(position[2], position[0])),
         ),
         rate =
-          Math.max(norm(sub(velocity[1], velocity[0])), norm(sub(velocity[2], velocity[0]))) /
-          length,
+          Math.max(
+            norm(sub(centeredVelocity[1], centeredVelocity[0])),
+            norm(sub(centeredVelocity[2], centeredVelocity[0])),
+          ) / length,
         forceScale = Math.max((etaH * expected.area * rate) / length, 1e-30),
         powerScale = Math.max(etaH * expected.area * rate * rate, 1e-30),
         actionError =
@@ -290,7 +399,7 @@ export async function checkTriangleMembrane(
         powerError = Math.abs(observed.power - expected.power) / powerScale,
         divergenceError =
           Math.abs(observed.divergence - expected.divergence) / Math.max(rate, 1e-30),
-        work = velocity.reduce((sum, v, k) => sum + dot(v, observed.action[k]), 0),
+        work = centeredVelocity.reduce((sum, v, k) => sum + dot(v, observed.action[k]), 0),
         workError = Math.abs(work - observed.power) / powerScale,
         forceBalance = norm(observed.action.reduce(add, [0, 0, 0] as V)) / forceScale,
         torque =
@@ -363,6 +472,15 @@ export async function checkTriangleMembrane(
       pass: symmetryError < 3e-6,
       symmetryError,
     } as (typeof cases)[number]);
+    if (paired)
+      cases.push({
+        name: "sub-ulp corrections are invariant under a large common translation",
+        pass: [0, 1, 2, 3].every((k) =>
+          actual
+            .subarray((lowStart + 2 * k) * 16, (lowStart + 2 * k + 1) * 16)
+            .every((v, j) => v === actual[(lowStart + 2 * k + 1) * 16 + j]),
+        ),
+      });
     run();
     const repeated = await read();
     cases.push({
