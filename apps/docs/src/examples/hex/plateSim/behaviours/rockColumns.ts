@@ -3,7 +3,7 @@ import type { Node } from "three/webgpu";
 import { CRUST_DENSITY, MANTLE_DENSITY, NORMAL_CRUST_KM } from "../constants";
 
 /**
- * Physical column model for the GPU river migration, not yet used by live rivers.
+ * Physical column model shared by live elevation, material conversion and GPU rivers.
  * All solid grains use the existing crystalline density. Saturated sediment has
  * fixed bulk density 2200 kg/m³; water 1000 kg/m³. This corresponds to porosity
  * 1/3, not to equal volumes of bedrock and deposited bulk sediment. Compaction

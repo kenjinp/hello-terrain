@@ -1,3 +1,4 @@
+import { SEDIMENT_SOLID_FRACTION } from "../behaviours/rockColumns";
 import type { WebGPURenderer } from "three/webgpu";
 import { createPlateSim, DEFAULT_PARAMS } from "../index";
 
@@ -44,8 +45,12 @@ export async function checkConservativeWeathering(renderer: WebGPURenderer, leve
     }
     const after = await sum();
     const relativeError =
-      Math.abs(after.volcanic + after.sediment - before.volcanic - before.sediment) /
-      before.volcanic;
+      Math.abs(
+        after.volcanic +
+          after.sediment * SEDIMENT_SOLID_FRACTION -
+          before.volcanic -
+          before.sediment * SEDIMENT_SOLID_FRACTION,
+      ) / before.volcanic;
     return {
       level,
       years: sim.status().time,

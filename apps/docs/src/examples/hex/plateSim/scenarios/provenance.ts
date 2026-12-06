@@ -1,5 +1,5 @@
 import type { WebGPURenderer } from "three/webgpu";
-import { CRUST_KM_PER_HEIGHT, LAND_METRES } from "../constants";
+import { SEDIMENT_SOLID_FRACTION } from "../behaviours/rockColumns";
 import { createPlateSim, DEFAULT_PARAMS } from "../index";
 import type { Column, ScenarioSetup } from "../types";
 
@@ -39,7 +39,7 @@ export async function checkVolcanicProvenance(renderer: WebGPURenderer, level = 
         sim.resetScenario(setup);
       }
       let initial = 0;
-      (await sims[1].snapshot(renderer)).forEachCell((c) => (initial += c.volcanic / LAND_METRES));
+      (await sims[1].snapshot(renderer)).forEachCell((c) => (initial += c.volcanic / 1000));
       for (const sim of sims) {
         while (sim.status().time < 3 - 1e-6)
           await sim.advance(renderer, Math.min(1, 3 - sim.status().time));
@@ -64,9 +64,9 @@ export async function checkVolcanicProvenance(renderer: WebGPURenderer, level = 
         if (!origin) throw new Error("Provenance readback missing");
         const values = [origin.continental, origin.sediment, origin.volcanic];
         const columns = [
-          column.crustKm / CRUST_KM_PER_HEIGHT,
-          column.sediment / LAND_METRES,
-          column.volcanic / LAND_METRES,
+          column.crustKm,
+          (column.sediment / 1000) * SEDIMENT_SOLID_FRACTION,
+          column.volcanic / 1000,
         ];
         values.forEach((value, k) => {
           total += value;
@@ -103,7 +103,7 @@ export async function checkVolcanicProvenance(renderer: WebGPURenderer, level = 
   return { level, results, pass: results.every((result) => result.pass) };
 }
 
-/** A snapshot taken immediately after the last CPU river solve must agree
+/** A snapshot taken immediately after the last GPU river solve must agree
  * with the GPU probe, which uploads pending attributes before reading them. */
 export async function checkRiverReadback(renderer: WebGPURenderer, level = 5) {
   const sim = createPlateSim(level);

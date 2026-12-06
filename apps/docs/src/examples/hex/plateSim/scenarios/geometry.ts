@@ -1,4 +1,5 @@
-import { CRUST_KM_PER_HEIGHT, LAND_METRES, PLANET_RADIUS_KM } from "../constants";
+import { SEDIMENT_SOLID_FRACTION } from "../behaviours/rockColumns";
+import { PLANET_RADIUS_KM } from "../constants";
 import type { Column, Snapshot } from "../types";
 
 /**
@@ -203,9 +204,9 @@ export function swallowedShare(start: Snapshot, end: Snapshot, closingKmPerMyr: 
   return (after[1] - before[1] - (after[0] - before[0])) / Math.max(expected, 1e-9);
 }
 
-/** A parcel's rock as one thickness: continental crust plus sediment, in the simulation's own unit. */
+/** Solid-equivalent continental rock plus sediment, in physical km. */
 export const rockOf = (column: Column) =>
-  column.crustKm / CRUST_KM_PER_HEIGHT + column.sediment / LAND_METRES;
+  column.crustKm + (column.sediment / 1000) * SEDIMENT_SOLID_FRACTION;
 
 /** Totals over the planet, or over the part of it a test cares about. */
 export function totals(
@@ -218,9 +219,9 @@ export function totals(
     if (!inside(x, north, column)) return;
     sum.cells++;
     sum.rock += rockOf(column);
-    sum.crust += column.crustKm / CRUST_KM_PER_HEIGHT;
-    sum.sediment += column.sediment / LAND_METRES;
-    sum.volcanic += column.volcanic / LAND_METRES;
+    sum.crust += column.crustKm;
+    sum.sediment += (column.sediment / 1000) * SEDIMENT_SOLID_FRACTION;
+    sum.volcanic += column.volcanic / 1000;
     if (column.continent) sum.continent++;
     if (column.land) sum.land++;
   });

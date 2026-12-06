@@ -8,7 +8,9 @@ import {
   LAND_METRES,
   PLANET_RADIUS_KM,
   SEA_METRES,
+  SURFACE_KM_PER_HEIGHT,
 } from "./constants";
+import { SEDIMENT_SOLID_FRACTION } from "./behaviours/rockColumns";
 import { elevationCpu } from "./crust";
 import type { Clock, Column, Plate, Snapshot } from "./types";
 import type { World } from "./world";
@@ -18,9 +20,9 @@ import type { World } from "./world";
  * in on the CPU as often as wanted. This is what the feature tests measure
  * from (`scenarios/`).
  *
- * Heights come out in metres, on the scales the views use (land and sea are
- * stretched differently); thicknesses of sediment and volcanic rock come out
- * as the metres of height they add.
+ * Heights are physical metres with one land/sea scale. Sediment is bulk
+ * thickness in metres; volcanic rock is solid thickness in metres. Passive
+ * markers are solid-equivalent km in each reservoir.
  */
 export async function takeSnapshot(
   world: World,
@@ -61,9 +63,9 @@ export async function takeSnapshot(
       ...(provenance
         ? {
             initialVolcanic: {
-              continental: provenance[slot * 4],
-              sediment: provenance[slot * 4 + 1],
-              volcanic: provenance[slot * 4 + 2],
+              continental: provenance[slot * 4] * CRUST_KM_PER_HEIGHT,
+              sediment: provenance[slot * 4 + 1] * SURFACE_KM_PER_HEIGHT * SEDIMENT_SOLID_FRACTION,
+              volcanic: provenance[slot * 4 + 2] * SURFACE_KM_PER_HEIGHT,
             },
           }
         : {}),

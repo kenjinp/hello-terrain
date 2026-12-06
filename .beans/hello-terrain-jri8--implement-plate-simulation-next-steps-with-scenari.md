@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T09:54:51Z
+updated_at: 2026-12-06T10:15:51Z
 ---
+
 
 
 
@@ -204,3 +205,6 @@ GPU river stage controller replaces host convergence polling in the isolated com
 
 
 Resolved large-basin GPU capacity failures by algebraically eliminating each cell loading before Newton, with paired branch/residual arithmetic. Original physical equations/tolerances unchanged; no smoothing needed. L7/8/9 mixed-cover spheres pass (138/230/369capacityticks), <=2.2e-12physicalinventoryerror;12fixtures,1000forests,6lifecycle andclockbarrierspass. Independentreference22updates largebasin/max7random. Fulloutputhashes and rejectednumericalexperimentsrecorded; typechecklintpass,8bindings. L9fixed1024tickGPU2.45s includesidlework; optimize/measureliveperformance next. Units/marine/GPUplateforces/fracture/finalfeaturegatesstillopen.
+
+
+Live GPU river integration checkpoint: shared physical builder now owns river evolution and completion at integer-Myr GPU barriers; zero forcing skips exactly, failures preserve pending time, reset repeats. Normalized C/S/V and passive markers convert to physical solid/bulk quantities; loading and measurement units are consistent. Adapter/reference L5/8/9 and reset pass within 0.01 m; solid inventory error <7.1e-9. Provenance, weathering, snapshot, shared clock, lifecycle and 18 scheduler cases pass. Full hardware L8 is 73/32/4 versus 79/26/4 before: collision belt 6070 m and erosion width 2.64x regress; shelf/planet feature gaps remain. No target relaxed. Outer clock polling, CPU plate forces/mantle/rifting and frame pacing remain open. No completion or publication claim.

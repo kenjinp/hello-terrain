@@ -7,7 +7,6 @@ import { describeTile, pickCell } from "./inspect";
 import { reorganisePlates } from "./plates/reorganise";
 import { mulberry32 } from "./random";
 import { createProbe } from "./systems/probe";
-import { createRiverErosion } from "./systems/riverErosion";
 import { createSplitPlate } from "./systems/splitPlate";
 import {
   type Clock,
@@ -78,7 +77,6 @@ export function createPlateSim(
   const stepping = createStepRuntime(world);
   const splitPass = createSplitPlate(world);
   const probe = createProbe(world);
-  const rivers = createRiverErosion(world);
   const colorNode = createColorNode(world);
   const mapColorNode = createColorNode(world, "mercator");
   const windowColorNode = createColorNode(world, "window");
@@ -104,9 +102,8 @@ export function createPlateSim(
   };
   let generation = 0;
   let advanceTail = Promise.resolve();
-  // A fixed physical cadence gives both grids the same implicit erosion
-  // solve, independently of rendering and plate-reorganisation frequency.
-  const riverInterval = 1;
+  let pendingRiverReset = true;
+  let riverRuns = 0;
 
   return {
     level,
@@ -152,12 +149,14 @@ export function createPlateSim(
     },
     reset(options) {
       generation++;
-      rivers.reset();
+      pendingRiverReset = true;
+      riverRuns = 0;
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
       generation++;
-      rivers.reset();
+      pendingRiverReset = true;
+      riverRuns = 0;
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
       world.uniforms.hotspotCount.value = params.hotspots;
       pulseHotspots(world, params.hotspots, clock.time);
@@ -167,8 +166,12 @@ export function createPlateSim(
       const requestedGeneration = generation;
       const pending = advanceTail.then(async () => {
         if (requestedGeneration !== generation) return;
-        // Keep the existing request limit until physical-time plate balance and
-        // the nonblocking GPU river path replace the remaining CPU bridge.
+        if (pendingRiverReset) {
+          stepping.resetRiver(renderer);
+          pendingRiverReset = false;
+        }
+        // Keep the existing request limit until physical-time plate balance
+        // replaces the remaining CPU force/rift bridge.
         stepping.request(renderer, Math.min(span, world.maxStepYears * 12));
         for (;;) {
           stepping.tick(renderer);
@@ -183,16 +186,8 @@ export function createPlateSim(
           clock.lastExchangeSubsteps = observed[11];
           if (observed[14] !== 0)
             throw new Error(`GPU physical-step scheduler error ${observed[14]}`);
-          if (observed[7] === 4) {
-            await rivers.run(
-              renderer,
-              riverInterval,
-              params.erosionRate,
-              () => requestedGeneration === generation,
-            );
-            if (requestedGeneration !== generation) return;
-            stepping.finishRiver(renderer);
-          } else if (observed[7] === 0 && observed[2] + observed[3] <= 0) break;
+          riverRuns = observed[13];
+          if (observed[7] === 0 && observed[2] + observed[3] <= 0) break;
         }
       });
       // Serialize callers while still returning each operation's own error.
@@ -214,7 +209,7 @@ export function createPlateSim(
       steps: clock.steps,
       exchangeSteps: clock.exchangeSteps,
       lastExchangeSubsteps: clock.lastExchangeSubsteps,
-      rivers: rivers.status(),
+      rivers: { runs: riverRuns, bytes: stepping.riverBytes },
       land: clock.landShare,
       owed: clock.owed,
       repaying: clock.repaying,

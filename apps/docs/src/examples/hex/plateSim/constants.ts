@@ -69,8 +69,6 @@ export const GRIP_GAIN = 1500;
 
 /** Used to turn cells into kilometres, so the sliders read in Earth's units. */
 export const PLANET_RADIUS_KM = 6371;
-/** Elevation of brand-new sea floor at a ridge (sea level is 0). */
-export const RIDGE_HEIGHT = -2600 / 8000;
 /** Time for new crust to lose about two thirds of its glow, in million years. */
 export const HEAT_FADE_YEARS = 12;
 /** Surface lava cools faster than the oceanic lithosphere beneath it (Myr). */
@@ -112,6 +110,12 @@ export const VOLCANIC_FIELD_HEIGHT = 0.3;
 
 /** Metres per unit of elevation, above and below sea level, for the NOAA ramp. */
 export const LAND_METRES = 6500;
+/** One common physical elevation scale above and below sea level. */
+export const SEA_METRES = LAND_METRES;
+/** Kilometres per stored sediment bulk or volcanic solid column unit. */
+export const SURFACE_KM_PER_HEIGHT = LAND_METRES / 1000;
+/** Elevation of brand-new sea floor at a ridge (sea level is 0). */
+export const RIDGE_HEIGHT = -2600 / LAND_METRES;
 /**
  * Crust floats on the mantle (isostasy), so the height of a continent follows
  * its thickness: normal crust stands at sea level, and extra thickness shows
@@ -132,7 +136,6 @@ export const SEA_LEVEL_CRUST = NORMAL_CRUST_KM / CRUST_KM_PER_HEIGHT;
  * a stretched margin.
  */
 export const CONTINENT_MIN = 0.35;
-export const SEA_METRES = 8000;
 /** Elevation of untouched continent, which the ramp shows as low plains. */
 export const PLAINS = 0.08;
 /** How far above the plains the hardest squeeze can hold the ground. */

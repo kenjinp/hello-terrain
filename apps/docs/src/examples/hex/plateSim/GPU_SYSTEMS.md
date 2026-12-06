@@ -22,7 +22,7 @@ cannot establish correctness of the live path. Grid construction is static input
 
 `systems/stepRuntime.ts` submits a fixed sequence: begin → rigid rotation/plume
 source → movement → GPU exchange-count calculation → a pair of exchanges →
-aging when exchanges finish → clock commit. Each batch contains eight repetitions;
+aging when exchanges finish → clock commit → river stages → GPU river completion. Each batch contains eight repetitions;
 GPU state selects the work. The odd exchange count preserves buffer parity and
 includes the final exchange in aging. Time advances only after that aging pass.
 
@@ -40,42 +40,48 @@ slot alone. `hotspotSources.ts` evaluates the existing two-period prescribed
 plume strength on GPU. Its periods and vent permeability are empirical source
 approximations, not a mantle-convection or plume-head simulation.
 
-The runtime still has a **transitional CPU river bridge** at integer Myr barriers.
-It observes 64 bytes of clock state, executes the old CPU river solve and submits
-its completion acknowledgement. There is no longer a per-step maximum-crust
-readback or CPU exchange-count calculation. The bridge, CPU plate reactions and
-request clamps still violate the final GPU-only contract and must be removed.
-The existing request limit and call-based reorganisation cadence are retained
-during this step so the migration does not silently change force-update cadence.
+Integer-Myr barriers now run `riverEvolution` through the same fixed command list.
+GPU state owns routing, erosion, capacity iteration, positive material transfer,
+completion and failure. A failed river stops the physical clock while retaining
+pending time. Exact zero forcing bypasses the solver without touching columns.
+Reset is an explicit host input that clears the river controller before the next
+request. No river convergence readback chooses a physical stage or result.
+
+The public `advance` API still polls a 64-byte clock observation to fulfill its
+complete-request promise. CPU plate reactions, this outer scheduling dependency,
+request clamps and call-based reorganisation remain outside the final GPU-only
+contract. The interactive path must become bounded submission with retained time
+while plate forces and rifting migrate; this is not a completion claim.
 
 ## Behavior inventory
 
 C = continental column, S = sediment, V = volcanic column, P = plate state,
 R = material coordinates/owner, T = age/material metadata, B = boundary state,
 Q = passive provenance. Lengths are km, areas km², time Myr, angular rates rad/Myr.
-C currently stores a 42.9 km reference column; S/V use 6.5 km. Existing transfers and
-elevation still require the physical-unit migration described below.
+C stores 42.9 km of solid per unit; S stores 6.5 km of saturated bulk and V
+stores 6.5 km of solid. The live adapter converts these to physical km; passive
+markers use each reservoir's normalized storage scale and physical solid km in snapshots.
 
 | Behavior | Read → write | Current execution | Model / remaining gap |
 |---|---|---|---|
-| Clock and exchange stability | request, max C, rates → dt, phase, counts | GPU, live | Conservative diffusion CFL bound; river acknowledgement still comes from CPU. |
+| Clock and exchange stability | request, max C, rates → dt, phase, counts | GPU, live | Conservative diffusion CFL bound; GPU river completion/error barrier. |
 | Rigid rotation | spin, pose, dt → pose | GPU, live | Quaternion exponential, small-angle sinc series, normalization. |
 | Plume source | time, prescribed source → strength | GPU, live | Existing harmonic forcing; empirical source periods and vent pattern remain explicit approximations. |
 | Movement | R/C/S/V/T/P/Q → transported records | GPU, live | Paired finite-volume flux; curved-contact gauge and oceanic transform preservation remain open. |
 | Subduction/docking | arrivals, motion, buoyancy → owner, columns, B | GPU, live | Retention, crustal roots and active-margin features remain failing gates. |
 | Spreading/thermal age | separation, C, age → new floor, T | GPU, live | GDH1 cooling and extension; transform metadata/positivity corrections remain unselected. |
-| Exchange/collapse | adjacent columns, dt → paired C/S/Q flux | GPU, live | Symmetric diffusion and thickness-dependent collapse; dimensional reservoir conversion still required. |
+| Exchange/collapse | adjacent columns, dt → paired C/S/Q flux | GPU, live | Symmetric diffusion and thickness-dependent collapse; dimensional reservoir conversion is applied. |
 | Flexure/trench | age, slab load, distance → bending | GPU, live | Age-dependent elastic rigidity and prescribed slab geometry; feature and boundary-condition checks remain. |
-| Arc/hotspot volcanism | subduction/source flux, dt → V/C/T | GPU, live | Slab-depth source placement; source partition, cap and weathering unit audit remain. |
-| River routing/incision/transport | surface, columns → drainage and C/S/V/Q | CPU, live; GPU builders tested separately | GPU integration and receiving/marine transport remain. |
+| Arc/hotspot volcanism | subduction/source flux, dt → V/C/T | GPU, live | Slab-depth source placement; source partition and caps remain; weathering conserves solid into porous bulk. |
+| River routing/incision/transport | surface, columns → drainage and C/S/V/Q | GPU, live | Shared physical builders and dimensional adapter; marine feature targets still fail. |
 | Census/ledger | running counters → activity, land share, budget | CPU readback | Retire empty plates; diagnostic budget must never repair material. |
 | Plate forces | census, mantle, P → spin/load | CPU | Overdamped torque balance with empirical gains and numerical relaxation; GPU update and physical cadence remain. |
 | Mantle forcing | time, seed → flow/target | CPU | Prescribed stochastic flow is not a convection solution. |
 | Strain/fracture selection | stress/thermal state → strain, new ownership | CPU selection, GPU rewrite | Existing size/insulation thresholds and 24-plane scoring are heuristic; replace with a documented physical approximation. |
 
 `probe`, `snapshot`, `measure`, rendering and terrain sampling are observations.
-Their readbacks are allowed outside advancement dependencies. CPU plate and
-river readbacks are still advancement dependencies, explicitly pending removal.
+Their readbacks are allowed outside advancement dependencies. CPU plate readbacks and outer clock polling are still advancement dependencies,
+explicitly pending removal. River material columns are no longer read back to evolve.
 
 ## Tested GPU river components
 
@@ -84,8 +90,9 @@ requests, convergence, errors and final application without host polling. Six
 material/lifecycle fixtures, coupled clock barriers and mixed-cover spherical
 levels7/8/9 pass. Eliminating local loading from the Newton capacity equation
 resolves the former fine-grid convergence failures without changing the physical
-law or original-equation checks. It is not yet wired into live river evolution;
-performance and physical-unit/marine integration remain open. Each builder owns instance
+law or original-equation checks. The live adapter uses these builders with
+physical units. Feature preservation, marine physics and final interactive pacing
+remain open. Each builder owns instance
 state; immutable input/output contracts permit isolated deterministic tests.
 
 | Builder | Contract / algorithm | Hardware evidence |
@@ -105,11 +112,12 @@ instrumented submission for 256 scheduled outer steps; nonlinear scratch
 performance result. Routing, incision and marine redistribution are outside that
 transport timing. Runtime integration must spread required work across frames,
 retain pending physical time and publish only completed conservative results.
-The composed mixed-cover level-9 diagnostic currently costs about2.45s GPU for
-1024 fixed ticks, including idle work, and owns537,920,108B of scratch before
-reuse. Its369 capacity ticks require61 Newton updates/63 backtracks. The original
-2e-6 convergence gate is unchanged; relative solid inventory error is1.65e-12.
-This is still not an interactive result. Inactive-work optimization remains open.
+The composed mixed-cover level-9 diagnostic costs about 1.35 s GPU for 1024
+fixed ticks, including idle work, with a 16,384-worker grid-stride gate; all output
+hashes match the prior 2.45 s launch. It owns 537,920,108 B of scratch before reuse.
+Its 369 capacity ticks require 61 Newton updates/63 backtracks. The original
+2e-6 convergence gate is unchanged; relative solid inventory error is 1.65e-12.
+This is still not an interactive result.
 
 ## Physical columns and validation
 
@@ -121,9 +129,15 @@ The density source and explicit differences from that source are recorded in
 SCENARIO_RESULTS. Fixed porosity/saturation and rigid volcanic support are
 approximations; compaction, porewater evolution and volcanic flexure are omitted.
 Six conversion, six loading and seven water-loaded basement fixtures pass.
-Zero removal preserves markers exactly; full removal leaves zero markers. All live transfers, elevation,
-initial conditions, measurements and markers must adopt consistent units before
-this model can replace the live river material conversion.
+Zero removal preserves markers exactly; full removal leaves zero markers. Live
+elevation and river conversions now use these densities. Weathering expands
+solid volcanic rock into bulk sediment by 1/(2/3); incorporation into continental
+crust converts thickness scales and preserves marked solid. Measurements report
+solid C/V volume and bulk S volume; conservation judges compare solid quantities.
+The adapter matches the physical builder within 0.01 m at levels 5/8/9 and exactly
+repeats after reset. The full level-8 checkpoint is 73 pass / 32 fail / 4 info,
+versus 79 / 26 / 4 before integration. Collision height and erosion width have
+regressed; those unchanged gates remain open, alongside existing feature gaps.
 
 The live-clock integration has independent tests using actual movement,
 exchange and aging passes with poisoned host timing uniforms. At levels 5/8/9, both

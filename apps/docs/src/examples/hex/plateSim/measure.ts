@@ -6,6 +6,7 @@ import {
   LAND_METRES,
   PLANET_RADIUS_KM,
   SEA_METRES,
+  SURFACE_KM_PER_HEIGHT,
 } from "./constants";
 import { elevationCpu } from "./crust";
 import type { Clock, Measurements, Plate } from "./types";
@@ -82,8 +83,8 @@ export async function measurePlanet(
     continentShare: continent / Math.max(cells, 1),
     landShare: heights.length / Math.max(cells, 1),
     crustVolume: crustSum * volume,
-    sedimentVolume: sedimentSum * volume,
-    volcanicVolume: volcanicSum * volume,
+    sedimentVolume: (sedimentSum * cellArea * SURFACE_KM_PER_HEIGHT) / 1e6,
+    volcanicVolume: (volcanicSum * cellArea * SURFACE_KM_PER_HEIGHT) / 1e6,
     landHeight: {
       mean: heights.reduce((a, b) => a + b, 0) / Math.max(heights.length, 1),
       median: at(0.5),

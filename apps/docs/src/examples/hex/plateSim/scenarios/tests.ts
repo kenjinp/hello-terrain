@@ -1,4 +1,5 @@
-import { CRUST_KM_PER_HEIGHT, LAND_METRES, SEA_METRES } from "../constants";
+import { SEDIMENT_SOLID_FRACTION } from "../behaviours/rockColumns";
+import { LAND_METRES, SEA_METRES } from "../constants";
 import type { ScenarioColumn, Snapshot } from "../types";
 import {
   type Sample,
@@ -189,7 +190,7 @@ function marginShape(seaward: Sample[], step: number) {
 }
 
 /**
- * Every cell's rock (crust and sediment, in the simulation's unit) and where
+ * Every cell's rock (solid-equivalent crust and sediment, in physical km) and where
  * it is on the bench. On a planet where nothing moves the cells of two
  * snapshots line up, so what each has gained or lost can be told apart.
  */
@@ -198,8 +199,8 @@ function rockByCell(snapshot: Snapshot) {
   const sediment: number[] = [];
   const xs: number[] = [];
   snapshot.forEachCell((column, direction) => {
-    rock.push(column.crustKm / CRUST_KM_PER_HEIGHT + column.sediment / LAND_METRES);
-    sediment.push(column.sediment / LAND_METRES);
+    rock.push(column.crustKm + (column.sediment / 1000) * SEDIMENT_SOLID_FRACTION);
+    sediment.push((column.sediment / 1000) * SEDIMENT_SOLID_FRACTION);
     xs.push(whereIs(direction).x);
   });
   return { rock, sediment, xs };
@@ -1041,7 +1042,7 @@ const accretion: FeatureTest = {
       });
       return sum;
     };
-    const arrived = volcanicOn(start, null) / LAND_METRES;
+    const arrived = volcanicOn(start, null) / 1000;
     let retained = 0;
     let remaining = 0;
     let converted = 0;
@@ -1136,11 +1137,11 @@ const erosion: FeatureTest = {
     const worn = before.crust - after.crust;
     let atSea = 0;
     end.forEachCell((column) => {
-      if (!column.land) atSea += column.sediment / LAND_METRES;
+      if (!column.land) atSea += (column.sediment / 1000) * SEDIMENT_SOLID_FRACTION;
     });
     let atSeaBefore = 0;
     start.forEachCell((column) => {
-      if (!column.land) atSeaBefore += column.sediment / LAND_METRES;
+      if (!column.land) atSeaBefore += (column.sediment / 1000) * SEDIMENT_SOLID_FRACTION;
     });
     const lowlands = section.filter((s) => s.continent && Math.abs(s.x - RANGE_AT) > 600);
     // The range is the same on both sides, so what it sheds should be too.
