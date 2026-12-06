@@ -1113,6 +1113,26 @@ storage and does not alter GDH1 elevation. Oceanic basalt semantics, a
 continental geotherm, common compensation and volcanic support still need to
 be selected consistently before live pressure and elevation share this model.
 
+An optional fourth argument now limits both integrals to `[0, depth]`, where
+`0 <= depth <= H`. This supplies the cumulative thermal moments needed to
+integrate distinct crust and mantle density responses to the same temperature
+profile. It does not choose those densities or a continental geotherm. The
+full-column default preserves all58 original observed/reference case values.
+
+The partial integral uses the same half-space/Fourier solution, integrated to
+the specified depth. Small arguments use the integrated erf power series;
+the middle half-space branch uses A&S7.1.26, whose absolute erfc error is
+below1.5e-7. A cos-minus-sinc series through the twelfth power avoids
+thin-layer cancellation in the Fourier first moment; its next term at angle1
+is below1.1e-11. These are numerical evaluations of the existing heat equation.
+All407 partial-integral checks pass against independent image-temperature
+quadrature at the unchanged3e-6 relative limit, with maximum error1.007e-6.
+Coverage includes zero depth, depths1e-8H through H, both evaluation switches,
+young/old plates, units, invalid depth and exact repetition. The405-sample
+fixture uses12,960B and two storage bindings. On RTX4090/Chrome158, three
+128-evaluation trials cost5.367/5.363/5.375ms GPU; these are fixture timings,
+not whole-grid or interactive L9 costs. This adds no live pass or storage.
+
 
 The optional material adapter also supplies full local velocity to subduction,
 docking and gap-opening consumers. Previously those three paths read only
