@@ -5088,3 +5088,28 @@ All raw proof is under the task evidence directory. Key artifacts:
 | `hardware-pressure-selected-final-lifecycle-level-3.json` | `878178290f97d01b1ef05a29ae89b5e3ba83d2a58c078f34c3fbd5c4f363e612` |
 | `hardware-pressure-selected-forces-level-9.json` | `fa3f33caa671293385947a862897203cb5a68a11d30cf8cb8111a3d4880d368e` |
 | `harness-gpu-pressure-selected-complete.js.map` | `4cf5ec2e46515b5523ef6ae381d6f19403ba1601a35e2e2660c837425d4c4fe5` |
+
+
+## Local constant-strain membrane element
+
+`gpu-triangle-membrane` / `runTriangleMembraneCheck(label)` passes128 groups on
+hardware WebGPU. The helper uses an orthonormal element frame; the reference
+uses a Cartesian projected velocity gradient and barycentric basis. Checks
+include force/work consistency, force/torque balance, reciprocal work, rigid
+motions, scaling over eight length decades, weak rates down to1e-10, zero
+viscosity, seven invalid inputs/overflow and exact repeat. Maximum scaled
+errors: action8.585175e-6, power4.368565e-6, divergence4.947462e-7,
+work1.794646e-5, force balance3.240692e-7, torque5.311229e-6. Largest normalized
+rigid power3.920692e-10; numerical inputs/rates are float32, so exact arithmetic
+invariance does not imply bitwise zero for independently rounded rotations.
+
+125 inputs,20,000B,two bindings,8,258shader characters. Three128-evaluation
+GPU trials.685056/.669696/.692224ms. Typecheck/focused lint pass. No live path
+changed and no new whole-scenario suite or rendered timing is claimed. A local
+operator alone is not a compatible field solve, nonlinear rheology, fault
+selection or rupture implementation; these remain required before integration.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-triangle-membrane-level-0.json` | `1c882727f35576f9f647ede11e4f11d9712ba247c28e8265f7a26399cac42b84` |
+| `harness-gpu-triangle-membrane.js.map` | `7cff5b0f64f79c016ac8b8e89bc859457481e7a8f9c0d7f172bc51382703525d` |

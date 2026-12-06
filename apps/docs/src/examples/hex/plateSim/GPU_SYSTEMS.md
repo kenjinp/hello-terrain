@@ -1266,3 +1266,36 @@ The fully occupied 48-slot L9 force fixture measures 95.63–95.74 ms GPU with
 176 submitted batches; its previous case values are identical. This measurement
 is not directly paired with its older timing. Final interactive scheduling,
 thermal state, localization/rupture and physical feature targets remain open.
+
+
+## Local triangular membrane strain (isolated)
+
+Eight modes per plate supply global motion but cannot resolve a narrow internal
+fault or mountain belt. `behaviours/triangleMembrane` starts the local velocity
+operator needed for that spatial freedom. It evaluates a constant-strain triangle
+in an orthonormal frame and returns nodal viscous actions, strain/divergence, area,
+power and numerical validity. The law is
+`N=2*eta*H*(e+trace(e)*I)`, with dissipated power
+`2*eta*H*A*(e:e+trace(e)^2)`; returned actions are K*v, minus resisting forces.
+This follows the incompressible thin-sheet membrane law and constant-strain
+triangle construction in [Batty et al. (2012), equations 3/5 and section 3.2](https://www.cs.columbia.edu/cg/DVS/DVS.pdf).
+
+Translations/rotations have zero strain in exact arithmetic. A spherical assembly
+must impose tangential velocities, supply pressure/contact/basal loads and solve
+for compatible nodal motion. Material must use that same motion; divergence is
+not an additional thinning source after conservative transport. This helper does
+not add bending, inertia, a plastic law, fracture, topology changes or live passes.
+Degenerate/nonfinite geometry, negative viscosity and overflow are rejected, with
+zero scratch output. No artificial area, viscosity or strain floor is inserted.
+
+All 128 GPU groups pass against an independent Cartesian tangent-projection and
+barycentric-gradient formulation: 96 rotated/scaled affine cases, rigid motions,
+weak rates, length scaling, reciprocal work, zero viscosity, seven invalid cases
+and exact repetition. Maximum scaled action error8.585e-6, power error4.369e-6,
+work error1.795e-5, force balance3.241e-7, torque5.312e-6. Rigid-motion power is
+at most3.921e-10 of the characteristic viscous scale (float32 input/arithmetic),
+below1e-9. General action/work/torque criteria remain3e-5. The 125-input fixture
+uses20,000B/two bindings and8,258shader characters; 128 evaluations cost
+.685056/.669696/.692224ms GPU. This is not a global solve or level-9 world cost.
+Assembly, physical yielding/localization, transport and interactive integration
+remain open, along with the existing physical feature mismatches.

@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T20:29:52Z
+updated_at: 2026-12-06T20:40:32Z
 ---
+
 
 
 
@@ -293,3 +294,6 @@ Consistent four-layer isostatic column now computes elevation and horizontal pre
 
 
 Pressure assembly now shares face geometry/source across all8 modes and batches65,536faces. Paired forward/reverse L9 medians71.185→10.882ms GPU pressure and189.289→75.046ms warm closed-feedback, with exact unchangedcasevalues; largest feedbackgroup3.468→3.486ms. No newbuffer/binding; workgroup scratch384→3072B. All171+171edge/eightcontact/15pressure(3and48slots)/19lifecycle/fiveL9force/fourL7–9pressure/sixL5,8,9feedbackchecks pass. Partialfixture expanded8193→65537 toretain its unchanged multi-batch assertion. Typecheck/lintpass and66-artifactmanifestrecorded. This isisolatedcomputeimprovement,notfinalrenderedpacing; livephysicsintegrationandfeaturegatesstillopen.
+
+
+Local constant-strain triangular membrane element passes128 hardware checks against independent Cartesian projection/barycentric gradients; actionerror8.59e-6, work1.80e-5, rigidpower3.92e-10. No artificial viscosity/strain/area floors; degenerate/invalidinputsreject.20kBfixture/.67–.69ms GPU per128evaluations; no livechanges. This begins spatialdeformationbeyond eightglobalmodes, not a completedfieldsolve/rupture. Globalassembly/loadcoupling/physicalyielding/transportandfinalfeature/renderedgatesremainopen.
