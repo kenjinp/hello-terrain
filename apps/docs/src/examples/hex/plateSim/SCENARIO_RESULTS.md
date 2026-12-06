@@ -3753,3 +3753,112 @@ fixture uses `gpu-surface-speed-failure`. Typecheck and focused lint pass.
 | `hardware-surface-speed-gated-full-level-8.json` | `88159f41bff893b1febc92b8ed72722e92cf2689ee04721c43b1868324647a62` |
 | `hardware-surface-speed-gated-collision-level-9.json` | `fa27cf2ef5f25dcd9782fb5cd69010276fb627a0a1aedb150ef399f78284b080` |
 | `harness-gpu-surface-speed-gated.js.map` | `458d3d21eb3d40f39c973063b5c354ed41a3bcd5e48a4ccf208b5724a0a496c3` |
+
+
+## Compensated requests and retained absolute endpoints
+
+The surface-bound comparison exposed an endpoint defect: a nominal200Myr run
+could stop a few billionths of a Myr below200, omitting its last river event. Isolated
+fixtures reproduce another symptom: after a2^-30Myr first step, the old
+controller leaves pending time at-9.313225746e-10Myr. At an integer endpoint
+that also violates requested-time accounting; at a nonbinary endpoint it
+overshoots elapsed time. All24 older scheduler cases still pass, showing why
+the new exact-endpoint cases are necessary.
+
+Requests now preserve high/low float components. The GPU compares normalized
+pairs, commits the exact remaining interval at a request endpoint and subtracts
+the compensated gap at river endpoints. Physical kernels retain float32 dt;
+material is never altered to repair clock accounting. An absolute diagnostic
+request additionally retains its accepted endpoint verbatim alongside the frozen started-step interval/endpoint in32B of GPU state.
+Without that record, repeated pair subtraction/readdition still produced
+30.000000000000057 and25.00000000000003Myr in the transform/accretion runs.
+The retained endpoint fixes those cases without an epsilon-based early river.
+No per-step pass is added; the standalone controller grows124→156B.
+
+An intermediate endpoint candidate incorrectly committed new queued time when
+requests arrived during the final step's unfinished exchanges. Six new private/
+shared cases reproduce skipped motion or a lost river in that candidate. The
+started interval and endpoint are now frozen at begin; finish consumes only that
+interval and retains later requests. A separate check extends an active absolute
+endpoint with a relative request, and the public runtime resets after GPU work
+has already been submitted. These checks exercise the upcoming bounded-submission
+path; no incorrect candidate was committed.
+
+`advanceTo` waits through an absolute endpoint and all due GPU barriers. Earlier
+requests preserve already queued later work. The feature runner makes its final
+request absolute and verifies exact represented time and the due river count.
+Relative `advance` remains capped and readback-driven during the CPU fracture
+transition; this change does not close that migration gate.
+
+Forty-four isolated cases pass in private/shared-buffer forms, including exact
+and nonbinary endpoints, requests immediately below/above a river, extended and
+earlier absolute requests during unfinished work, failures, parity and reset.
+Eight public-runtime groups pass at L8/9. The six river lifecycle groups, L8 live
+river comparison and L9 free-plate/reaction checks also pass. Existing physical gates remain unchanged; new endpoint cases require1e-14Myr
+accounting accuracy.
+
+Full L8 with the retained endpoint is **73 pass / 32 fail / 4 info**, preserving
+every previous passing check. Every scenario finishes at its specified integer
+Myr and has exactly that many river completions. Collision is11/0 at both levels:
+
+| Metric | L8 | L9 |
+|---|---:|---:|
+| Belt height (m) | 5236.8729 | 5940.8311 |
+| Belt width (km) | 771.9319 | 683.7130 |
+| Thickest crust (km) | 69.4403 | 67.9593 |
+
+Planet reaches200Myr/200rivers in4210physical steps. Its peak29980m still fails;
+land23.3%, continental area26.3%, mean land1970m, highland24.0%, ocean4790m,
+shallow sea0.7% and drowned margins12.6% also fail. Rock98.8%,11plates,
+median3.0cm/yr and bimodality24.1% pass. Endpoint correction and changed floating
+step partitions do not establish physical convergence.
+
+The final full-suite elapsed sum is280.3527s, versus195.9412s for the prior
+surface-bound run. The planet accounts for175.7731s versus108.6271s despite fewer physical
+steps. These run-level timings include the changed numerical trajectory and
+substantial timing variation; the performance regression remains visible and
+must be resolved by the final interactive measurement.
+
+A control-only before/after microbenchmark alternates both builders in the same
+renderer after128warm batches. Five samples of512batches each have GPU medians
+.027538→.030868ms per batch for relative requests and.023802→.028076ms for an
+active absolute endpoint. Before/after ranges overlap on the relative
+path. Every run has identical exact time, pending time, step and river counts.
+The benchmark contains clock phases only, without movement, forces, rivers or
+rendering, so it cannot explain or replace full interactive performance.
+
+Reproduce `gpu-clock-precision-before` for the old-controller failure,
+`gpu-clock-inflight-frozen` for the final full L8 suite, L9 collision and alternating
+controller cost, and `gpu-clock-final-lifecycle` for44scheduler/eight public-clock
+groups. The latter adds only fixtures; physical source is identical. The full
+run exercises the exact runner endpoint guards on every scenario. Earlier
+`gpu-clock-endpoint` and `gpu-clock-endpoint-strict` raws remain as rejected
+endpoint-rounding experiments. The retained-endpoint candidate has the same
+73/32/4 full verdicts (300.5506s total,192.7224s planet) but fails six subsequently
+added in-flight request cases. Typecheck and focused lint pass.
+
+| Endpoint evidence | SHA-256 |
+|---|---|
+| `hardware-clock-precision-before-level-0.json` | `8079bffcec66ea4d200aa782d39ff842902e79abcbd0191e72f1b02d86fe7153` |
+| `hardware-clock-endpoint-retained-schedule-level-0.json` | `94efc26e20d8b9e49dae3d378651312176f3f7417d2bd7ce453cde2fe61b8c88` |
+| `hardware-clock-endpoint-retained-live-level-8.json` | `762c6776c68a664d67dd2ab67095abc01fdb78952010cf881787466f7266f4ae` |
+| `hardware-clock-endpoint-retained-live-level-9.json` | `c01b3ebb4cec06ed40b4ae73ddd427fead95d8dcf960722e95388792f4c2f319` |
+| `hardware-clock-endpoint-river-level-0.json` | `719b95c2fa20b8ce8b756f2dcbf81528bbe517d1ea6ab5abff1ff6505471bf77` |
+| `hardware-clock-endpoint-river-live-level-8.json` | `5150c7073f99cf569d23b24cd7ea3bf0612949aff08e8f0405ecf4e7c6fb21cb` |
+| `hardware-clock-endpoint-reactions-level-9.json` | `0f15ef7e68cd5d7db72ea4b3a6e0f6fca2f2cfcf984ba9eac238e6dce0912541` |
+| `hardware-clock-endpoint-retained-full-level-8.json` | `f2d6a5b23d607ce5cbf6022824d2f1a12025529ad589caa600dbcfa1701ec06c` |
+| `hardware-clock-endpoint-retained-collision-level-9.json` | `92b7611a96c0d3069a878d076841b8cd9614a34fb2fd7827999576b692364f35` |
+| `hardware-clock-benchmark-before-level-0.json` | `d4aa2c0f78284c9f8323e727153259e6043ec7ffe93def8198ae74cc6cad208d` |
+| `hardware-clock-benchmark-after-level-0.json` | `eff274f86afa25f47c98cd5f5f80524931bbfd50e8c4e4d79e0135a098df68de` |
+| `hardware-clock-benchmark-comparison-level-0.json` | `cea580cdbc57cbb4943fbbe17f67f00b64faf2355277f81902cf90871d700f2e` |
+| `harness-gpu-clock-endpoint-retained.js.map` | `b78433c9436c66a6374e3e4b29faa262be0be5f31b3cd2b2e828ba761ef7539f` |
+| `harness-gpu-clock-benchmark-comparison.js.map` | `8a3a16955563746ee4de3bcfabdda78a1cc3e072b8cdbc1bc9b6cd28a64dc24b` |
+| `hardware-clock-inflight-before-level-0.json` | `1b24392478e886b5d8666e3ebc6fbd88a2faaa8343886115f6a3087d9069031c` |
+| `hardware-clock-inflight-frozen-full-level-8.json` | `02017fca5fe5efc0788fe7665a54ee14b0f469625571442a45079ea686d3cf56` |
+| `hardware-clock-inflight-frozen-collision-level-9.json` | `482bf7b8a5222042e429ec7dcdba0fa6f82a62ca210cd5448f843cd3e2ebb931` |
+| `hardware-clock-inflight-frozen-benchmark-level-0.json` | `f21110a20a0b3a3eaf2e5860a533493beee347c3f5d10420ea49a083d354d768` |
+| `hardware-clock-final-schedule-level-0.json` | `ba94ff0c2d8078c2735804d80569f15c5298cdb40b8c352294ee3a128145b709` |
+| `hardware-clock-final-live-level-8.json` | `f0793448d279b59692ad97a509edb4723497a7eadab5f908d55cb1a37bc6055b` |
+| `hardware-clock-final-live-level-9.json` | `9b42243414c0636b82d4f9bfce1c8e61bf8a471719c04969b6de3b11a7454c39` |
+| `harness-gpu-clock-inflight-frozen.js.map` | `7101065bf3ec5336904b4e90057df771fb44e68f49e589fd868f372c900e8725` |
+| `harness-gpu-clock-final-lifecycle.js.map` | `0151783e05aca4e43e12ec07c817aa7fc14ae6f7fd93b0626813fce7acd8ad7f` |

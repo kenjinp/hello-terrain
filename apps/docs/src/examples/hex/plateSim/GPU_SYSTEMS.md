@@ -463,3 +463,28 @@ compact plate needs 9/17 steps for .1 Myr instead of the old angular bound's
 This bounds rigid motion; a future deformation velocity must also enter the
 stability calculation. Full scenario outcomes and the still failing planet
 maximum-height response are recorded in SCENARIO_RESULTS.md.
+
+
+## Exact diagnostic endpoints
+
+The clock now retains a requested interval's float32 high/low components and
+compares normalized pairs without first rounding away the low part. Physical
+kernels still receive one float dt. When a step reaches a requested endpoint,
+the clock commits the exact remaining pair and clears pending time; at a river
+endpoint it subtracts the exact compensated gap. This removes negative leftover
+time and missed barriers caused by rounding the final dt. It does not change
+material to compensate for time errors or loosen any solver tolerance.
+
+`advanceTo(renderer, time)` completes work through an absolute diagnostic
+endpoint, including due reaction and river stages. Two vec4 records (32B) retain the accepted high/low endpoint and freeze the
+started step's interval/endpoint. New requests during exchanges cannot change
+how much motion that already-started step performed. Retaining the target matters: reconstructing it solely from elapsed
+and pending pairs can still lose a third rounding component. This adds no
+per-step dispatch. External doubles are represented by their two float components. Repeated or earlier endpoints
+retain any work already requested. The feature runner uses an absolute final request and verifies the exact
+represented endpoint and number of due river events, so the progress-loop
+display tolerance cannot omit the final integer-Myr river.
+Like the transitional `advance` API, this completion API still polls an
+observation. It is intended for diagnostics, not the planned bounded interactive
+submission path. The relative `advance` request clamp and CPU fracture bridge
+remain explicitly pending removal.

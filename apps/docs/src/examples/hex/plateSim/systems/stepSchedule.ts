@@ -9,6 +9,10 @@ import {
 export type StepScheduleInputs = {
   /** External request, sampled only when request() is explicitly submitted. */
   requestedYears: Node;
+  /** Optional float32 remainder of an externally supplied double interval. */
+  requestedYearsLow?: Node;
+  /** When true, the input is an absolute endpoint; existing later work is retained. */
+  requestedAbsolute?: Node;
   maximumStepYears: Node;
   /** GPU stability calculation after movement; the result is rounded up odd. */
   requiredExchanges: (years: Node) => Node;
@@ -37,6 +41,16 @@ function addTimePair(high: Node, low: Node, delta: Node) {
   return vec2(next, error.sub(next.sub(sum)));
 }
 
+function addTimePairs(a: Node, b: Node) {
+  const first = addTimePair(a.x, a.y, b.x).toVar();
+  return addTimePair(first.x, first.y, b.y);
+}
+
+/** Normalized pairs compare lexicographically, without rounding their low part. */
+function timeAtMost(a: Node, b: Node) {
+  return a.x.lessThan(b.x).or(a.x.equal(b.x).and(a.y.lessThanEqual(b.y)));
+}
+
 /**
  * GPU advancement state machine. Host calls the same fixed sequence each batch:
  * begin -> rotation/move -> afterMove -> exchange1to0 -> exchange0to1 ->
@@ -52,7 +66,8 @@ function addTimePair(high: Node, low: Node, delta: Node) {
  * controller accepts completion from the GPU river system.
  *
  * Records: (timeHi,timeLo,pendingHi,pendingLo), (dt,exchangeDt,remaining,phase),
- * (nextRiver,endsAtRiver,steps,lastExchangeCount), (totalExchanges,rivers,error,runtime diagnostic).
+ * (nextRiver,endFlags,steps,lastExchangeCount), (totalExchanges,rivers,error,runtime diagnostic).
+ * End flags:1 river,2 request (3 when both endpoints coincide).
  * Phases:0idle,1move,2exchange,3age,4river,5error,6reaction.
  * Error1 invalid step;2 invalid count;3 river failure;4 reaction failure.
  */
@@ -68,6 +83,15 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
   const ownState = inputs.state ? undefined : storage(attribute, "vec4", 4);
   const element = inputs.state?.element ?? ((row: Node) => ownState!.element(row));
   const readElement = inputs.state?.readElement ?? element;
+  // An absolute endpoint must survive subtraction/readdition through pending
+  // time: even compensated pairs can lose a third rounding component. Keep
+  // the accepted endpoint verbatim until all its work and barriers complete.
+  const endpointAttribute = new StorageBufferAttribute(new Float32Array(8), 4),
+    endpoints = storage(endpointAttribute, "vec4", 2),
+    endpoint = endpoints.element(0),
+    // (started interval hi/lo, started endpoint hi/lo). Requests may extend the
+    // queue while exchanges are unfinished, but cannot change this step.
+    started = endpoints.element(1);
   const time = () => element(uint(0)),
     step = () => element(uint(1)),
     counters = () => element(uint(2)),
@@ -84,6 +108,8 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
   const setDispatch = (target: ReturnType<typeof dispatch>, condition: Node, workgroups: number) =>
     target.node.element(0).assign(select(condition, uint(workgroups), uint(0)));
   const reset = Fn(() => {
+    endpoint.assign(vec4(0));
+    started.assign(vec4(0));
     for (let row = 0; row < 4; row++)
       element(uint(row)).assign(vec4(...Array.from(initial.subarray(row * 4, row * 4 + 4))));
     for (const target of [rotation, move, exchange1to0, exchange0to1, age])
@@ -91,9 +117,36 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
   })()
     .compute(1)
     .setName("plateSimScheduleReset");
+  const resetEndpoint = Fn(() => {
+    endpoint.assign(vec4(0));
+    started.assign(vec4(0));
+  })()
+    .compute(1)
+    .setName("plateSimScheduleResetEndpoint");
   const request = Fn(() => {
     const old = time().toVar();
-    time().zw.assign(addTimePair(old.z, old.w, max(inputs.requestedYears, 0)));
+    const high = max(inputs.requestedYears, 0);
+    const low = select(
+      inputs.requestedYears.greaterThanEqual(0),
+      inputs.requestedYearsLow ?? float(0),
+      float(0),
+    );
+    const requested = vec2(high, low).toVar();
+    if (inputs.requestedAbsolute) {
+      If(inputs.requestedAbsolute, () => {
+        const queuedEnd = addTimePairs(old.xy, old.zw).toVar();
+        If(endpoint.z.greaterThan(0), () => queuedEnd.assign(endpoint.xy));
+        If(timeAtMost(queuedEnd, requested).and(timeAtMost(requested, old.xy).not()), () => {
+          endpoint.assign(vec4(requested, 1, 0));
+          time().zw.assign(addTimePairs(requested, old.xy.negate()));
+        });
+      }).Else(() => {
+        time().zw.assign(addTimePairs(old.zw, requested));
+        If(endpoint.z.greaterThan(0), () =>
+          endpoint.xy.assign(addTimePairs(endpoint.xy, requested)),
+        );
+      });
+    } else time().zw.assign(addTimePairs(old.zw, requested));
   })()
     .compute(1)
     .setName("plateSimScheduleRequest");
@@ -101,18 +154,28 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     rotation.node.element(0).assign(uint(0));
     move.node.element(0).assign(uint(0));
     If(step().w.equal(0).and(time().z.greaterThan(0)), () => {
-      const gap = counters().x.sub(time().x).sub(time().y).toVar();
-      const available = time().z.add(time().w).toVar();
-      const dt = min(available, inputs.maximumStepYears, gap).toVar();
+      const gap = addTimePairs(vec2(counters().x, 0), time().xy.negate()).toVar();
+      const available = time().zw.toVar();
+      If(endpoint.z.greaterThan(0), () =>
+        available.assign(addTimePairs(endpoint.xy, time().xy.negate())),
+      );
+      const limit = vec2(inputs.maximumStepYears, 0).toVar();
+      const dt = min(available.x.add(available.y), limit.x, gap.x.add(gap.y)).toVar();
       If(dt.greaterThan(0), () => {
+        const endsAtRiver = timeAtMost(gap, available).and(timeAtMost(gap, limit)).toVar(),
+          endsAtRequest = timeAtMost(available, gap).and(timeAtMost(available, limit)).toVar();
+        const interval = vec2(dt, 0).toVar();
+        If(endsAtRequest, () => {
+          interval.assign(available);
+        }).ElseIf(endsAtRiver, () => {
+          interval.assign(gap);
+        });
+        const end = addTimePairs(time().xy, interval).toVar();
+        If(endsAtRequest.and(endpoint.z.greaterThan(0)), () => end.assign(endpoint.xy));
+        If(endsAtRiver, () => end.assign(vec2(counters().x, 0)));
+        started.assign(vec4(interval, end));
         step().assign(vec4(dt, 0, 0, 1));
-        counters().y.assign(
-          select(
-            gap.lessThanEqual(available).and(gap.lessThanEqual(inputs.maximumStepYears)),
-            float(1),
-            float(0),
-          ),
-        );
+        counters().y.assign(float(endsAtRiver).add(float(endsAtRequest).mul(2)));
         rotation.node.element(0).assign(uint(inputs.workgroups.rotation));
         move.node.element(0).assign(uint(inputs.workgroups.move));
       }).Else(() => {
@@ -165,13 +228,22 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
   const finish = Fn(() => {
     If(step().w.equal(3), () => {
       const old = time().toVar();
-      time().xy.assign(addTimePair(old.x, old.y, step().x));
-      time().zw.assign(addTimePair(old.z, old.w, step().x.negate()));
+      const endsAtRiver = counters().y.mod(2).equal(1).toVar();
+      // Commit only the interval frozen when movement began. A request received
+      // during exchanges/reaction/river work must not be mistaken for moved time.
+      time().xy.assign(started.zw);
+      time().zw.assign(addTimePairs(old.zw, started.xy.negate()));
+      If(endpoint.z.greaterThan(0), () => {
+        If(timeAtMost(endpoint.xy, started.zw), () => {
+          time().zw.assign(0);
+          endpoint.z.assign(0);
+        }).Else(() => {
+          time().zw.assign(addTimePairs(endpoint.xy, started.zw.negate()));
+        });
+      });
       counters().z.addAssign(1);
       totals().x.addAssign(counters().w);
-      If(counters().y.greaterThan(0), () => {
-        // dt was the exact remaining interval to this physical-time barrier.
-        time().xy.assign(vec2(counters().x, 0));
+      If(endsAtRiver, () => {
         step().w.assign(4);
       }).Else(() => step().w.assign(0));
       if (inputs.reaction) {
@@ -186,7 +258,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
   const finishReaction = Fn(() => {
     if (inputs.reaction) {
       If(step().w.equal(6).and(inputs.reaction.complete), () => {
-        step().w.assign(select(counters().y.greaterThan(0), float(4), float(0)));
+        step().w.assign(select(counters().y.mod(2).equal(1), float(4), float(0)));
       }).ElseIf(step().w.equal(6).and(inputs.reaction.failed), () => {
         step().w.assign(5);
         totals().z.assign(4);
@@ -211,7 +283,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     .compute(1)
     .setName("plateSimScheduleFinishRiver");
   return {
-    bytes: (inputs.state ? 0 : 64) + 5 * 12,
+    bytes: (inputs.state ? 0 : 64) + 5 * 12 + endpointAttribute.array.byteLength,
     attribute,
     offset: inputs.state?.offset ?? 0,
     years: readElement(uint(1)).x,
@@ -227,6 +299,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     },
     request: (renderer: WebGPURenderer) => renderer.compute(request as never),
     reset: (renderer: WebGPURenderer) => renderer.compute(reset as never),
+    resetEndpoint: (renderer: WebGPURenderer) => renderer.compute(resetEndpoint as never),
     passes: {
       request,
       begin,
@@ -249,6 +322,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     dispose() {
       for (const pass of [
         reset,
+        resetEndpoint,
         request,
         begin,
         afterMove,

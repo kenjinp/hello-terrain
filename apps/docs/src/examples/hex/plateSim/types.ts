@@ -290,8 +290,12 @@ export type PlateSim = {
   setWindow: (center: Direction, up: Direction, widthKm: number) => void;
   /** Read the whole state back, to look things up in on the CPU. Slow. */
   snapshot: (renderer: WebGPURenderer) => Promise<Snapshot>;
-  /** Advance by `years` Myr; await completion before advancing or reorganising again. */
+  /** Request an interval in Myr. The transitional CPU fracture bridge caps it
+   * at twelve reference steps; await completion before reorganising. */
   advance: (renderer: WebGPURenderer, years: number) => Promise<void>;
+  /** Complete work through an absolute diagnostic endpoint in Myr, including
+   * any due river/reaction barrier. Earlier endpoints never discard queued work. */
+  advanceTo: (renderer: WebGPURenderer, time: number) => Promise<void>;
   /**
    * Read the plate statistics back and let plates react: weld when their
    * continents collide, pick new headings, split, retire. Resolves when
