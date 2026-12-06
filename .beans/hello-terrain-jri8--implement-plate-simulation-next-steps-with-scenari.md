@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T19:39:10Z
+updated_at: 2026-12-06T19:49:14Z
 ---
+
 
 
 
@@ -270,3 +271,13 @@ units/weakages/invalid/repeatcovered.1792Bfixture,two bindings,128evaluations
 5.62–6.10msGPUcontended(notL9grid);typecheck/lintpass,equations/rawhashesrecorded.
 Livecommonthermalcolumn/GPEandimplicitbasalt/continentalgeothermsemanticsstill
 needselection;physicalrupture,32featuremismatchesandfinalpacinggatesremainopen.
+
+
+Full optionalmembranevelocity nowreachessubduction/docking/gapopening;
+previousrigid-onlyreads missedpuredeformationevents.20equivalence/witness/repeat
+GPUgroupspass(max8.94e-8);L9five materialgroupsallvaluesidentical,L8ridge/
+collision/transformallchecksvaluespreserved. Noaddedpass/storage/binding;
+shader327171→336655chars. Timingvariation andinitialwrongtransversewitness
+retained;typecheck/lintpass. Thisonlyfixeskinematicplumbing:legacyresponse
+heuristicsstillrequirephysicalreview.LiveGPE/fracture,32physicalmismatches
+andfinalrenderedpacingremainopen.

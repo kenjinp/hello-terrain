@@ -34,6 +34,7 @@ import { boundaryTag } from "../tags";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 import { addTorque } from "./plateForces";
+import type { MaterialMotion } from "./transport";
 
 /**
  * Subduction: where two plates overlap, the one underneath is lost and the
@@ -48,11 +49,12 @@ import { addTorque } from "./plateForces";
  * It is also where the plates feel each other: the pull of a sinking slab
  * and the grip of colliding continents are added up here for each plate.
  */
-export function subduct(world: World, center: Node, arrival: Arrival) {
+export function subduct(world: World, center: Node, arrival: Arrival, motion?: MaterialMotion) {
   const upperPlate = arrival.rest.w;
-  const relative = cross(
-    world.plateSpin(arrival.underPlate).sub(world.plateSpin(upperPlate)),
-    center,
+  const relative = (
+    motion
+      ? motion.velocity(arrival.underPlate, center).sub(motion.velocity(upperPlate, center))
+      : cross(world.plateSpin(arrival.underPlate).sub(world.plateSpin(upperPlate)), center)
   ).toVar();
   // From the lower plate's parcels towards the upper plate's.
   const facing = facingFrom(arrival.seen, center, upperPlate, arrival.underPlate);

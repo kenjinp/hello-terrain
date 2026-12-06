@@ -3,6 +3,7 @@ import type { Node } from "three/webgpu";
 import { packRest, turnBack } from "../crust";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
+import type { MaterialMotion } from "./transport";
 
 /** A gap counts as opening when the plates part at more than this share of their speed past each other. */
 const OPENING_SHARE = 0.3;
@@ -24,14 +25,24 @@ const PRESSED = 0.1;
  * Either way the new parcel joins the plate that last owned the cell, at the
  * rest position that puts it exactly on the cell's centre.
  */
-export function fillGap(world: World, slot: Node, center: Node, home: Node, arrival: Arrival) {
+export function fillGap(
+  world: World,
+  slot: Node,
+  center: Node,
+  home: Node,
+  arrival: Arrival,
+  motion?: MaterialMotion,
+) {
   const freshRest = packRest(turnBack(world.plateRotation(max(home, 1)), center), float(0), home);
   world.rest.write[1].element(slot).assign(freshRest);
   world.tag.write[1].element(slot).assign(vec4(0));
   // How the other plate moves against this one here, and how much of that is straight away.
-  const past = cross(
-    world.plateSpin(arrival.strangerPlate).sub(world.plateSpin(max(home, 1))),
-    center,
+  const past = (
+    motion
+      ? motion
+          .velocity(max(arrival.strangerPlate, 1), center)
+          .sub(motion.velocity(max(home, 1), center))
+      : cross(world.plateSpin(arrival.strangerPlate).sub(world.plateSpin(max(home, 1))), center)
   ).toVar();
   // The boundary faces from this plate's parcels towards the other's.
   const facing = facingFrom(arrival.seen, center, arrival.strangerPlate, max(home, 1)).toVar();

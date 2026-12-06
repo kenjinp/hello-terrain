@@ -55,14 +55,14 @@ export function createMoveCrust(world: World, motion?: MaterialMotion) {
       const adopted = float(0).toVar();
       If(arrival.found.greaterThan(0.5), () => {
         If(arrival.under.greaterThan(0.5), () => {
-          subduct(world, center, arrival);
+          subduct(world, center, arrival, motion);
         });
-        adopted.assign(dock(world, center, arrival));
+        adopted.assign(dock(world, center, arrival, motion));
         world.rest.write[1].element(slot).assign(arrival.rest);
         world.crust.write[1].element(slot).assign(arrival.crust);
         world.tag.write[1].element(slot).assign(arrival.tag);
       }).Else(() => {
-        fillGap(world, slot, center, home, arrival);
+        fillGap(world, slot, center, home, arrival, motion);
       });
       const rest = world.rest.write[1].element(slot);
       const crust = world.crust.write[1].element(slot);
