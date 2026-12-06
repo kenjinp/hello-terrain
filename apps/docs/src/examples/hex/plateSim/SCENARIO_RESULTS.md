@@ -4708,3 +4708,144 @@ thermal column consistency and final pacing gates remain open.
 | `hardware-membrane-motion-canonical-level-0.json` | `d3fa37846b00208de2e69c56f6f35f4e3fda11938a8ddb71e691935bdcfcbea4` |
 | `harness-gpu-membrane-motion.js.map` | `172fc4b5de8b4c71fd60b4e6f667889f05378a8cf4e3b5fa4e152363cbe33692` |
 | `harness-gpu-membrane-motion-canonical.js.map` | `dfac11fc49207b7697a3f9bcbc6a1c00ae32903343f8c3171f4a6f85df0ce013` |
+
+## GPU membrane pose, conservative material transport and interval bounds
+
+The final frozen bundle is `gpu-membrane-material-final`. These are optional
+components: live scenarios and interactive scenes retain the previous force,
+deformation and fracture path. The full L8 preservation run reproduces every
+check name, value, target and outcome from `hardware-geometry-full-level-8.json`:
+**73 pass, 32 fail, 4 deferred**. Total measured runtime is 335.629 s, not a
+speedup. L9 collision retains all 11 checks. Existing rigid movement retains
+uniform/variable columns, with all inventory errors below 9.07e-9. No physical
+feature mismatch or final rendered performance gate is closed by this work.
+
+Reproduce with `runMembranePoseCheck(label)`,
+`runMembraneTimeStepCheck(level,label)` and `runMembraneMaterialCheck(level,label)`.
+The fixtures use the actual system builders and existing conservative mover.
+`gpu-membrane-pose-fixed` contains pose and original motion preservation;
+`gpu-membrane-material` contains the initial adapter and full legacy suite;
+`gpu-membrane-bounded-material` adds GPU intervals and provenance;
+`gpu-membrane-bounded-shared` extracts repeated face arithmetic; the final
+bundle adds two-plate contacts and correct bound timestamp capture. Device:
+hardware Windows Chrome 158 / RTX 4090, not SwiftShader.
+
+All 12 pose groups pass over 48 slots: arbitrary material frames, 1/4/16/64
+subdivisions, exact zero rigid increments/rest coordinates, weak strain down
+to a 1.243e-17 map increment, repeat identity, zero time, invalid input excluding
+all publication, and recovery. Maximum trajectory error against independent
+512-step RK4 is 3.211e-6 after 64 subdivisions (unchanged threshold 2e-5).
+The original 88 motion groups still pass. The initial reset incorrectly
+returned void atomicStore, which WGSL rejected; an explicit function body fixes
+it. Failure text/source are retained. A bound loop initially failed TypeScript
+named-loop inference; an ordinary local loop resolves the compile-time issue.
+
+All 12 interval groups pass at L3/L8/L9. Independent CPU tangent-azimuth sorting
+constructs every dual polygon without the GPU's dot-score/slot ordering.
+Maximum perimeter errors are 1.254e-7 / 7.413e-7 / 2.340e-6. Mixed-rate GPU
+intervals are 0.4426094 / 0.01328752 / 0.006622382 Myr, with outgoing bounds
+below 0.5 and interval errors below 6.87e-8. Rate multipliers 1e-8 and 1000
+inversely scale time. Invalid active fields publish zero time; inactive garbage
+is ignored; repeats/cached geometry are exact. Every selected interval passes
+the pose accuracy domain. The positivity derivation uses the correct maximum
+linear reconstruction of twice the cell column, not the preliminary 1.5 bound.
+
+All five full-mover groups pass at L5/L8/L9. Rigid, strain and coupled motion
+are compared with independent inverse-flow RK4 and density `|M^-1*r|^-3`.
+Every case carries passive provenance. Two adjoining plates share a continuous
+velocity field in the sharp-contact fixture; 16 full GPU-selected intervals
+preserve all rock/tracer inventories, keep values nonnegative and tracers
+inside their columns. No readback selects physical time. Rejected poses
+suppress the whole move/copy transaction, preserving every material/tracer word.
+
+| Level | Smooth steps over 0.2 Myr | Coupled inventory error | Density RMS error | Moment error | Sharp rock / tracer error |
+|---|---:|---:|---:|---:|---:|
+| 5 | 4 | 1.978e-9 | 2.47622e-4 | 7.76999e-4 | 6.303e-9 / 5.580e-9 |
+| 8 | 31 | 7.139e-10 | 2.81290e-5 | 2.02447e-5 | 8.371e-10 / 8.810e-10 |
+| 9 | 62 | 6.274e-10 | 1.29365e-5 | 1.42862e-5 | 1.967e-10 / 1.937e-10 |
+
+Reference RMS deformation is about 0.008147 at all levels. Maximum rigid
+uniform-column error is 7.391e-6 at L9. These test discretization/conservation;
+the outstanding physical feature targets remain open.
+
+Optional state is 3,840 B motion rows + 3,076 B pose scratch + 24 B move/copy
+gates + 48 B interval state = **6,988 B**. Diagnostic provenance is a separate
+existing allocation (33,620,000 B at L9). The fixture submits 12 passes: four
+interval passes, clock selection, three pose passes, and two gates plus
+move/copy. After initialization the two geometry data passes dispatch zero work.
+The mover remains at eight storage bindings; pose/bound stay below that limit.
+Default worlds allocate none of these optional mechanics rows.
+
+Initial `hardware-membrane-bound-level-*` timing rows are invalid: renderer-owned
+timestamps blocked the custom observer, yielding empty groups and zeros. They
+are retained but excluded from cost claims. The final harness disables that
+conflict. L9 cold bound cost is 1.014 ms GPU, 34.7 ms CPU submission and 700 ms
+through compilation/completion. Warm 128-call runs cost 21.516 / 19.005 /
+21.760 ms GPU; largest grouped call 1.319 ms. These are contended diagnostic
+costs, not controlled rendered frame measurements.
+
+A pure shared face-flux function reduces L9 move shader text from 770,473 to
+327,171 characters with no added resource/pass and identical one-plate check
+values. An initial nonalternating comparison showed 21.48–22.57 versus
+39.30–40.64 ms per eight moves. Three subsequent alternating pairs, reversing
+order in pair 2, distinguish that timing variation from a repeatable regression:
+
+| Pair | Inline CPU first submit, ms | Shared CPU first submit, ms | Inline GPU, eight moves (three trials), ms | Shared GPU, eight moves (three trials), ms |
+|---|---:|---:|---|---|
+| 1 | 721.5 | 457.5 | 39.547 / 40.065 / 38.770 | 40.075 / 37.681 / 40.893 |
+| 2 | 723.9 | 444.0 | 40.531 / 41.422 / 41.151 | 39.399 / 39.480 / 40.547 |
+| 3 | 635.6 | 443.5 | 37.795 / 39.323 / 39.306 | 40.533 / 39.821 / 39.297 |
+
+Median first CPU submission falls from 721.5 to 444.0 ms; warm GPU medians
+are 39.547 and 39.821 ms per eight moves. Keep extraction for CPU construction,
+without claiming GPU speedup. Driver cache is warm in pairs 2/3; completion
+times are not fresh-device compilation. Final two-plate L9 cold move: 434.5 ms
+CPU, 2,885.3 ms through completion, 5.495 ms GPU including geometry setup.
+Warm eight-move trials: 40.813 / 35.434 / 40.383 ms; largest grouped move 5.897 ms.
+Other device activity remains a measurement limitation, captured in the device
+snapshot. Actual interactive cold/warm pacing, river/plate/fracture events and
+fully GPU-authoritative live physics remain required.
+
+Artifacts below are in the task data directory used throughout this report.
+Source maps retain the exact frozen diagnostic TypeScript.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-membrane-pose-reset-failure.txt` | `d52601f69bf8484f55b421c9807b042b33e200879fbf5d525853f86551781c34` |
+| `hardware-membrane-pose-fixed-level-0.json` | `58013ac8df04dec84b9b0c76f8e78d25b705e62739a04e65afb8a4419b4d1cb1` |
+| `hardware-membrane-pose-motion-preservation-level-0.json` | `dd33b5df12bd3809fd6a68234caae7712467b5fe0746715faef49cee820f26ae` |
+| `hardware-membrane-material-legacy-movement-level-9.json` | `e5a65416b0c0a5edcf5f04787f0573d6715112a17a55282f559e15fecbaf1102` |
+| `hardware-membrane-material-legacy-full-level-8.json` | `1c073467988925343d785ada9d5e66135058af2c05896c8eac6411dfac1ccfbd` |
+| `hardware-membrane-material-legacy-collision-level-9.json` | `7f02576e521e943b93d911601e2abb4bda60788d1558eb52daf602588cc9cfb5` |
+| `hardware-membrane-material-device-after-comparison.txt` | `6fd703b56f7d26c3b84635f7ffa01444997ced79bb295e9b3d74ab4010b3e3bf` |
+| `hardware-membrane-material-level-5.json` | `e6ed8cbb4500e0c6de67aec475f76ae763a7bf8b19aaf3bb2d4ee8c4789dbf68` |
+| `hardware-membrane-material-level-8.json` | `d155dc2eb7089fcb97db3950f975f8a0f51f415442659d89010cbf53cfbeb4db` |
+| `hardware-membrane-material-level-9.json` | `6520983945cf13d2eb07a0649af14ad5a3de20e1fd6dcdcce6771a3060e8c675` |
+| `hardware-membrane-bound-level-3.json` | `ac4362bc0e765c0569fc963a30a54794b4e567f8abc9c988290ad2b9ddc63e26` |
+| `hardware-membrane-bound-level-8.json` | `ebe5b00e1fd8cc50a66fd685b1045a5d214540929e7df85a05059dd626dfa7db` |
+| `hardware-membrane-bound-level-9.json` | `fdd7b84042df7e793b4be7513ce024cd17cc559edf69abf72ef3f62cc684aecb` |
+| `hardware-membrane-bounded-material-level-5.json` | `afe9c5e7a18138a760ee5df75758fde43fd138437255969674eee03f5cbf96d1` |
+| `hardware-membrane-bounded-material-level-8.json` | `0c589c392ca17b3b6dc6ae8f62e2dca618b7989a96ebbf583034e7f140f21d11` |
+| `hardware-membrane-bounded-material-level-9.json` | `1b2ec9b9dc99a5f158503afedf7a9b5823e16c0cdc97ab2083c484e40b8394b6` |
+| `hardware-membrane-bounded-shared-level-5.json` | `63514e8f6c30acd01b39b1eef34148ddd1e250a0f8634360b62bd18102b37f84` |
+| `hardware-membrane-bounded-shared-level-8.json` | `bab9808ddf0a2df929691f36bb26c50c373ec97bdf8602f1642b5dd60175ad85` |
+| `hardware-membrane-bounded-shared-level-9.json` | `4442a4c0bac2d903cb22783b23f0717d5eef00a751ec06aa5ee3e9b9fe42aeaa` |
+| `hardware-membrane-bound-final-level-3.json` | `8fa5ec3f5196b7e0f7f1b9d13b917464b291d26c3827b33bf801a5c2534a8447` |
+| `hardware-membrane-bound-final-level-8.json` | `2cd18deafa2883fa78c52bd6509f7040c27086eee8ebbfa7c129b6084e1b3d04` |
+| `hardware-membrane-bound-final-level-9.json` | `dff909ab007bb6a061b3042982d27250683e82934d8b67533fad9959670d3626` |
+| `hardware-membrane-material-final-level-5.json` | `2471b9bb0e5867a08828858154bac729d9d8d06affdaffe07232cf259c4f7d57` |
+| `hardware-membrane-material-final-level-8.json` | `9c69c421234be71efbabadaef09c578ae979c4c24313a93e2494f4823cdea1b3` |
+| `hardware-membrane-material-final-level-9.json` | `fe5c0e21e1a940793e39222a1a8254c2e1273e20671e6fd8653ef2c3ad508539` |
+| `hardware-membrane-sharing-material-pair1-level-9.json` | `cd8d7063539071b1cfd0d36c6ea4ec1e52ebe5ec6e9f14d8d5ab4c0884b27045` |
+| `hardware-membrane-sharing-shared-pair1-level-9.json` | `61701f4439b4cf604991eb78daf5d1b7848c17b0d3c9b63add98aca3ad2a670f` |
+| `hardware-membrane-sharing-material-pair2-level-9.json` | `a313aa0c898c3a39b677e8d4c2c64748311c2c5755ed8d5dd33bee3fab97c802` |
+| `hardware-membrane-sharing-shared-pair2-level-9.json` | `1ada53599e81da3e014ceb0fbd6393ba7c9fe29e1b7141b73013fe00a700e91d` |
+| `hardware-membrane-sharing-material-pair3-level-9.json` | `5edbbd07f23fc6ce608fe69a332dd15f668b6c646cd954f4395e83d14c1e22c8` |
+| `hardware-membrane-sharing-shared-pair3-level-9.json` | `a6f2494d6b7ec2bf8b12ead1294e807e88ed323b19eb4d42387ec04dac2b7f29` |
+| `harness-gpu-membrane-pose.js.map` | `a0cdcf22e049b6e36b97884573c7131d3a91a283547b2cd624af0f40360a5a8e` |
+| `harness-gpu-membrane-pose-fixed.js.map` | `11cd3b951740a7077185e9905c12d62fd92783ef4fe8abfac7d11094cc179beb` |
+| `harness-gpu-membrane-material.js.map` | `1a0fc3177a23271fae00e11fd19cb605846685a30e75d2e7192ea7d069895ee3` |
+| `harness-gpu-membrane-bound.js.map` | `e5caf3ba48c0a829f1ab133438e843f4721342ad58e364bdc4418d5a532b60e4` |
+| `harness-gpu-membrane-bounded-material.js.map` | `abae4116c5e6c30aabb0819e2b4ccf4f4e7f98bd06da73e5e3f649e6155982d2` |
+| `harness-gpu-membrane-bounded-shared.js.map` | `94af86f41dae3488a27ac6825d6b888e5ddbe815e49cf435b3adb87e1b22e1e6` |
+| `harness-gpu-membrane-material-final.js.map` | `5b88e12e808692f86259d69adc08a2dd7dad65fd374feaf4cc4c4fb2c24c2f19` |

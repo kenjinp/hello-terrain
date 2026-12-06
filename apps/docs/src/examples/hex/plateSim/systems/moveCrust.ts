@@ -5,7 +5,7 @@ import { findArrivals } from "../behaviours/arrivals";
 import { dock } from "../behaviours/docking";
 import { fillGap } from "../behaviours/spreading";
 import { subduct } from "../behaviours/subduction";
-import { transportCrust } from "../behaviours/transport";
+import { transportCrust, type MaterialMotion } from "../behaviours/transport";
 import { accumulateBoundaryForces } from "../behaviours/boundaryForces";
 import {
   CAUSE_UNDER_CONTINENT,
@@ -35,7 +35,7 @@ import { countCrust, rockOf } from "../behaviours/plateForces";
  *
  * Reads the settled state (`[0]`), writes the in-between state (`[1]`).
  */
-export function createMoveCrust(world: World) {
+export function createMoveCrust(world: World, motion?: MaterialMotion) {
   return world
     .forEachCell((slot, cell) => {
       const center = world.geometry.center(cell).toVar();
@@ -50,7 +50,7 @@ export function createMoveCrust(world: World) {
           COUNTER_CRUST_SETTLED,
         );
       });
-      const arrival = findArrivals(world, slot, cell, center, home);
+      const arrival = findArrivals(world, slot, cell, center, home, motion);
 
       const adopted = float(0).toVar();
       If(arrival.found.greaterThan(0.5), () => {
@@ -78,7 +78,8 @@ export function createMoveCrust(world: World) {
         center,
         rest.w,
         sinking,
-        world.gpuTime ? (edge) => accumulateBoundaryForces(world, edge) : undefined,
+        world.gpuTime && !motion ? (edge) => accumulateBoundaryForces(world, edge) : undefined,
+        motion,
       );
       const rock = transported.rock;
       if (world.provenance && transported.provenance)

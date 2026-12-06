@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T18:54:20Z
+updated_at: 2026-12-06T19:28:58Z
 ---
+
 
 
 
@@ -245,3 +246,17 @@ GPU coupled membrane force transaction passes8dispatch-gate groups,19 lifecycle/
 
 
 Membrane material-motion geometry passes88independentGPUtrajectory/continuity/flux/area/subdivision/scaling/weak/invalidgroups. Normalizedlinearflow8thordermapvalidonly||dtA||F<=.25; pairedoutwardfluxwithcanonicalendpointsfixes4lowwordreversalfailures. Maxtrajectory9.98e-8,area4.85e-7,flux4.26e-8,weakfluxexact; typecheck/lintpass. Twofixturebindings,no livepass/storage;128evaluations7.24/18.74/8.82mscontendeddiagnosticcosts. Nextadaptermustreplaceexistingdeformationinconservativetransport andrespectGPUCFL withoutdoublecountingJacobianthinning. LiveGPE/localization/rupture,73/32/4featuregapsandfinalpacingremainopen.
+
+
+Optional GPU membrane pose/material adapter and interval bound pass12pose,
+12bound groups L3/L8/L9, and5full-mover groups L5/L8/L9 includingtwo-plate
+sharpcontacts/provenance/invalidwhole-step exclusion. Coupled density error
+2.813e-5→1.294e-5 L8→L9; sharp L9rock/tracer errors<2e-10.6988Boptionalstate,
+8moverbindings; GPUboundsfromactualdualperimeter andall8rates. FulllegacyL8
+allvalues/checksexact73/32/4;L9collision11/0;88motionpreserved. Sharedfacecode
+770473→327171chars; pairedmedianfirstCPU721.5→444ms, warmGPU39.55/39.82ms
+pereightmoves, noGPU speedupclaim. Invalidinitialtimestampzerosretainedand
+corrected. FinalL9bound1.014msGPUonce/19–22msper128warmcalls;contendedcosts,
+notrenderedpacing. Typecheck/lintpass;equations/rawhashes/sourcebundlesrecorded.
+Stillisolatedfromliveforce/deformation/fracture:thermalGPE,localization/rupture,
+32physicalmismatches,actualinteractivepacingandfinalvalidationremainopen.
