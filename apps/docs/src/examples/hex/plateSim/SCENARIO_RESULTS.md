@@ -4666,3 +4666,45 @@ performance. Those gates and all expressly deferred physics remain open.
 | `harness-gpu-membrane-forces-occupied.js.map` | `1faa58031a1dc243240da3394897802fc70c9d56b975ec215903fc1d510ffdc8` |
 | `harness-gpu-membrane-forces-terminal.js.map` | `dc876b68f38c6e31cc4beebe64e7ccdecb158da1bc5ec9711f17355183fd83f8` |
 | `harness-gpu-membrane-forces-final.js.map` | `fe0cdf05ccf8b6238f933ad52a38b7a9f66148df57877bef8f3b76ee9fc5b120` |
+
+## Membrane trajectories and conservative face-flux geometry
+
+`runMembraneMotionCheck(label)` in frozen `gpu-membrane-motion-canonical`
+checks 88 prescribed samples, including rigid rotation, diagonal deformation,
+coupled velocity, positive/negative time, zero time, an isotropic null mode,
+unit scaling, cancellation and invalid maps. This is isolated geometry for
+material transport, not a live transport implementation or fracture model.
+
+Independent 256-step RK4 integration of the spherical velocity and continuity
+equation supplies trajectory and area references. A separate 24-point Gaussian
+edge integral checks the normal flux; 16-by-32 sphere quadrature checks the
+represented map's total area. Full versus two half steps checks time subdivision.
+All 88 groups pass. Maximum trajectory error is 9.981e-8, relative area error
+4.848e-7, normalized flux error 4.259e-8, global area error 1.732e-7, split
+trajectory error 1.909e-7 and split area error 8.036e-7. Six cancellation cases
+retain the expected weak flux exactly, including about 9.537e-11 at face angle
+1e-4. Oversized/nonfinite maps are rejected by their validity flag.
+
+The first implementation passed the numerical references but failed four
+bit-exact face-reversal checks in a low float word. Canonicalizing endpoint
+order before paired arithmetic fixes those checks without changing their
+threshold or discarding the low word. The original failure is retained as
+`hardware-membrane-motion-level-0.json`. Three TypeScript tuple-cast errors
+were corrected with an explicit three-row mapping helper. Final typecheck,
+focused lint, exact repetition and every face-reversal check pass.
+
+The final two-binding diagnostic has 18,304 B of fixture input/output, no new
+live buffer or pass. Three 128-evaluation samples take 7.235584 / 18.735104 /
+8.815616 ms GPU; CPU submission is 2.1 / 1.3 / 1.2 ms, queue completion
+21.6 / 32.2 / 16.5 ms, and maximum dispatch 0.086016 / 3.198976 / 1.695744 ms.
+The previously observed device contention and variation remain relevant; these
+are costs of the 88-sample full/half-map/flux fixture, not a material-world or
+rendered L9 benchmark. Physical 73/32/4, live deformation/localization/rupture,
+thermal column consistency and final pacing gates remain open.
+
+| Motion-geometry evidence | SHA-256 |
+|---|---|
+| `hardware-membrane-motion-level-0.json` | `8d724675269a9383ef60aa9d1904b7b3169591ec9df34817fbd93780932cfdc5` |
+| `hardware-membrane-motion-canonical-level-0.json` | `d3fa37846b00208de2e69c56f6f35f4e3fda11938a8ddb71e691935bdcfcbea4` |
+| `harness-gpu-membrane-motion.js.map` | `172fc4b5de8b4c71fd60b4e6f667889f05378a8cf4e3b5fa4e152363cbe33692` |
+| `harness-gpu-membrane-motion-canonical.js.map` | `dfac11fc49207b7697a3f9bcbc6a1c00ae32903343f8c3171f4a6f85df0ce013` |
