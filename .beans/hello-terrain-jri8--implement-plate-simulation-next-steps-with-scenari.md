@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T07:33:51Z
+updated_at: 2026-12-06T07:40:28Z
 ---
+
 
 
 
@@ -172,3 +173,6 @@ Implemented isolated GPU nonlinear sediment request solve with correction equati
 
 
 GPU nonlinear control is now per basin. Fixed a missing Newton capacity-intercept term when trials cross sea emergence; added regressions209/531. All12 nonlinear fixtures and1000 independent forests pass, plus8 deterministic forest diagnostics and6 tree-response preservation checks. Combined31k cold diagnostic1.938s versus7.1125s previous global schedule; not L9 pacing evidence. Typecheck/focused lint pass. Conservative positive sediment/marker transfer is under isolated implementation; live integration and final gates remain open.
+
+
+Implemented positive GPU sediment/marker transfer from converged requests. Seven carry fixtures and all12 combined nonlinear/material fixtures pass;1000 random forests have nonnegative material/markers, no marker excess and inventory errors below9e-10. Paired coefficient multiplication fixed the1025-cell chain drift without loosening2e-6 checks. Typecheck/focused lint pass. Whole-sphere L7/8/9 timing is running; live integration, marine redistribution and final gates remain outstanding.

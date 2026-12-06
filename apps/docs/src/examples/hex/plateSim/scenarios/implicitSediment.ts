@@ -1,7 +1,8 @@
 import { SEDIMENT_BRANCH_FIXTURES } from "./sedimentFixtures";
-import { Loop, select, storage, uint } from "three/tsl";
-import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { Fn, If, Loop, instanceIndex, select, storage, uint } from "three/tsl";
+import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
 import { createImplicitSediment } from "../systems/implicitSediment";
+import { createSedimentTransfer } from "../systems/sedimentTransfer";
 
 export function createImplicitSedimentFixtures() {
   const fixtures = [
@@ -96,14 +97,14 @@ export async function checkImplicitSediment(
       childAttribute = new StorageBufferAttribute(childData, 1);
     const input = storage(inputAttribute, "vec4", count).toReadOnly(),
       children = storage(childAttribute, "uint", count * childStride).toReadOnly();
-    const solver = createImplicitSediment({
+    const physics = {
       count,
-      bareHeightKm: (slot) => input.element(slot).x,
-      bulkSedimentKm: (slot) => input.element(slot).y,
-      coefficient: (slot) => input.element(slot).z,
-      parent: (slot) =>
+      bareHeightKm: (slot: Node) => input.element(slot).x,
+      bulkSedimentKm: (slot: Node) => input.element(slot).y,
+      coefficient: (slot: Node) => input.element(slot).z,
+      parent: (slot: Node) =>
         select(input.element(slot).w.greaterThanEqual(0), uint(input.element(slot).w), uint(count)),
-      children: (slot, visit) =>
+      children: (slot: Node, visit: (child: Node) => void) =>
         Loop(
           {
             start: uint(0),
@@ -113,14 +114,40 @@ export async function checkImplicitSediment(
           },
           ({ i }) => visit(children.element(slot.mul(childStride).add(i).add(1))),
         ),
+    };
+    const solver = createImplicitSediment(physics);
+    const initialMarkers = new Float32Array(
+      fixture.initial.map((v, i) => (v * (2 / 3) * ((i * 13) % 17)) / 17),
+    );
+    const markerAttribute = new StorageBufferAttribute(initialMarkers, 1);
+    const markers = storage(markerAttribute, "float", count).toReadOnly();
+    const materialAttribute = new StorageBufferAttribute(new Float32Array(count * 4).fill(NaN), 4);
+    const material = storage(materialAttribute, "vec4", count);
+    const transfer = createSedimentTransfer({
+      ...physics,
+      markedSolidKm: (slot) => markers.element(slot),
+      requestedFlowKm: (slot) => solver.field(slot).y,
     });
+    const apply = Fn(() => {
+      If(solver.complete.and(transfer.ready), () => {
+        const slot = uint(instanceIndex);
+        material.element(slot).assign(transfer.retained(slot));
+      });
+    })()
+      .compute(count)
+      .setName("plateSimSedimentTransferFixtureApply");
     try {
       solver.initialize(renderer);
       for (let iteration = 0; iteration < scheduledSteps; iteration++) solver.step(renderer);
-      const [data, controls, statusData] = await Promise.all([
+      transfer.initialize(renderer);
+      for (let round = 0; round < 64; round++) transfer.step(renderer);
+      renderer.compute(apply as never);
+      const [data, controls, statusData, materialData, transferData] = await Promise.all([
         renderer.getArrayBufferAsync(solver.attribute),
         renderer.getArrayBufferAsync(solver.controlAttribute),
         renderer.getArrayBufferAsync(solver.statusAttribute),
+        renderer.getArrayBufferAsync(materialAttribute),
+        renderer.getArrayBufferAsync(transfer.controlAttribute),
       ]);
       const record = new Float32Array(data),
         control = Array.from(new Float32Array(controls).subarray(0, 12)),
@@ -158,7 +185,33 @@ export async function checkImplicitSediment(
         ),
         minimumSediment = Math.min(...sediment),
         minimumFlow = Math.min(...flow);
+      const applied = new Float32Array(materialData);
+      const finalSediment = fixture.initial.map((_, i) => applied[i * 4]);
+      const finalMarkers = fixture.initial.map((_, i) => applied[i * 4 + 1]);
+      const total = (values: ArrayLike<number>) =>
+        Array.from(values).reduce((sum, v) => sum + v, 0);
+      const bulkInventoryError =
+        (total(finalSediment) - total(fixture.initial.map((_, i) => inputs[i * 4 + 1]))) /
+        Math.max(1, total(fixture.initial));
+      const markerInventoryError =
+        (total(finalMarkers) - total(initialMarkers)) / Math.max(1, total(initialMarkers));
+      const transferControl = Array.from(new Uint32Array(transferData));
+      const appliedError = Math.max(
+        ...finalSediment.map((v, i) => Math.abs(v - fixture.expected[i])),
+      );
+      const minimumAppliedSediment = Math.min(...finalSediment),
+        minimumAppliedMarker = Math.min(...finalMarkers);
+      const markerExcess = Math.max(...finalMarkers.map((v, i) => v - finalSediment[i] * (2 / 3)));
+      const materialPass =
+        transferControl[0] === 0 &&
+        minimumAppliedSediment >= 0 &&
+        minimumAppliedMarker >= 0 &&
+        Math.abs(bulkInventoryError) < 2e-6 &&
+        Math.abs(markerInventoryError) < 2e-6 &&
+        appliedError < 5e-5 &&
+        markerExcess < 2e-6;
       const pass =
+        materialPass &&
         status[0] === 0 &&
         status[1] === 0 &&
         relativeResidual < 5e-6 &&
@@ -173,6 +226,16 @@ export async function checkImplicitSediment(
         control,
         status,
         unfinishedBasins,
+        material: {
+          pass: materialPass,
+          transferControl,
+          bulkInventoryError,
+          markerInventoryError,
+          appliedError,
+          minimumAppliedSediment,
+          minimumAppliedMarker,
+          markerExcess,
+        },
         relativeResidual,
         maximumSedimentError,
         minimumSediment,
@@ -181,6 +244,8 @@ export async function checkImplicitSediment(
       });
     } finally {
       solver.dispose();
+      transfer.dispose();
+      apply.dispose();
     }
   }
   return { cases: results, pass: results.every((r) => r.pass) };

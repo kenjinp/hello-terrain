@@ -2193,3 +2193,55 @@ Raw evidence SHA256 (same task proof directory):
 - `hardware-gpu-implicit-sediment-basin-final-level-0.json`: `605a323d5e39672e401893e1dee7ab2c62dfd39fff945af2b914c96cb1fe51dc`.
 - `hardware-gpu-forest-norm-final-level-0.json`: `7498e53a9ae8ac0aac72ef39b8e324dcde6b2fa6d5ca1e24b3694fbd777f2442`.
 - `hardware-gpu-tree-responses-basin-final-level-0.json`: `2a687b053b4dd2ad3102e60a53f39dd461e075928ae287879cf31df44a58fbe9`.
+
+
+## GPU nonnegative sediment and marker application (December 6)
+
+`systems/treeCarry.ts` evaluates `flow=f*(initial+sum(child flow))` for four
+nonnegative conserved amounts on a forest. The retained amount is
+`(1-f)*(initial+sum(child flow))`. Raking and affine dependency composition
+evaluate the whole forest; completion is checked on GPU. Both output amounts
+and markers stay nonnegative by construction. It performs no global inventory
+repair and never clips a final deposit.
+
+`systems/sedimentTransfer.ts` obtains `f` from the converged nonlinear request
+`q/(S0+sum(child q))`, bounded to[0,1], with zero at outlets. It then transports
+bulk sediment and passive marked solid together with `treeCarry`. In exact
+arithmetic it preserves a feasible nonlinear solution; tolerance-scale negative
+requests do not become negative stored columns. Inputs remain immutable; the
+caller writes deposits only when both GPU completion predicates hold. Equal-area
+cells are the current drainage-volume approximation. Full evolving-column
+integration, marine redistribution, timestep refinement and final live checks
+remain open.
+
+The initial one-word affine coefficient passed six of seven transfer fixtures.
+A1025-cell channel with carried fraction0.999 accumulated3.078e-6 relative
+inventory error, exceeding the2e-6 check. Keeping the product's low float32
+part, computed by significand splitting without assuming fused multiply-add
+accuracy, reduces that error to5.416e-8 and maximum local error to7.074e-8.
+All seven fixtures pass, including a pulse traversing1025 otherwise dry cells,
+branch mixing, disconnected forests and zero transport. All four conserved
+amounts pass inventory checks; a fully marked channel stays bitwise identical
+to its total amount. Transfer scratch is64bytes/slot+20, or67,240,020B atL9.
+
+The nonlinear fixture now executes this GPU transfer before reading results.
+All12 analytic/regression cases pass both the unchanged request checks and new
+strict nonnegative-material/marker checks. Maximum bulk inventory error1.811e-8,
+marker error3.378e-8, deposit difference from independent float64 solutions
+1.350e-5km. The1000-forest/31,000-node combined GPU test also passes: bulk
+inventory error−8.065e-10, marker error−5.668e-10, maximum deposit difference
+2.242e-6km; minimum sediment and marker0 and no marker exceeds available solid.
+Its diagnostic elapsed time is2.1171s, including compilation and observation;
+this remains separate from whole-sphere and interactive performance evidence.
+Maximum shader storage bindings8. Docs typecheck and focused four-file lint pass.
+
+Reproduce via`checkTreeCarry(renderer)` and`checkImplicitSediment(renderer)`;
+task bundles`gpu-tree-carry-product` and`gpu-sediment-transfer`, methods
+`runTreeCarryCheck`, `runImplicitSedimentCheck`, `runRandomSedimentCheck`.
+Raw evidence SHA256:
+
+- `hardware-gpu-tree-carry-level-0.json`: `cb03b0246db11bb69a6879adcd5014c8c4689c77d4c57003a329bd07bb213557`.
+- `hardware-gpu-tree-carry-product-level-0.json`: `eb03a001c5729ae801df300ad6069a52a404094e150e581ccc1cb00282a1b49f`.
+- `hardware-gpu-tree-carry-final-level-0.json`: `d0bd4503603bf7097cea3e2ddb856b7087509bfc84d884172d329a3427bdd6e7`.
+- `hardware-gpu-sediment-transfer-level-0.json`: `38c4116d51346b2cfa8f72b7f9f3959538598e76b3bbb5dc22697752a0b5ef24`.
+- `hardware-gpu-sediment-transfer-random-level-0.json`: `821689ec419ad5875836062c705b1a125d09633c9e55c8d1c2ba3b19565e72dd`.
