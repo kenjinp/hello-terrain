@@ -253,14 +253,24 @@ const painted =
 // ---- The tests -------------------------------------------------------------
 
 const RIDGE_RATE = 6;
+/**
+ * A ridge is not a ruled line: it has the shape of the rift it began as
+ * (`systems/splitPlate.ts`). Here it starts in three lengths, the outer two
+ * set 150 km to either side of the middle one.
+ */
+const RIDGE_OFFSET = 150;
+const ridgeAt = (north: number) => (Math.abs(north) > 600 ? Math.sign(north) * RIDGE_OFFSET : 0);
 const ridge: FeatureTest = {
   id: "ridge",
   title: "Mid-ocean ridge",
   earth: "Mid-Atlantic Ridge, East Pacific Rise",
   about:
-    "Two plates of old sea floor part at 6 cm a year for 40 million years. New floor should be made in the gap, the same on both sides, youngest and shallowest at the ridge and deepening as it ages.",
+    "Two plates of old sea floor part at 6 cm a year for 40 million years, along a boundary that starts in three lengths set 150 km apart. New floor should be made in the gap, the same on both sides, youngest and shallowest at the ridge and deepening as it ages, and the three lengths of ridge should stay offset, joined by faults that make nothing.",
   years: 40,
-  setup: { plates: closing(-RIDGE_RATE), paint: painted((_x, _n, plate) => seaFloor(plate, 120)) },
+  setup: {
+    plates: closing(-RIDGE_RATE),
+    paint: painted((x, north) => seaFloor(x < ridgeAt(north) ? 0 : 1, 120)),
+  },
   window: { x: 0, north: 0, widthKm: 4500 },
   views: ["age", "elevation", "features"],
   judge({ end }) {
@@ -954,7 +964,11 @@ const hotspot: FeatureTest = {
         ),
         atMost(
           "Eruptions reach no farther from the plume than",
-          maxOf(erupting, (s) => Math.abs(far(s))),
+          // A plume between surges erupts nowhere at all.
+          orElse(
+            maxOf(erupting, (s) => Math.abs(far(s))),
+            0,
+          ),
           400,
           km,
         ),

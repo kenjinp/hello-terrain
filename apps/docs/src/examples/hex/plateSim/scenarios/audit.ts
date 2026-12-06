@@ -24,13 +24,19 @@ export type AuditOptions = {
   params?: Partial<PlateSimParams>;
 };
 
-/** What a planet has to show at the end of a long run: [name, low, high, column]. */
-const ACCEPT: [string, number, number, number][] = [
+/**
+ * What a planet has to show at the end of a long run: [name, low, high,
+ * column, whether it swings]. A number that swings from one reading to the
+ * next (a belt rises and wears down in less than the time between two) is
+ * judged by its mean over the second half of the run, not by where it
+ * happened to stand at the end.
+ */
+const ACCEPT: [string, number, number, number, boolean?][] = [
   ["plates", 8, 20, 0],
-  ["cells cut off from their plate, %", 0, 1, 5],
+  ["cells cut off from their plate, %", 0, 1, 5, true],
   ["continent area against the start, %", 90, 110, 8],
   ["land, %", 25, 35, 10],
-  ["land above 3 km, %", 0.5, 3, 15],
+  ["land above 3 km, %", 0.5, 3, 15, true],
   ["sea shallower than 200 m, %", 4, 12, 18],
   ["oldest sea floor, Myr", 0, 300, 19],
   ["rock kept, %", 97, 103, 20],
@@ -111,6 +117,8 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
       );
       let cont0 = 0,
         rock0 = 0;
+      // The readings from the second half of the run.
+      const late: number[][] = [];
       for (let T = 0; T <= END; T += EVERY) {
         const began = performance.now();
         const s0 = planet.status().steps;
@@ -262,12 +270,14 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
             `        of the starting rock: crust ${pc(crustSum)}%, sediment on continents ${pc(landSed)}%, on sea floor ${pc(seaSed)}%, volcanic ${pc(volc)}%; accounts: collisions ${pc(acc.crust)}%, rivers ${pc(acc.rivers)}%, arcs ${pc(acc.arcs)}%; plates merged so far: ${planet.status().welds}; mantle drift under the plates med/max cm/yr: ${(dr[Math.floor(dr.length / 2)] ?? 0).toFixed(1)}/${(dr[dr.length - 1] ?? 0).toFixed(1)}`,
           );
         }
+        const cells_ = row.split("|").map((cell_) => Number.parseFloat(cell_));
+        if (T >= END / 2) late.push(cells_);
         if (T + EVERY > END) {
-          const cells_ = row.split("|").map((cell_) => Number.parseFloat(cell_));
-          for (const [name, low, high, column] of ACCEPT) {
-            const value = cells_[column + 1];
+          for (const [name, low, high, column, swings] of ACCEPT) {
+            const mean = late.reduce((sum, cells) => sum + cells[column + 1], 0) / late.length;
+            const value = swings ? Math.round(mean * 100) / 100 : cells_[column + 1];
             say(
-              `   ${value >= low && value <= high ? "ok" : "XX"} ${name}: ${value} [${low} to ${high}]`,
+              `   ${value >= low && value <= high ? "ok" : "XX"} ${name}${swings ? `, mean of ${late.length} readings` : ""}: ${value} [${low} to ${high}]`,
             );
           }
         }
