@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T05:36:16Z
+updated_at: 2026-12-06T05:46:50Z
 ---
+
 
 
 
@@ -132,3 +133,6 @@ Curved L8 gauge probe preserves uniform columns (1.44e-4 max relative error), re
 
 
 GPU-only steering005 acknowledged and prioritized. Isolated Windows Chrome158 now exposes hardware RTX4090/Lovelace (nonfallback). Actual interactive L9 cold/warm and natural-rifting traces reproduce stutter: river warm median347ms; a later river solve stalls CPU25.8s. GPU move/exchange/age medians0.890/0.097/0.592ms; rift GPU0.024ms versus host up to51.5ms. Full raw trace and measurements preserved; no performance-fix claim. Added GPU system inventory and exact parallel drainage-area builder with4/4 hardware fixtures; typecheck/lint pass. Builder not yet integrated. GPU routing/erosion/transport/deposition/plate updates/scheduler and final feature/performance validation remain. Physical-unit/hybrid candidates still regress margin and erosion width; oceanic transform conservation remains open. Unguarded gauge trial became unstable and was interrupted; full dimensional candidate continues on hardware.
+
+
+GPU drainage routing builder passes6/6 isolated hardware cases; area remains4/4. Combined real spherical graphL7/8/9 reaches exact contributing counts, zero height error and no unreachable cells. L9 means over3warm repetitions: routes31.207ms GPU/87.233ms completion, area0.697ms GPU/4.433ms completion; newGPUstorage50,430,020B. Runtime integration and bounded frame scheduling still pending. Full dimensional candidate75/30/4 in112.2894s hardware; collision6060m and erosionwidth1.64 regress unchanged gates, so candidate not selected. Typecheck/four-filelintpass. No final completion or publication claim.

@@ -100,3 +100,12 @@ The first discrete builder, `systems/drainageArea.ts`, now has four exact GPU
 fixtures in `scenarios/drainageArea.ts`. It is not integrated into river evolution.
 See SCENARIO_RESULTS for the completed hardware cold/warm and natural-rifting
 baseline, including the 25.8-second CPU river stall and per-pass GPU timestamps.
+
+
+`systems/drainageRoutes.ts` now supplies a GPU convergence-gated minimax routing
+builder. Six deterministic fixtures and the combined spherical cap at levels
+7/8/9 pass. At level 9, measured routing plus area storage is 50,430,020 bytes;
+routing GPU time averages 31.207 ms, area 0.697 ms (three warm repetitions).
+The integration must distribute work across frames and preserve physical time.
+These components do not yet replace `systems/riverErosion.ts`; transport,
+deposition and the authoritative GPU scheduler remain required.

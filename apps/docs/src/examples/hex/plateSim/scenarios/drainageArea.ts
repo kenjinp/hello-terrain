@@ -31,8 +31,8 @@ export async function checkDrainageArea(renderer: WebGPURenderer) {
     const receiverAttribute = new StorageBufferAttribute(new Uint32Array(fixture.receiver), 1);
     const weightAttribute = new StorageBufferAttribute(new Uint32Array(fixture.weight), 1);
     const system = createDrainageArea(
-      storage(receiverAttribute, "uint", count).toReadOnly(),
-      storage(weightAttribute, "uint", count).toReadOnly(),
+      (slot) => storage(receiverAttribute, "uint", count).toReadOnly().element(slot),
+      (slot) => storage(weightAttribute, "uint", count).toReadOnly().element(slot),
       count,
     );
     try {
