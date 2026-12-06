@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T06:54:23Z
+updated_at: 2026-12-06T07:16:13Z
 ---
+
 
 
 
@@ -164,3 +165,6 @@ GPU fixed-policy subtree responses pass6fixtures and sphericalL7/8/9recurrences.
 
 
 GPU convergence reduction passes6fixturesthroughL9allocation: sums/maxima,partialworkgroups,repeatdeterminism; maxrelativeerror5.72e-8,65,968Bscratch,2bindings. Typechecklintpass. Ready for GPU nonlinear residual/line-search decisions; live transport remainsopen.
+
+
+Implemented isolated GPU nonlinear sediment request solve with correction equations and paired-float state. All10 analytic/hard fixtures and1000 combined seeded31-node forests pass unchanged residual/deposit checks; absolute-value predecessor stalls are preserved. Combined31k test requires156 Newton updates/857 backtracks,7.1125s cold elapsed: performance remains open. Six tree-response preservation checks, docs typecheck and focused lint pass. No material/provenance application or live-path integration claim; those, marine redistribution, per-basin scheduling, final physical/full suites and publication remain outstanding.

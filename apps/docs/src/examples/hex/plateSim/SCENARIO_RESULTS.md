@@ -2054,3 +2054,80 @@ method`runReductionCheck("hardware-gpu-reduction")`. Raw
 `hardware-gpu-reduction-level-0.json` SHA256:`6fca84cbebc029e9f5a0f8b72e5d4f1358b25f34c231e2b9b3e35885235ca88f`.
 This checks reduction arithmetic and barriers; it does not itself prove nonlinear
 transport convergence or conservation.
+
+
+## GPU nonlinear sediment solver: correction formulation (December 6)
+
+The isolated `systems/implicitSediment.ts` now solves the coupled fixed-bed law
+`available = S0 + sum(child q)`, `S = available - q`,
+`h = Airy(bare,S)`, `q = min(available,max(k*(h-h_parent),0))`; outlets have
+zero outgoing flow. Inputs are immutable. Thickness and height are km; `k` is
+the time-integrated carrying coefficient. Continuous Airy loading uses the
+previously documented solid/bulk density model, including sea emergence.
+Smooth min/max continuation and a GPU residual line search choose Newton
+updates. Only the original unsmoothed equations can mark completion. No host
+residual readback chooses a step, policy or convergence decision.
+
+This is a request solver, **not yet a material update or live river path**.
+Conservative float32 sediment/marker application, marine redistribution,
+physical-step refinement, whole-sphere cost and integration remain open.
+Small negative requested amounts within solver tolerance must not be published
+as material columns. The material application must enforce nonnegativity and
+measure its conservation and equation error.
+
+The first absolute-value Newton formulation passed seven analytic cases but
+failed all three hard fixtures after64 scheduled macro steps. Each macro step
+attempts only one line-search trial. Float64 reference runs require101/91/124
+backtracks for branching cases467/847 and the33-cell dry channel respectively.
+At256 steps, case467 converged, while847 and the dry channel stalled at
+float32 residual floors (independent residual0.005 and0.000105). Increasing
+the schedule alone did not resolve these two cases.
+
+The replacement solves for Newton **corrections**, retaining high/low float32
+parts of height and flow. This avoids subtracting large absolute subtree
+responses for a small correction and retains height changes below one ulp.
+The physical equations and acceptance thresholds are unchanged. All10
+committed fixtures pass on RTX4090/Chrome158: dry-bed passage, unfilled/filled
+sills, marine emergence, zero supply/transport, tributaries, both branching
+regressions and a stiff33-cell channel. Maximum deposit error across these
+fixtures is1.310e-5km (1.31cm). The smallest requested deposit/flow in the
+hard cases is of order−1e-6km; this is explicitly not a positivity result for
+final material state. Maximum shader storage bindings:7.
+
+| Hard fixture | Accepted Newton updates | Rejected line trials | Independent relative residual | Max deposit error km |
+|---|---:|---:|---:|---:|
+| branching continuation regression 467 | 21 | 109 | 6.31e-07 | 1.13e-06 |
+| branching continuation regression 847 | 22 | 95 | 5.1e-07 | 5.25e-07 |
+| stiff dry channel with a finite supply | 28 | 124 | 1.07e-07 | 9e-07 |
+
+A broader31,000-node test combines all1000 seeded31-node forests from the
+float64 reference into one shared GPU solve. It remains unconverged after256
+macro steps; with1024 scheduled steps it completes after156 Newton updates,
+857 rejected trials and all four smoothing transitions. Independent maximum
+relative residual1.362e-6; maximum deposit difference from the float64 reference
+3.013e-6km; minimum requested S−1.362e-6km and q−1.115e-6km. The global line
+search couples otherwise independent basins and is expensive:7.1125s elapsed
+for that cold diagnostic, including compilation/submission/completion/readback.
+This is **not** a GPU timestamp, warm timing or level-9 performance result.
+Scheduling per basin and runtime batching remain performance work, not a
+reason to omit difficult fixtures or accept an unconverged solve.
+
+The optional enable gate on `treeFlowResponses` preserves all six existing
+response fixtures. Docs typecheck and focused five-file lint pass.
+Reproduce the10 cases with `checkImplicitSediment(renderer)` (default256
+macro steps); the checker also accepts explicit fixtures and a scheduling
+budget. Task bundle`gpu-implicit-sediment-corrections` calls
+`runImplicitSedimentCheck`. The random fixture is
+`sediment-random-forests.json`, generated with NumPy RandomState1827 and the
+previously recorded float64 reference; bundle`gpu-implicit-sediment-random-1024`
+calls`runRandomSedimentCheck`. All proof files are under the task proof
+directory stated above. Raw evidence SHA256:
+
+- `hardware-gpu-implicit-sediment-branches-level-0.json`: `aa9ed6013921a75650d0c688457d005f3b9eaf43cb872a199a5cae76933d38ee`.
+- `hardware-gpu-implicit-sediment-stress-level-0.json`: `3c901962828519959af0af2c34abd803af1a9b5aa179af71b6be87beb0856420`.
+- `hardware-gpu-implicit-sediment-stress-256-level-0.json`: `bf4585d7af0fed9c10e8222355dce6735c38e90c42052c9f7b7f9f65d75bb51e`.
+- `hardware-gpu-implicit-sediment-corrections-level-0.json`: `5d684923b638c850c8907c069019202427c317a35059abd926aba948b403985e`.
+- `hardware-gpu-implicit-sediment-random-level-0.json`: `46b05e8384c07a360986287a594095bb9284c374e485d7755bbffa3ef493f008`.
+- `hardware-gpu-implicit-sediment-random-1024-level-0.json`: `9ebbf2518b16b2730f014d99d6efb3160dfd058595e4116daff909a4638703d5`.
+- `sediment-random-forests.json`: `eeb06380a51d823df0b45bd38d852320271c7c607d3fec720e6839215c527379`.
+- `hardware-gpu-tree-responses-enabled-preservation-level-0.json`: `ed27a2ecacd714872572241de1be430cdd16d48f4b4f045601929e9248d8ea2c`.

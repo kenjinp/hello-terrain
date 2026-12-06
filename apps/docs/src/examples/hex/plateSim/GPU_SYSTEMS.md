@@ -168,3 +168,14 @@ pending nonlinear residual and line-search decisions. Six fixtures through the
 L9allocation size pass; largest relative sum error5.72e-8, repeated results
 bitwiseidentical,65,968bytes scratch and2bindings perpass. The reduction result
 remainsGPUstate; diagnostic readbacks are only in independent fixtures.
+
+
+`systems/implicitSediment.ts` is an isolated GPU request solver for coupled
+capacity/supply transport and continuous Airy loading. It uses smooth Newton
+continuation, correction equations, paired float32 state, tree response solves,
+and GPU residual line searches. Ten branch fixtures and a31,000-node combined
+random-forest comparison pass the original equations. Its global line search
+requires156 updates/857 backtracks in that combined test (7.1125s cold elapsed);
+this is an explicit performance gap, not a live-path improvement claim.
+Nonnegative conservative material/marker application, marine redistribution,
+physical-step refinement and shared runtime integration remain pending.
