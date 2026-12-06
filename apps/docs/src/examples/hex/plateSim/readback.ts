@@ -8,3 +8,10 @@ export async function readSettledColumns(buffer: World["rest"], renderer: WebGPU
     ? buffer.data.slice()
     : new Float32Array(await renderer.getArrayBufferAsync(buffer.attributes[0]));
 }
+
+/** Diagnostic source snapshot; never feeds the GPU torque solve. */
+export async function readPlateSources(world: World, renderer: WebGPURenderer) {
+  return world.plates.cpuCurrent
+    ? new Float32Array(world.plates.attribute.array)
+    : new Float32Array(await renderer.getArrayBufferAsync(world.plates.attribute));
+}

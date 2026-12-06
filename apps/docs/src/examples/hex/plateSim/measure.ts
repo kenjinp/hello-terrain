@@ -1,4 +1,4 @@
-import { readSettledColumns } from "./readback";
+import { readPlateSources, readSettledColumns } from "./readback";
 import type { WebGPURenderer } from "three/webgpu";
 import {
   CONTINENT_MIN,
@@ -26,10 +26,11 @@ export async function measurePlanet(
   plates: Plate[],
   clock: Clock,
 ): Promise<Measurements> {
-  const [rest, crust, tag] = await Promise.all([
+  const [rest, crust, tag, sources] = await Promise.all([
     readSettledColumns(world.rest, renderer),
     readSettledColumns(world.crust, renderer),
     readSettledColumns(world.tag, renderer),
+    readPlateSources(world, renderer),
   ]);
 
   let cells = 0;
@@ -74,12 +75,15 @@ export async function measurePlanet(
   const cellArea = (4 * Math.PI * PLANET_RADIUS_KM * PLANET_RADIUS_KM) / Math.max(cells, 1);
   const volume = (cellArea * CRUST_KM_PER_HEIGHT) / 1e6;
   const speeds = plates
-    .filter((plate) => plate.active)
-    .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1)
+    .map((_, p) => p)
+    .filter((p) => sources[p * 12 + 7] > 0)
+    .map((p) => Math.hypot(...sources.subarray(p * 12 + 4, p * 12 + 7)) * PLANET_RADIUS_KM * 0.1)
     .sort((a, b) => a - b);
   const sea = cells - heights.length;
   return {
-    time: clock.time,
+    time: world.gpuTime
+      ? sources[world.clock.offset] + sources[world.clock.offset + 1]
+      : clock.time,
     continentShare: continent / Math.max(cells, 1),
     landShare: heights.length / Math.max(cells, 1),
     crustVolume: crustSum * volume,

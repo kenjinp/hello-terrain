@@ -7,6 +7,7 @@ import { dock } from "../behaviours/docking";
 import { fillGap } from "../behaviours/spreading";
 import { subduct } from "../behaviours/subduction";
 import { transportCrust } from "../behaviours/transport";
+import { accumulateBoundaryForces } from "../behaviours/boundaryForces";
 import {
   CAUSE_UNDER_CONTINENT,
   CAUSE_UNDER_SEA_FLOOR,
@@ -71,7 +72,15 @@ export function createMoveCrust(world: World) {
       const sinking = tagFresh(tag.x).and(
         cause.equal(CAUSE_UNDER_CONTINENT).or(cause.equal(CAUSE_UNDER_SEA_FLOOR)),
       );
-      const transported = transportCrust(world, slot, cell, center, rest.w, sinking);
+      const transported = transportCrust(
+        world,
+        slot,
+        cell,
+        center,
+        rest.w,
+        sinking,
+        world.gpuTime ? (edge) => accumulateBoundaryForces(world, edge) : undefined,
+      );
       const rock = transported.rock;
       if (world.provenance && transported.provenance)
         world.provenance.element(1, slot).assign(vec4(transported.provenance, 0));

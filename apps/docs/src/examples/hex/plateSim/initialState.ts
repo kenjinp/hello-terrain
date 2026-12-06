@@ -117,6 +117,7 @@ export function layOutPlanet(
 
 /** Everything a new planet starts from zero, however it was laid out. */
 function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
+  world.uniforms.forcesEnabled.value = clock.dynamics.forces;
   world.counters.data.fill(0);
   world.clock.data.fill(0);
   world.clock.data[8] = 1;

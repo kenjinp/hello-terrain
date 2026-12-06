@@ -69,7 +69,7 @@ export function dock(world: World, center: Node, arrival: Arrival) {
           adopted.assign(1);
           const otherRotation = world.plateRotation(otherPlate);
           // A real landmass arriving counts as a collision front (see
-          // `plates/forces.ts`); an island or a sliver does not.
+          // `systems/plateReactions.ts`); an island or a sliver does not.
           If(mine.greaterThan(2.5), () => {
             atomicAdd(world.counters.node.element(world.counterRow(myPlate)), uint(1));
             atomicAdd(world.counters.node.element(world.counterRow(otherPlate)), uint(1));

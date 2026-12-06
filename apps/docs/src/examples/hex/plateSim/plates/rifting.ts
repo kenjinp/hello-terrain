@@ -255,7 +255,7 @@ export async function riftStrainedPlate(
   splitTo.value = free + 1;
   splitNormal.value.set(best.normal[0], best.normal[1], best.normal[2]);
   splitOffset.value = 0;
-  uploadPlates(world, plates, free);
+  uploadPlates(world, plates, free, [largest, free]);
   renderer.compute(splitPass as never);
   world.rest.cpuCurrent = false;
   world.crust.cpuCurrent = false;

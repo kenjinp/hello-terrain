@@ -60,7 +60,8 @@ export type {
  *   assembled from: arrivals, subduction, docking, spreading; squeeze,
  *   hotspots, relief, mountains, islands, sea floor.
  * - `systems/plateRotation` and `hotspotSources` advance GPU poses and source
- *   strengths. `plates/` still contains the CPU census, forces, mantle and
+ *   strengths. `plateReactions` solves GPU force balance. `plates/` still
+ *   contains the CPU census, mantle and
  *   rift selection pending their GPU migration.
  * - `views/` turns the state into colours; `inspect.ts` and `systems/probe.ts`
  *   read one tile back for the pointer.
@@ -82,7 +83,6 @@ export function createPlateSim(
   const windowColorNode = createColorNode(world, "window");
 
   const params: PlateSimParams = { ...DEFAULT_PARAMS };
-  const tuning = { slabPull: params.slabPull, collisionGrip: params.collisionGrip };
   const plates: Plate[] = [];
   const dice: Dice = { next: mulberry32(1) };
   const clock: Clock = {
@@ -110,6 +110,7 @@ export function createPlateSim(
     bytes:
       world.slotCount * 16 * 6 +
       world.plates.attribute.array.byteLength +
+      world.plateFlow.attribute.array.byteLength +
       world.counters.data.byteLength +
       stepping.bytes,
     colorNode,
@@ -141,8 +142,8 @@ export function createPlateSim(
       uniforms.erosionRate.value = params.erosionRate;
       uniforms.hotspotRate.value = params.hotspotRate;
       uniforms.hotspotCount.value = params.hotspots;
-      tuning.slabPull = params.slabPull;
-      tuning.collisionGrip = params.collisionGrip;
+      uniforms.slabPull.value = params.slabPull;
+      uniforms.collisionGrip.value = params.collisionGrip;
       uniforms.shelfDrop.value = world.shelfStep(params.shelfWidthKm);
       uniforms.landCarry.value = world.landCarryFor(params.crumpleDepthKm);
       pulseHotspots(world, params.hotspots, clock.time);
@@ -170,8 +171,8 @@ export function createPlateSim(
           stepping.resetAuxiliaryState(renderer);
           pendingSystemReset = false;
         }
-        // Keep the existing request limit until physical-time plate balance
-        // replaces the remaining CPU force/rift bridge.
+        // Transitional request limit while mantle/fracture still use the CPU
+        // bridge. Bounded, retained-time interactive submission remains open.
         stepping.request(renderer, Math.min(span, world.maxStepYears * 12));
         for (;;) {
           stepping.tick(renderer);
@@ -187,6 +188,12 @@ export function createPlateSim(
           if (observed[14] !== 0)
             throw new Error(`GPU physical-step scheduler error ${observed[14]}`);
           riverRuns = observed[13];
+          for (let p = 0; p < plates.length; p++) {
+            const offset = 16 + p * 8;
+            plates[p].active = observed[offset + 3] > 0;
+            plates[p].spin = [observed[offset], observed[offset + 1], observed[offset + 2]];
+            plates[p].load = [observed[offset + 4], observed[offset + 5], observed[offset + 6]];
+          }
           if (observed[7] === 0 && observed[2] + observed[3] <= 0) break;
         }
       });
@@ -194,8 +201,7 @@ export function createPlateSim(
       advanceTail = pending.catch(() => {});
       return pending;
     },
-    reorganise: (renderer) =>
-      reorganisePlates(world, renderer, splitPass, plates, clock, dice, tuning),
+    reorganise: (renderer) => reorganisePlates(world, renderer, splitPass, plates, clock, dice),
     pick: (direction) => pickCell(world, direction, world.uniforms.jitter.value > 0.5),
     setHover(cell) {
       world.uniforms.hoverSlot.value = cell ? cell.slot : -1;

@@ -22,7 +22,12 @@ export function newFlow(
  * spin/load may be uploaded. GPU poses are initialized on reset, or copied to
  * the single new daughter slot at a legacy CPU rift; other poses stay on GPU.
  */
-export function uploadPlates(world: World, plates: Plate[], poses?: "all" | number) {
+export function uploadPlates(
+  world: World,
+  plates: Plate[],
+  poses?: "all" | number,
+  motion: true | number[] | false = true,
+) {
   const { data, attribute } = world.plates;
   for (let p = 0; p < PLATE_SIM_MAX_PLATES; p++) {
     const plate = plates[p];
@@ -30,9 +35,14 @@ export function uploadPlates(world: World, plates: Plate[], poses?: "all" | numb
       data.set(plate ? plate.rotation : [0, 0, 0, 1], p * 12);
       attribute.addUpdateRange(p * 12, 4);
     }
-    data.set(plate?.active ? [...plate.spin, 1] : [0, 0, 0, 0], p * 12 + 4);
-    data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
-    attribute.addUpdateRange(p * 12 + 4, 8);
+    if (motion === true || (motion !== false && motion.includes(p))) {
+      data.set(plate?.active ? [...plate.spin, 1] : [0, 0, 0, 0], p * 12 + 4);
+      data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
+      attribute.addUpdateRange(p * 12 + 4, 8);
+    }
+    world.plateFlow.data.set(plate?.active ? [...plate.flow, 0] : [0, 0, 0, 0], p * 4);
   }
-  attribute.needsUpdate = true;
+  if (poses !== undefined || motion !== false) attribute.needsUpdate = true;
+  world.plateFlow.attribute.needsUpdate = true;
+  if (poses === "all" && motion === true) world.plates.cpuCurrent = true;
 }

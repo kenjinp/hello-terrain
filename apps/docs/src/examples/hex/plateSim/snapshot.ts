@@ -1,4 +1,4 @@
-import { readSettledColumns } from "./readback";
+import { readPlateSources, readSettledColumns } from "./readback";
 import { materialHeatCpu } from "./material";
 import { hexCanonical, hexCenter, hexLocate } from "@hello-terrain/hex";
 import type { WebGPURenderer } from "three/webgpu";
@@ -30,19 +30,14 @@ export async function takeSnapshot(
   plates: Plate[],
   clock: Clock,
 ): Promise<Snapshot> {
-  const [rest, crust, tag] = await Promise.all([
+  const [rest, crust, tag, sources] = await Promise.all([
     readSettledColumns(world.rest, renderer),
     readSettledColumns(world.crust, renderer),
     readSettledColumns(world.tag, renderer),
+    readPlateSources(world, renderer),
   ]);
   const provenance = world.provenance
-    ? world.provenance.cpuCurrent
-      ? world.provenance.data.slice()
-      : new Float32Array(
-          await renderer.getArrayBufferAsync(world.provenance.attribute),
-          world.provenance.offset * 4,
-          world.slotCount * 4,
-        )
+    ? sources.subarray(world.provenance.offset, world.provenance.offset + world.slotCount * 4)
     : undefined;
   const { level, n, width, slotCount } = world;
 
@@ -78,10 +73,14 @@ export async function takeSnapshot(
   const center: [number, number, number] = [0, 0, 0];
   const cellAreaKm2 = (4 * Math.PI * PLANET_RADIUS_KM * PLANET_RADIUS_KM) / world.cellCount;
   return {
-    time: clock.time,
+    time: world.gpuTime
+      ? sources[world.clock.offset] + sources[world.clock.offset + 1]
+      : clock.time,
     cellKm: world.cellKm,
     cellAreaKm2,
-    spins: plates.map((plate) => (plate.active ? [...plate.spin] : [0, 0, 0])) as Snapshot["spins"],
+    spins: plates.map((_, p) =>
+      sources[p * 12 + 7] > 0 ? Array.from(sources.subarray(p * 12 + 4, p * 12 + 7)) : [0, 0, 0],
+    ) as Snapshot["spins"],
     at(direction) {
       hexLocate(direction[0], direction[1], direction[2], level, cell);
       return column(cell[0] + n + (cell[1] + n) * width);

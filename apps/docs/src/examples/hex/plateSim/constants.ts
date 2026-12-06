@@ -1,7 +1,7 @@
 /** Every fixed number the simulation is tuned with, in one place. */
 
 export const PLATE_SIM_MAX_PLATES = 48;
-/** Fastest a plate turns, in radians per million years (about 10 cm a year on Earth). */
+/** Reference angular rate (rad/Myr, about 10 cm/year); solved motion is not capped. */
 export const PLATE_SIM_MAX_RATE = 0.0157;
 export const PLATE_SIM_MAX_HOTSPOTS = 12;
 
@@ -46,31 +46,42 @@ export const TYPICAL_CLOSING = 0.4;
  * 30% of top speed, bearing on 1000 km of front.
  */
 export const OROGENY_STRESS = 3;
-/**
- * How hard a mountain belt pushes back, on the scale of `PULL_GAIN`: high
- * ground bears outward with a force that goes as its height squared, per
- * 1000 km of front. It is the one number that ties the simulation's forces
- * to real ones, set so that a large plate driven hard into another is held
- * by a belt about 5 km high, as India is by Tibet.
- */
-export const RESIST_GAIN = 30;
 /** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
 export const CONTINENT_DRAG = 3;
+/** Isotropic spherical mean of I-r*rᵀ; exact for uniform hemispheres. */
+export const BASAL_ANGULAR_DRAG_FACTOR = 2 / 3;
 /**
  * Speed slab pull adds, as a share of top speed, for each 1000 km of trench
  * per million square kilometres of plate. A plate the size of South America
  * with a trench down one side comes out near top speed.
  */
 export const PULL_GAIN = 3.6;
+/** Reference mantle Couette layer; see the force-model derivation in GPU_SYSTEMS.md. */
+export const MANTLE_VISCOSITY_PA_S = 1e20;
+export const MANTLE_SHEAR_DEPTH_KM = 200;
+/** Effective viscous weak zone; viscosity/width together set slip resistance. */
+export const BOUNDARY_VISCOSITY_PA_S = 1e20;
+export const BOUNDARY_SHEAR_WIDTH_KM = 30;
+/** Nominal depth of a vertical continental shear zone, not a resolved thermal field. */
+export const BOUNDARY_LITHOSPHERE_KM = 100;
 /**
- * The same for continents gripping each other, per unit of their speed past
- * each other along the join. Stiff: a join does not slide. It is not what
- * stops a collision; the mountains do that.
+ * Boundary shear relative to basal drag: eta_b H h / (eta_m w), in 1000 km.
+ * Basal areas use million km² and contact lengths use thousand km, hence
+ * the final /1000. Along-boundary slip dissipates energy at finite strength;
+ * normal collision resistance still comes from crustal gravitational loading.
  */
-export const GRIP_GAIN = 1500;
+export const GRIP_GAIN =
+  (BOUNDARY_VISCOSITY_PA_S / MANTLE_VISCOSITY_PA_S) *
+  ((BOUNDARY_LITHOSPHERE_KM * MANTLE_SHEAR_DEPTH_KM) / (BOUNDARY_SHEAR_WIDTH_KM * 1000));
 
 /** Used to turn cells into kilometres, so the sliders read in Earth's units. */
 export const PLANET_RADIUS_KM = 6371;
+/** Convert boundary force in TN/m into the torque balance's normalized units. */
+export const RESIST_GAIN =
+  1e12 /
+  ((MANTLE_VISCOSITY_PA_S / (MANTLE_SHEAR_DEPTH_KM * 1000)) *
+    ((PLATE_SIM_MAX_RATE * PLANET_RADIUS_KM * 1000) / (365.25 * 24 * 60 * 60 * 1e6)) *
+    (1e12 / 1e6));
 /** Time for new crust to lose about two thirds of its glow, in million years. */
 export const HEAT_FADE_YEARS = 12;
 /** Surface lava cools faster than the oceanic lithosphere beneath it (Myr). */

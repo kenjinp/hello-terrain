@@ -11,7 +11,7 @@ const SHIFT_YEARS = 20;
  * Every 25 to 75 million years the flow under one plate, picked at random,
  * starts to shift to a new heading, and eases there over 20 million years
  * or so. The plate follows as fast as the other forces on it allow (see
- * `forces.ts`): one being pulled by a slab or held in a collision barely
+ * `systems/plateReactions.ts`): one being pulled by a slab or held in a collision barely
  * notices.
  */
 export function stirMantle(plates: Plate[], clock: Clock, dice: Dice, years: number) {

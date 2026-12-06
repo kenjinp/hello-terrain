@@ -15,6 +15,7 @@ import {
 import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
 import {
   CONTINENT_DRAG,
+  BASAL_ANGULAR_DRAG_FACTOR,
   GRIP_GAIN,
   PLATE_SIM_MAX_RATE,
   PULL_GAIN,
@@ -33,7 +34,7 @@ export type PlateReactionsInputs = {
   collisionGrip: Node;
   active: (plate: Node) => Node;
   flow: (plate: Node) => Node;
-  /** Physical-time mean (collision cells, cells, continental cells, weighted trench). */
+  /** Physical-time mean (front length / cell width, cells, continental cells, weighted trench). */
   statistics: (plate: Node) => Node;
   pull: (plate: Node) => Node;
   resistance: (plate: Node) => Node;
@@ -49,9 +50,9 @@ export type PlateReactionsInputs = {
  * application and prevent a new request interrupting an unfinished solve.
  * A physical clock must wait for complete before starting its next motion step.
  *
- * Drag and applied torque retain the documented force-model coefficients.
- * Coupled contact resistance replaces call-count half relaxation; this builder
- * does not independently validate those empirical constitutive coefficients.
+ * Couette drag/contact and lithostatic pressure use the units documented in
+ * GPU_SYSTEMS.md. Reduced slab pull and the load-to-shortening relation remain
+ * constitutive approximations, separate from the algebraic convergence check.
  */
 export function createPlateReactions(inputs: PlateReactionsInputs) {
   const { count } = inputs;
@@ -91,7 +92,7 @@ export function createPlateReactions(inputs: PlateReactionsInputs) {
       const present = inputs.active(plate).and(stats.y.greaterThan(0)).toVar();
       const drag = stats.y
         .add(stats.z.mul(CONTINENT_DRAG - 1))
-        .mul(inputs.cellAreaKm2 / 1e6)
+        .mul((inputs.cellAreaKm2 * BASAL_ANGULAR_DRAG_FACTOR) / 1e6)
         .toVar();
       const mantleAndPull = inputs
         .flow(plate)
