@@ -118,7 +118,7 @@ export function createSurveyPlate(world: World, reach: number) {
           add(1, 1);
           const center = hexCenter(cell, int(world.level)).toVar();
           for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
-            const hotspot = world.hotspots.node.element(uint(h));
+            const hotspot = world.hotspots.node.element(int(h));
             If(hotspot.w.greaterThan(0.5).and(dot(hotspot.xyz, center).greaterThan(reach)), () => {
               atomicStore(totals.element(uint(WHOLE + h)), uint(1));
             });

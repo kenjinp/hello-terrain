@@ -4,6 +4,7 @@ import { plumeAt, ventAt } from "../behaviours/hotspots";
 import { shapeContinent } from "../behaviours/mountains";
 import { readParcel } from "../behaviours/parcel";
 import { growArc } from "../behaviours/arcs";
+import { burySediment } from "../behaviours/burial";
 import { carryToSea } from "../behaviours/rivers";
 import { crustRelief } from "../behaviours/relief";
 import { shapeSeaFloor } from "../behaviours/seaFloor";
@@ -28,14 +29,14 @@ export function createAgeCrust(world: World) {
       const center = hexCenter(cell, int(world.level)).toVar();
       const parcel = readParcel(world, slot);
 
-      const around = surveySurroundings(world, parcel);
+      const around = surveySurroundings(world, parcel, world.fault.node.element(slot).toVar());
       const squeeze = surveySqueeze(world, parcel);
       world.forEachNeighbour(cell, (found) => {
         const theirSlot = found.toVar();
         const theirRest = world.rest.read[1].element(theirSlot).toVar();
         const theirCrust = world.crust.read[1].element(theirSlot).toVar();
         const theirTag = world.tag.read[1].element(theirSlot).toVar();
-        around.visit(theirRest, theirCrust, theirTag);
+        around.visit(theirRest, theirCrust, theirTag, world.fault.node.element(theirSlot));
         squeeze.visit(theirRest, theirCrust, theirTag);
       });
       squeeze.settle();
@@ -52,6 +53,7 @@ export function createAgeCrust(world: World) {
       const fromSediment = min(parcel.sediment, taken).toVar();
       parcel.sediment.subAssign(fromSediment);
       parcel.continental.assign(max(parcel.continental.sub(taken.sub(fromSediment)), 0));
+      burySediment(world, parcel);
 
       // What the plume under this cell gets through this piece of crust.
       const reach = plumeAt(world, center).toVar();

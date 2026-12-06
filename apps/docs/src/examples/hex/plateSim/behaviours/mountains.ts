@@ -26,8 +26,8 @@ import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
 import { eruptVolcanoes } from "./volcanism";
 
-/** The height crust can be stacked to before it gives way, as a height: about 5,500 m. */
-const STRONGEST = 0.85;
+/** The height crust can be stacked to before it gives way, as a height: about 5,900 m. */
+const STRONGEST = 0.9;
 /** The most crust a cell of collision belt is handed back in one step, as a height (about 130 m). */
 const MOST_PER_STEP = 0.02;
 

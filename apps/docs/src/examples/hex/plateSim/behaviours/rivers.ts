@@ -1,12 +1,6 @@
 import { If, atomicAdd, dot, float, floor, fract, max, min, sin, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import {
-  COUNTER_COAST,
-  COUNTER_RIVER_LAID,
-  COUNTER_RIVER_LOAD,
-  RIVER_SCALE,
-  SEDIMENT_FLOATS,
-} from "../constants";
+import { COUNTER_COAST, COUNTER_RIVER_LAID, COUNTER_RIVER_LOAD, RIVER_SCALE } from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
@@ -44,7 +38,7 @@ export function carryToSea(world: World, parcel: Parcel, eroded: Node, coastal: 
     atomicAdd(world.counters.node.element(row.add(uint(COUNTER_RIVER_LOAD))), uint(taken));
   });
   // Room left in the sea here, if this is sea at a coast.
-  const room = max(parcel.elevation().negate().sub(FILLS_TO), 0).div(SEDIMENT_FLOATS).toVar();
+  const room = max(parcel.elevation().negate().sub(FILLS_TO), 0).toVar();
   If(coastal.and(room.greaterThan(0)), () => {
     atomicAdd(world.counters.node.element(row.add(uint(COUNTER_COAST))), uint(1));
     const laid = floor(min(world.uniforms.riverDrop, room).mul(RIVER_SCALE).add(chance)).toVar();

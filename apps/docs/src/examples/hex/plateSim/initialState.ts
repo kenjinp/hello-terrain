@@ -1,13 +1,13 @@
 import { measureSeaAges, rankPlates } from "./plates/buoyancy";
 import { hexCanonical, hexCenter } from "@hello-terrain/hex";
 import {
+  CONTINENT_MIN,
   CRUST_KM_PER_HEIGHT,
   LAND_METRES,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   SEA_LEVEL_CRUST,
-  SEDIMENT_FLOATS,
-  CONTINENT_MIN,
+  SEDIMENT_METRES,
 } from "./constants";
 import { packDirectionCpu } from "./crust";
 import { newFlow, uploadPlates } from "./plates/motion";
@@ -19,7 +19,7 @@ import type { World } from "./world";
 const MARGIN_SHARE = 0.35;
 /** A margin's sediment is laid to this far below the sea (about 100 m), in piles no thicker than this (about 3 km). */
 const MARGIN_DEPTH = 0.012;
-const MARGIN_PILE = 0.46;
+const MARGIN_PILE = 0.21;
 
 /**
  * Lay out a new planet: plates, continents and hotspots.
@@ -114,10 +114,7 @@ export function layOutPlanet(
     // still counts as continent, and sediment fills it towards the depth
     // waves reach, as far as a pile a few km thick will go.
     const thinned = CONTINENT_MIN + 0.01 + (SEA_LEVEL_CRUST - 0.01 - CONTINENT_MIN - 0.01) * across;
-    const fill = Math.min(
-      Math.max((SEA_LEVEL_CRUST - MARGIN_DEPTH - thinned) / SEDIMENT_FLOATS, 0),
-      MARGIN_PILE,
-    );
+    const fill = Math.min(Math.max(SEA_LEVEL_CRUST - MARGIN_DEPTH - thinned, 0), MARGIN_PILE);
     world.rest.data.set(
       [...packDirectionCpu(center[0], center[1], center[2]), drowned ? fill : 0, best + 1],
       slot * 4,
@@ -167,7 +164,7 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   world.rest.attributes[0].needsUpdate = true;
   world.crust.attributes[0].needsUpdate = true;
   world.tag.attributes[0].needsUpdate = true;
-  world.hotspots.attribute.needsUpdate = true;
+  world.hotspots.upload();
   world.counters.attribute.needsUpdate = true;
   measureSeaAges(world, plates);
   rankPlates(plates);
@@ -225,7 +222,7 @@ export function layOutScenario(
     world.rest.data.set(
       [
         ...packDirectionCpu(center[0], center[1], center[2]),
-        (column.sediment ?? 0) / LAND_METRES,
+        (column.sediment ?? 0) / SEDIMENT_METRES,
         Math.min(Math.max(Math.floor(column.plate), 0), plates.length - 1) + 1,
       ],
       slot * 4,

@@ -1,4 +1,4 @@
-import { If, float, max, min, select } from "three/tsl";
+import { float, If, max, min, pow, select } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { EROSION_MYR, PLAINS, SEA_LEVEL_CRUST, USUAL_EROSION } from "../constants";
 import { elevationOf, isContinent } from "../crust";
@@ -17,6 +17,19 @@ import type { Parcel } from "./parcel";
  */
 const MOST_CARRIED = 0.06;
 const MOST_SPREAD = 0.04;
+/**
+ * The height at which thick crust flows out sideways as readily as the
+ * collapse rate says: about 5,500 m, a high plateau. It falls off steeply
+ * below that (as the sixth power), so a plateau spreads and an ordinary
+ * range of 3 or 4 km keeps its shape.
+ */
+const FLOWS_FREELY = 0.85;
+/** Plates are parting where they close at less than this share of their speed (`systems/faults.ts`). */
+const PARTING = -0.25;
+/** How readily crust beside a tear is drawn out, in square km per million years, */
+const STRETCH_SPREAD = 3000;
+/** and the thickness below which it gives no more: about 13 km. */
+const TEARS_AT = 0.3;
 /** How deep waves stir the sea bed, as a height: about 130 m. */
 const WAVE_BASE = 0.016;
 
@@ -29,7 +42,7 @@ export type Surroundings = {
   eroded: Node;
   silting: Node;
   /** Call for each neighbour's records. */
-  visit: (theirRest: Node, theirCrust: Node, theirTag: Node) => void;
+  visit: (theirRest: Node, theirCrust: Node, theirTag: Node, theirFault: Node) => void;
 };
 
 /**
@@ -44,7 +57,8 @@ export type Surroundings = {
  *   of how far the thicker stands above sea level. Out to sea as well as
  *   inland: a high range on a coast spills crust onto the floor beside it.
  *   All continental crust also creeps, very slowly, towards the continent
- *   beside it.
+ *   beside it. And beside a tear between parting plates it is drawn out
+ *   thin: the stretched crust of a rifted margin.
  *
  * All of these are set as distances covered in a time (see `constants.ts`),
  * not as shares per cell, so a range is as wide in km at one level of the
@@ -60,7 +74,7 @@ export type Surroundings = {
  *   however much has arrived; at the shelf's edge it drops down the
  *   continental slope, which is the slope it rests at in deep water.
  */
-export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
+export function surveySurroundings(world: World, parcel: Parcel, fault: Node): Surroundings {
   const { years, erosionRate, shelfDrop } = world.uniforms;
   const continents = float(0).toVar();
   const spreading = float(0).toVar();
@@ -91,7 +105,7 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
     spreading,
     eroded,
     silting,
-    visit(theirRest, theirCrust, theirTag) {
+    visit(theirRest, theirCrust, theirTag, theirFault) {
       If(isContinent(theirCrust), () => {
         continents.addAssign(1);
       });
@@ -102,8 +116,20 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
         float(world.spreads.creep),
         float(0),
       );
+      // Stretching: where two plates are parting (`systems/faults.ts`),
+      // continental crust near the tear is hot and weak and is drawn out
+      // thin towards it, until it is too thin to give any more. Then the
+      // gap that opens stays open, as new sea floor.
+      const tearing = max(fault, theirFault)
+        .lessThan(PARTING)
+        .and(max(theirCrust.x, parcel.continental).greaterThan(TEARS_AT));
+      const stretch = select(tearing, float(STRETCH_SPREAD), float(0));
       const ease = min(
-        share.mul(creep.add(higher.mul(higher).mul(higher).mul(world.spreads.collapse))),
+        share.mul(
+          creep
+            .add(stretch)
+            .add(pow(higher.div(FLOWS_FREELY), 6).mul(world.spreads.collapse * FLOWS_FREELY ** 3)),
+        ),
         MOST_SPREAD,
       );
       spreading.addAssign(theirCrust.x.sub(parcel.continental).mul(ease));

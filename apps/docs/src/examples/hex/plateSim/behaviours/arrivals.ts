@@ -1,7 +1,14 @@
-import { If, cross, dot, float, vec3, vec4 } from "three/tsl";
+import { If, cross, dot, float, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { elevationOf, isContinent, one, restPosition, settledTag, turn } from "../crust";
 import type { World } from "../world";
+
+/**
+ * Plates count as sliding past each other, not closing, when less than this
+ * share of their speed against each other is head-on: more than 60 degrees
+ * off (`systems/faults.ts`).
+ */
+const MOSTLY_SLIDING = 0.5;
 
 /** A parcel in or beside the cell: where it is now, whose it is, whether it is land. */
 export type Seen = { at: Node; plate: Node; land: Node };
@@ -30,6 +37,10 @@ export type Arrival = {
   /** The nearest parcel of all, within reach or not. */
   nearestGap: Node;
   nearestCrust: Node;
+  /** The sediment and the volcanic rock on it. */
+  nearestCover: Node;
+  /** How head-on the plates are closing here: 1 to -1 (`systems/faults.ts`). */
+  headOn: Node;
   /** Every parcel looked at, for working out which way a boundary faces. */
   seen: Seen[];
 };
@@ -71,7 +82,15 @@ export function findArrivals(
   const strangers = float(0).toVar();
   const nearestGap = float(1e9).toVar();
   const nearestCrust = vec4(0).toVar();
+  const nearestCover = vec2(0).toVar();
   const seen: Seen[] = [];
+
+  // Where plates close, one goes under the other. Where they slide past or
+  // part, neither does. Without this the ragged edge of a sliding boundary
+  // works as a string of small trenches and ridges, swallowing old floor
+  // and making new along a fault where nothing should be made or lost.
+  const headOn = world.fault.node.element(slot).toVar();
+  const slides = headOn.lessThan(MOSTLY_SLIDING).toVar();
 
   const consider = (theirSlot: Node) => {
     const rest = world.rest.read[0].element(theirSlot).toVar();
@@ -101,12 +120,15 @@ export function findArrivals(
       If(patchGap.lessThan(nearestGap), () => {
         nearestGap.assign(patchGap);
         nearestCrust.assign(crust);
+        nearestCover.assign(vec2(rest.z, tag.w));
       });
       If(gap.lessThan(world.reach * world.reach), () => {
         // What stays is what floats highest. Continent always rides over
         // sea floor. Continent cannot ride over continent, so where two
         // meet the one already holding the cell keeps it, and the boundary
         // stays where it is while the incoming crust piles up against it.
+        // Wherever the plates are sliding past each other or parting, not
+        // closing (`slides`), the holder keeps its cell whatever it is.
         // Between two sea floors the plate with the younger floor rides
         // over the one with the older, which is colder and denser. That
         // is decided for a whole plate at a time (`plates/buoyancy.ts`):
@@ -116,6 +138,7 @@ export function findArrivals(
         const lift = one(continent)
           .mul(4194304)
           .add(one(continent.and(rest.w.equal(home))).mul(2097152))
+          .add(one(slides.and(rest.w.equal(home))).mul(8388608))
           .add(world.plateRank(rest.w))
           .toVar();
         const take = () => {
@@ -179,6 +202,8 @@ export function findArrivals(
     strangers,
     nearestGap,
     nearestCrust,
+    nearestCover,
+    headOn,
     seen,
   };
 }

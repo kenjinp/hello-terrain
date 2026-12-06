@@ -1,4 +1,4 @@
-import { If, dot, float, max, mx_noise_float, smoothstep, uint } from "three/tsl";
+import { If, dot, float, int, max, mx_noise_float, smoothstep } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLANET_RADIUS_KM, PLATE_SIM_MAX_HOTSPOTS } from "../constants";
 import type { World } from "../world";
@@ -24,7 +24,7 @@ import type { World } from "../world";
 export function plumeAt(world: World, direction: Node): Node {
   const plume = float(0).toVar();
   for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
-    const hotspot = world.hotspots.node.element(uint(h)).toVar();
+    const hotspot = world.hotspots.node.element(int(h)).toVar();
     const nearness = dot(direction, hotspot.xyz).toVar();
     If(hotspot.w.greaterThan(0.5).and(nearness.greaterThan(world.hotspotReach)), () => {
       const middle = smoothstep(world.hotspotReach, 1, nearness);
@@ -38,7 +38,7 @@ export function plumeAt(world: World, direction: Node): Node {
 export function overHotspot(world: World, direction: Node): Node {
   const over = float(0).toVar();
   for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
-    const hotspot = world.hotspots.node.element(uint(h)).toVar();
+    const hotspot = world.hotspots.node.element(int(h)).toVar();
     If(
       hotspot.w.greaterThan(0.5).and(dot(direction, hotspot.xyz).greaterThan(world.hotspotReach)),
       () => {
@@ -58,7 +58,7 @@ export function overHotspot(world: World, direction: Node): Node {
 export function ventAt(world: World, restPosition: Node): Node {
   const patchKm = Math.max(110, world.cellKm * 2);
   return smoothstep(
-    0.1,
+    0.15,
     0.4,
     mx_noise_float(restPosition.mul(PLANET_RADIUS_KM / patchKm).add(31.7)),
   );
@@ -70,7 +70,7 @@ export function ventAt(world: World, restPosition: Node): Node {
  * million years, riding a swell of 40 to 90, with rests where both are low.
  */
 export function pulseHotspots(world: World, lit: number, time: number) {
-  const { data, attribute } = world.hotspots;
+  const { data } = world.hotspots;
   for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
     if (h >= lit) {
       data[h * 4 + 3] = 0;
@@ -84,5 +84,5 @@ export function pulseHotspots(world: World, lit: number, time: number) {
     const strength = Math.min(Math.max((surge * 0.7 + swell * 0.6 - 0.4) / 0.5, 0), 1) * 1.6;
     data[h * 4 + 3] = 1 + strength;
   }
-  attribute.needsUpdate = true;
+  world.hotspots.upload();
 }
