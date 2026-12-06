@@ -58,7 +58,9 @@ export function describeTile(
   records: Float32Array,
 ): TileInfo {
   const [, , sediment, plateWord, continental, squeezed, heat, age, tag, , , pile] = records;
-  const elevation = elevationCpu(continental, age, sediment, pile, trenchBendCpu(tag, squeezed));
+  const flex = records[14] ?? 0;
+  const elevation =
+    elevationCpu(continental, age, sediment, pile, trenchBendCpu(tag, squeezed)) + flex;
   const land = elevation > 0;
   const continent = continental > CONTINENT_MIN;
   const kind = continent ? "continent" : land ? "island" : "sea floor";

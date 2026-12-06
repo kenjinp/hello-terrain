@@ -126,8 +126,9 @@ export const elevationFrom = (
   volcanic: Node,
   bend: Node,
 ) => max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(sediment).add(volcanic).sub(bend);
-export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
-  elevationFrom(crust.x, crust.w, rest.z, tag.w, trenchBend(tag.x, crust.y));
+/** `flex` is how far the plate under the column is bent up or down (`systems/flex.ts`). */
+export const elevationOf = (rest: Node, crust: Node, tag: Node, flex: Node | number = 0) =>
+  elevationFrom(crust.x, crust.w, rest.z, tag.w, trenchBend(tag.x, crust.y)).add(flex);
 export const elevationCpu = (
   continental: number,
   age: number,

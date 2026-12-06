@@ -33,10 +33,16 @@ export async function takeSnapshot(
     started
       ? new Float32Array(await renderer.getArrayBufferAsync(buffer.attributes[0]))
       : buffer.data.slice();
-  const [rest, crust, tag] = await Promise.all([
+  const [rest, crust, tag, fault] = await Promise.all([
     read(world.rest),
     read(world.crust),
     read(world.tag),
+    // How far the plate is bent under each cell (`systems/flex.ts`): none yet on a planet just laid out.
+    started
+      ? renderer
+          .getArrayBufferAsync(world.fault.attribute)
+          .then((buffer) => new Float32Array(buffer))
+      : undefined,
   ]);
   const { level, n, width, slotCount } = world;
 
@@ -45,13 +51,14 @@ export async function takeSnapshot(
     const sediment = rest[slot * 4 + 2];
     const volcanic = tag[slot * 4 + 3];
     const age = crust[slot * 4 + 3];
-    const elevation = elevationCpu(
-      continental,
-      age,
-      sediment,
-      volcanic,
-      trenchBendCpu(tag[slot * 4], crust[slot * 4 + 1]),
-    );
+    const elevation =
+      elevationCpu(
+        continental,
+        age,
+        sediment,
+        volcanic,
+        trenchBendCpu(tag[slot * 4], crust[slot * 4 + 1]),
+      ) + (fault ? fault[slot * 4 + 2] : 0);
     return {
       plate: Math.round(rest[slot * 4 + 3]) - 1,
       continent: continental > CONTINENT_MIN,

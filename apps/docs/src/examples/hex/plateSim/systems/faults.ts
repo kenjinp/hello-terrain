@@ -43,7 +43,7 @@ const PAIR = 64;
  *    share of their whole speed against each other: 1 head-on, 0 sliding
  *    past, -1 parting. Cells with no boundary near get 1.
  *
- * `world.fault` holds the result, as the first of its two numbers.
+ * `world.fault` holds the result, as the first of its numbers.
  */
 export function createFaults(world: World) {
   const rest = world.rest.write[0];
@@ -129,7 +129,7 @@ export function createFaults(world: World) {
       });
     });
     const kept = world.fault.node.element(slot);
-    kept.assign(vec2(closing, kept.y));
+    kept.assign(vec4(closing, kept.yzw));
   });
 
   // One round reaches one cell further; an even number, so the notes end

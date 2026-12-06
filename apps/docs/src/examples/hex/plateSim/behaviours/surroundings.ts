@@ -130,7 +130,7 @@ export function surveySurroundings(
       // continental crust near the tear is hot and weak and is drawn out
       // thin towards it, until it is too thin to give any more. Then the
       // gap that opens stays open, as new sea floor.
-      const tearing = max(fault, theirFault)
+      const tearing = max(fault, theirFault.x)
         .lessThan(PARTING)
         .and(max(theirCrust.x, parcel.continental).greaterThan(TEARS_AT));
       const stretch = select(tearing, float(STRETCH_SPREAD), float(0));
@@ -144,7 +144,7 @@ export function surveySurroundings(
       );
       spreading.addAssign(theirCrust.x.sub(parcel.continental).mul(ease));
 
-      const theirs = elevationOf(theirRest, theirCrust, theirTag).toVar();
+      const theirs = elevationOf(theirRest, theirCrust, theirTag, theirFault.z).toVar();
       const fall = mine.sub(theirs).toVar();
       // A river reaches the sea across land, and across a shelf it has
       // already filled. A volcanic island has no river to speak of.

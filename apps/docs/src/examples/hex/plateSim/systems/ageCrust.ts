@@ -27,9 +27,9 @@ export function createAgeCrust(world: World) {
   return world
     .forEachCell((slot, cell) => {
       const center = hexCenter(cell, int(world.level)).toVar();
-      const parcel = readParcel(world, slot);
-
       const here = world.fault.node.element(slot).toVar();
+      const parcel = readParcel(world, slot, here.z);
+
       const around = surveySurroundings(world, parcel, here.x, here.y);
       const squeeze = surveySqueeze(world, parcel);
       world.forEachNeighbour(cell, (found) => {
@@ -37,7 +37,7 @@ export function createAgeCrust(world: World) {
         const theirRest = world.rest.read[1].element(theirSlot).toVar();
         const theirCrust = world.crust.read[1].element(theirSlot).toVar();
         const theirTag = world.tag.read[1].element(theirSlot).toVar();
-        around.visit(theirRest, theirCrust, theirTag, world.fault.node.element(theirSlot).x);
+        around.visit(theirRest, theirCrust, theirTag, world.fault.node.element(theirSlot));
         squeeze.visit(theirRest, theirCrust, theirTag);
       });
       squeeze.settle();

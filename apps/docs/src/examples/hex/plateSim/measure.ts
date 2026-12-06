@@ -30,10 +30,16 @@ export async function measurePlanet(
     started
       ? new Float32Array(await renderer.getArrayBufferAsync(buffer.attributes[0]))
       : buffer.data;
-  const [rest, crust, tag] = await Promise.all([
+  const [rest, crust, tag, fault] = await Promise.all([
     read(world.rest),
     read(world.crust),
     read(world.tag),
+    // How far the plate is bent under each cell (`systems/flex.ts`): none yet on a planet just laid out.
+    started
+      ? renderer
+          .getArrayBufferAsync(world.fault.attribute)
+          .then((buffer) => new Float32Array(buffer))
+      : undefined,
   ]);
 
   let cells = 0;
@@ -51,13 +57,14 @@ export async function measurePlanet(
     const continental = crust[slot * 4];
     const sediment = rest[slot * 4 + 2];
     const volcanic = tag[slot * 4 + 3];
-    const elevation = elevationCpu(
-      continental,
-      crust[slot * 4 + 3],
-      sediment,
-      volcanic,
-      trenchBendCpu(tag[slot * 4], crust[slot * 4 + 1]),
-    );
+    const elevation =
+      elevationCpu(
+        continental,
+        crust[slot * 4 + 3],
+        sediment,
+        volcanic,
+        trenchBendCpu(tag[slot * 4], crust[slot * 4 + 1]),
+      ) + (fault ? fault[slot * 4 + 2] : 0);
     crustSum += continental;
     sedimentSum += sediment;
     volcanicSum += volcanic;

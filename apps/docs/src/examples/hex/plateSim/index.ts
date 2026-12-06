@@ -11,6 +11,7 @@ import { createMoveCrust } from "./systems/moveCrust";
 import { createProbe } from "./systems/probe";
 import { createCapturePieces } from "./systems/capturePieces";
 import { createFaults } from "./systems/faults";
+import { createFlex } from "./systems/flex";
 import { createMergePlate } from "./systems/mergePlate";
 import { createGrade } from "./systems/grade";
 import { createMantle } from "./systems/mantle";
@@ -66,7 +67,7 @@ const FAULTS_EVERY = 4;
  * - `world.ts` is the shared state: the grid, the GPU buffers, the uniforms.
  *   `crust.ts` says how a parcel of crust is packed into those buffers.
  * - `systems/` are the compute passes. A step is `moveCrust` then
- *   `ageCrust`, with `faults` and `grade` kept up to date for them to read;
+ *   `ageCrust`, with `faults`, `flex` and `grade` kept up to date for them to read;
  *   `splitPlate` runs when a plate rifts.
  * - `behaviours/` are the rules, one per file, that the two step passes are
  *   assembled from: arrivals, subduction, docking, spreading; squeeze,
@@ -88,6 +89,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const mergePass = createMergePlate(world);
   const faults = createFaults(world);
   const grade = createGrade(world);
+  const flex = createFlex(world);
   const surveyor = createSurveyPlate(world, Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM));
   const pieces = createCapturePieces(world);
   const probe = createProbe(world);
@@ -163,11 +165,13 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     },
     reset(options) {
       grade.reset();
+      flex.reset();
       mantle.reset();
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
       grade.reset();
+      flex.reset();
       mantle.reset();
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
       pulseHotspots(world, params.hotspots, clock.time);
@@ -186,6 +190,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         // Boundaries shift by a fraction of a cell a step, and their
         // direction is known a few cells either side.
         if (clock.steps % FAULTS_EVERY === 0) faults.run(renderer);
+        flex.run(renderer);
         grade.run(renderer);
         renderer.compute(movePass as never);
         renderer.compute(agePass as never);
@@ -237,6 +242,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       mergePass.dispose();
       faults.dispose();
       grade.dispose();
+      flex.dispose();
       mantle.dispose();
       surveyor.dispose();
       probe.dispose();
