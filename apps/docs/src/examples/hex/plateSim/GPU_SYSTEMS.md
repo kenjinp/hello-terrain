@@ -20,7 +20,7 @@ cannot establish correctness of the live path. Grid construction is static input
 
 ## Current runtime
 
-`systems/stepRuntime.ts` submits a fixed sequence: begin → rigid rotation/plume
+`systems/stepRuntime.ts` submits a fixed sequence: surface-speed bound → begin → rigid rotation/plume
 source → movement → GPU exchange-count calculation → a pair of exchanges →
 aging when exchanges finish → clock commit → converged plate reaction → river stages → GPU river completion. Each batch contains eight repetitions;
 GPU state selects the work. The odd exchange count preserves buffer parity and
@@ -433,3 +433,33 @@ versus 3453 before because the fastest angular speed constrains the global dt;
 the full-suite elapsed sum rises 131.2 to 201.8 s. These scenario runtimes are
 not interactive frame times. Conservative surface-speed bounds and bounded
 frame submission remain performance work; no speed or accuracy gate is relaxed.
+
+
+## Occupied-surface stability bound
+
+`systems/surfaceSpeed` bounds rigid surface velocity before each new physical
+step. For angular velocity w and an occupied cell center c, every representative
+parcel and shared face vertex r satisfies
+`|w × r| <= min(|w|, |w × c| + |w| radius)`.
+The GPU computes the maximum neighbor chord once. Normalized positive sums of
+centers defining the dual vertices remain inside that geodesically convex cap;
+`max(chord, reach)` also covers the representative parcel. Coarse geometry with
+neighbor chord at least sqrt(2) uses the global angular bound instead.
+
+A 48-slot GPU scan first checks active spin. When its global bound is at or
+below the existing reference rate, the old dt is unchanged and both dense
+reductions are skipped. Faster states reduce the occupied bound. The clock owns
+publication and the sequence number prevents repeated work during exchange,
+reaction or river iterations. Invalid motion preserves the last published bound
+and stops the scheduler before movement, retaining pending time. No host readback
+selects the bound or dispatches. The controller and two maximum reductions add
+80 B; live kernels remain within eight storage bindings.
+
+L8/9 fixtures exercise independent spherical geometry, compact axial/oblique
+rotation, whole-sphere motion, stationary and slow paths, changed sequences,
+reset, invalid publication and actual conservative transport. A .5 rad/Myr
+compact plate needs 9/17 steps for .1 Myr instead of the old angular bound's
+49/97; positive columns and inventory errors below 4.86e-9 are preserved.
+This bounds rigid motion; a future deformation velocity must also enter the
+stability calculation. Full scenario outcomes and the still failing planet
+maximum-height response are recorded in SCENARIO_RESULTS.md.

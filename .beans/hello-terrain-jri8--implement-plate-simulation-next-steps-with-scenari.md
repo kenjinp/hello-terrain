@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T13:49:37Z
+updated_at: 2026-12-06T14:18:01Z
 ---
+
 
 
 
@@ -213,3 +214,6 @@ GPU ownership transaction passes13 lifecycle/conservation/failure groups atL8/9.
 
 
 Live shape-dependent basal resistance now uses finite-cell spherical moments and full3x3GPUtorquebalance.14torque/7geometry groups and15liveL8/9compositionchecks pass; <=8bindings, residual1e-6unchanged, motionerror<9e-10rad/Myr. FullL8preserves73/32/4;collision11/0L8/9andhalfdt, restoringpreviousheightregression(5957/5989m). Planetpeak15.51km anddrownedmargins12.6% stillfail. +6912B;isolatedL9tensorprojection0.6036ms. Fullscenarioelapsed131.2→201.8s, largely3453→6304planetsteps underglobalangularCFLbound; performanceworkexplicitlyopen. Quarterdtwitnesspending; physicalfracture/deformation,CPUbridgeremoval,framepacingandfinalgatesstillrequired.
+
+
+GPU occupied-surface speed bound adds80B; eleven L8/9 fixture groups pass independent geometry/speed, lifecycle, failure and actual positive conservative movement (error<4.86e-9). Compact-plate .1Myr now9/17steps versus49/97. FullL8 retains73/32/4; L9collision11/0 at5956.77m. Planetsteps6304→5042/fullruntime201.78→195.94s, but peak15510→35250m worsens and remains open. L9 bound-cycle median.0878ms slow/.0941ms fast; large between-run timing variation recorded, no interactive pacing claim. L9quarter-dt collision witness also11/0. Public request endpoint can omit the final integer-Myr river due float truncation/runner tolerance; correcting that is next. Physical fracture, readback-free scheduling, feature targets and final validation remain open.

@@ -5,8 +5,8 @@ import {
   atomicLoad,
   atomicStore,
   float,
-  length,
   max,
+  select,
   storage,
   uint,
   uniform,
@@ -39,6 +39,7 @@ import { createComputeGate } from "./computeGate";
 import { createPlateRotation } from "./plateRotation";
 import { createRiverErosion } from "./riverErosion";
 import { createStepSchedule } from "./stepSchedule";
+import { createSurfaceSpeed } from "./surfaceSpeed";
 
 /**
  * Shared GPU physical-step and river sequence. Every batch submits the same
@@ -65,6 +66,7 @@ export function createStepRuntime(world: World) {
     years: world.years,
   });
   const mantle = createMantleForcing(world);
+  const surface = createSurfaceSpeed(world);
   const reactions = createPlateReactions({
     count: PLATE_SIM_MAX_PLATES,
     request: world.clock.readElement(uint(1)).w.equal(6).and(mantle.failed.not()),
@@ -99,17 +101,14 @@ export function createStepRuntime(world: World) {
   const maximumStepYears = Fn(() => {
     // Keep the existing conservative dt when all speeds are below the old
     // reference maximum, and shorten it on GPU if a solved plate is faster.
-    const speed = float(PLATE_SIM_MAX_RATE).toVar();
-    Loop(PLATE_SIM_MAX_PLATES, ({ i }) => {
-      speed.assign(max(speed, length(world.plates.element(uint(i).mul(3).add(1)).xyz)));
-    });
+    const speed = max(PLATE_SIM_MAX_RATE, surface.maximum).toVar();
     const step = float(world.maxStepYears).div(max(world.uniforms.mountainRate, 0).add(2)).toVar();
     // Do not evaluate rate/rate on the unchanged path: hardware reciprocal
     // approximations need not round that redundant division to exactly one.
     If(speed.greaterThan(PLATE_SIM_MAX_RATE), () => {
       step.mulAssign(float(PLATE_SIM_MAX_RATE).div(speed));
     });
-    return step;
+    return select(surface.failed, float(0), step);
   })();
   const schedule = createStepSchedule({
     state: world.clock,
@@ -171,6 +170,7 @@ export function createStepRuntime(world: World) {
     "plateSimReactionObservationClearGate",
   );
   const batch = [
+    ...surface.passes,
     p.begin,
     rotation.pass,
     sources.pass,
@@ -216,18 +216,21 @@ export function createStepRuntime(world: World) {
       contacts.bytes +
       reactions.bytes +
       mantle.bytes +
+      surface.bytes +
       reactionGate.bytes +
       observationAttribute.array.byteLength,
     riverBytes: river.bytes,
     census,
     contacts,
     reactions,
+    surface,
     resetAuxiliaryState(renderer: WebGPURenderer) {
       river.reset(renderer);
       renderer.compute(census.passes.reset as never);
       renderer.compute(contacts.passes.reset as never);
       reactions.reset(renderer);
       mantle.reset();
+      surface.reset(renderer);
     },
     request(renderer: WebGPURenderer, years: number) {
       requestedYears.value = years;
@@ -249,6 +252,7 @@ export function createStepRuntime(world: World) {
       contacts.dispose();
       reactions.dispose();
       mantle.dispose();
+      surface.dispose();
       reactionGate.dispose();
       rotation.dispose();
       sources.dispose();
