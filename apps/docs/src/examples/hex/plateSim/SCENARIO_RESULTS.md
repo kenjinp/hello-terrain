@@ -1756,3 +1756,50 @@ Proof: `hardware-gpu-drainage-routes-gradient-level-0.json`,
 `hardware-gpu-drainage-benchmark-level-{7,8,9}.json`, and reproducible task source
 `gpu-drainage-benchmark.ts`. Docs typecheck and four-file lint pass. The full
 feature/interactive before-after validation remains open.
+
+
+### GPU implicit river incision
+
+`behaviours/streamPower.ts` writes the existing channel-averaged stream-power
+coefficient with explicit km/km²/Myr units. `systems/riverIncision.ts` solves the
+implicit downstream dependence by composing capped affine functions. If
+`f(x)=min(c,a+b*x)`, then composition has coefficients
+`a'=a+b*a_parent`, `b'=b*b_parent`, `c'=min(c,a+b*c_parent)`.
+Receiver doubling evaluates the complete drainage forest in `ceil(log2 N)`
+passes. The cap prevents incision from raising a depression; ocean base level
+is zero for the incision variable while submerged terrain is left unchanged.
+
+Four analytic hardware fixtures pass exactly: downstream coupling, depression
+without uplift, branched tributaries, and zero forcing/submerged outlet. A one-Myr
+exponential-decay fixture with 1/2/4/8 substeps matches implicit Euler to within
+3.32e-8 km and its error against the continuous solution decreases monotonically
+0.132121 → 0.076565 → 0.041721 → 0.021865 km. This tests time integration without
+material conversion or deposition, which remain separate obligations.
+
+The actual spherical routing and area fields at levels 7/8/9 feed this builder
+directly on GPU. Residual checks independently substitute the computed heights
+into the coupled implicit equation. No bound violations occurred; maximum
+residual is 4.77e-7 / 7.16e-7 / 7.16e-7 km respectively.
+
+| Level | Incision GPU ms | Submit CPU ms | Completion ms | New GPU bytes |
+|---|---:|---:|---:|---:|
+| 7 | 0.068949 | 0.200 | 4.200 | 2,113,568 |
+| 8 | 0.102741 | 0.267 | 8.433 | 8,421,408 |
+| 9 | 0.252587 | 0.167 | 4.100 | 33,620,000 |
+
+Means of three warm repetitions; initialization/compilation precedes measurement.
+GPU timestamp pairs cover compute passes; completion includes submission and
+queue completion, with diagnostic readback afterwards. Combined route/area/
+incision scratch at level 9 is 84,050,020 bytes before any future aliasing.
+
+The builder produces a lowering request in physical km. It does not equate that
+height with removed solid volume and does not yet mutate the live C/S/V columns.
+A separate conservative conversion must account for each reservoir's loading
+response, remove matching provenance, and supply sediment transport. No live
+river speedup is claimed while that integration remains unfinished.
+
+Proof: `hardware-gpu-river-incision-bindings-level-0.json` and
+`hardware-gpu-incision-benchmark-level-{7,8,9}.json`. The fixture harness now records
+the maximum binding count across repeated same-named pipelines instead of only
+the last instance. Docs typecheck and three-file lint pass. No physics feature
+threshold changed.
