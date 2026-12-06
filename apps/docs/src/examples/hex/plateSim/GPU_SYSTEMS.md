@@ -22,8 +22,9 @@ cannot establish correctness of the live path. Grid construction is static input
 
 `systems/stepRuntime.ts` submits a fixed sequence: surface-speed bound → begin → rigid rotation/plume
 source → movement → GPU exchange-count calculation → a pair of exchanges →
-aging when exchanges finish → clock commit → converged plate reaction → river stages → GPU river completion. Each batch contains eight repetitions;
-GPU state selects the work. The odd exchange count preserves buffer parity and
+aging when exchanges finish → clock commit → converged plate reaction → river stages → GPU river completion. One batch is one traversal of this list;
+GPU state selects the work. The diagnostic completion loop submits eight batches
+between observations; bounded submission defaults to one. The odd exchange count preserves buffer parity and
 includes the final exchange in aging. Time advances only after that aging pass.
 
 `stepSchedule.ts` owns compensated elapsed/pending time, physical step length,
@@ -49,9 +50,11 @@ request. No river convergence readback chooses a physical stage or result.
 
 The public `advance` API still polls a 1600-byte clock/motion observation to
 fulfill its complete-request promise and refresh the legacy fracture mirror.
-CPU mantle/fracture, this outer scheduling dependency, request clamps and
-call-based reorganisation remain outside the final GPU-only contract. The interactive path must become bounded submission with retained time
-while plate forces and rifting migrate; this is not a completion claim.
+The remaining CPU fracture bridge, this diagnostic scheduling dependency,
+request clamps and call-based reorganisation remain outside the final GPU-only
+contract. The live mantle and forces already run on GPU. `submit` now provides
+bounded submission with retained time, but the interactive scenes still use
+`advance` until fracture and its bridge are replaced; this is not a completion claim.
 
 ## Behavior inventory
 
@@ -519,3 +522,38 @@ agree with `<v_i·v_j>/R² = delta_ij/5` and
 The component adds no live pass or storage. It does not yet determine E:
 force balance, coupled rigid/deforming dissipation, conservative material
 transport, localization and a physical rupture criterion remain open.
+
+
+## Bounded submission and diagnostic observation
+
+`submit(renderer, years, batches=1)` retains the whole external interval in the
+GPU clock and submits a fixed one-to-eight traversals of the physical command
+list. It performs no readback, awaits nothing and never chooses work from a CPU
+clock or phase. `submit(renderer, 0)` pumps already pending work. The upper bound
+is an API work quantum, not a convergence cap: incomplete physical steps,
+reactions and rivers persist on GPU. This adds no GPU pass or buffer.
+
+`observe(renderer)` only copies the existing1600B diagnostic record; it does not
+advance any phase or finish pending work. `status().work` reports the last
+observed pending time, phase and error. Observations are serialized for the
+reusable copy buffer and discarded after reset. They can lag later submissions.
+`advance`/`advanceTo` retain their complete-request behavior for diagnostics and
+exclude concurrent bounded submissions. Reset releases that generation's guard.
+Invalid intervals or batch counts fail before any GPU operation.
+
+The transitional CPU `reorganise` bridge must only run after diagnostic completion
+has drained all submitted work. Bounded submission does not make that bridge
+safe during an unfinished transaction or turn its heuristic fracture into a
+physical GPU model. Neither interactive scene has switched yet. Final frame
+pacing, cold compilation, naturally triggered fracture and requested-versus-
+completed throughput must still be measured in the actual rendered scene.
+
+Nine lifecycle groups atL8/9 pass bit-exact comparison against diagnostic
+completion for one/four/eight batches, full request retention, interleaved
+requests, reset during observation or diagnostic draining, exclusion and invalid input. A separate
+nonzero river/force fixture reproduces every material value and plate spin with
+one/eight batches, no submission readbacks and solid errors below5.1e-9. Its
+L9 fixed2048batches take1489.46/1485.62msGPU, worst individual batch4.365/4.346ms.
+These timings include idle work after completion; they are not frame rates or
+active-step throughput. SCENARIO_RESULTS.md records final lifecycle/preservation
+results and reproducible raw evidence.

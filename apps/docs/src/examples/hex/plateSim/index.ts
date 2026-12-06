@@ -101,47 +101,80 @@ export function createPlateSim(
   };
   let generation = 0;
   let advanceTail = Promise.resolve();
+  let pendingAdvances = 0;
+  let observationTail: Promise<unknown> = Promise.resolve();
   let pendingSystemReset = true;
   let riverRuns = 0;
+  let pendingYears = 0;
+  let phase = 0;
+  let schedulerError = 0;
+
+  const prepare = (renderer: WebGPURenderer) => {
+    if (!pendingSystemReset) return;
+    stepping.resetAuxiliaryState(renderer);
+    pendingSystemReset = false;
+  };
+  const tick = (renderer: WebGPURenderer, batches: number) => {
+    stepping.tick(renderer, batches);
+    for (const buffer of [world.rest, world.crust, world.tag]) buffer.cpuCurrent = false;
+    if (world.provenance) world.provenance.cpuCurrent = false;
+    world.plates.attribute.clearUpdateRanges();
+  };
+  const observe = (renderer: WebGPURenderer) => {
+    const requestedGeneration = generation;
+    // Serialize copies of the reusable observation buffer. Submission never
+    // awaits this tail; observations can report a past GPU queue position.
+    const pending = observationTail.then(async () => {
+      if (requestedGeneration !== generation) return;
+      prepare(renderer);
+      const observed = await stepping.observe(renderer);
+      if (requestedGeneration !== generation) return;
+      clock.time = observed[0] + observed[1];
+      clock.steps = observed[10];
+      clock.exchangeSteps = observed[12];
+      clock.lastExchangeSubsteps = observed[11];
+      pendingYears = observed[2] + observed[3];
+      phase = observed[7];
+      schedulerError = observed[14];
+      riverRuns = observed[13];
+      for (let p = 0; p < plates.length; p++) {
+        const offset = 16 + p * 8;
+        plates[p].active = observed[offset + 3] > 0;
+        plates[p].spin = [observed[offset], observed[offset + 1], observed[offset + 2]];
+        plates[p].load = [observed[offset + 4], observed[offset + 5], observed[offset + 6]];
+      }
+      if (schedulerError !== 0)
+        throw new Error(`GPU physical-step scheduler error ${schedulerError}`);
+      return observed;
+    });
+    observationTail = pending.catch(() => {});
+    return pending;
+  };
 
   const queueAdvance = (renderer: WebGPURenderer, span: number, absolute = false) => {
     const requestedGeneration = generation;
-    const pending = advanceTail.then(async () => {
-      if (requestedGeneration !== generation) return;
-      if (pendingSystemReset) {
-        stepping.resetAuxiliaryState(renderer);
-        pendingSystemReset = false;
-      }
-      // Transitional request limit while fracture still uses the CPU
-      // bridge. Bounded, retained-time interactive submission remains open.
-      stepping.request(
-        renderer,
-        absolute ? span : Math.min(span, world.maxStepYears * 12),
-        absolute,
-      );
-      for (;;) {
-        stepping.tick(renderer);
-        for (const buffer of [world.rest, world.crust, world.tag]) buffer.cpuCurrent = false;
-        if (world.provenance) world.provenance.cpuCurrent = false;
-        const observed = await stepping.observe(renderer);
+    pendingAdvances++;
+    const pending = advanceTail
+      .then(async () => {
         if (requestedGeneration !== generation) return;
-        world.plates.attribute.clearUpdateRanges();
-        clock.time = observed[0] + observed[1];
-        clock.steps = observed[10];
-        clock.exchangeSteps = observed[12];
-        clock.lastExchangeSubsteps = observed[11];
-        if (observed[14] !== 0)
-          throw new Error(`GPU physical-step scheduler error ${observed[14]}`);
-        riverRuns = observed[13];
-        for (let p = 0; p < plates.length; p++) {
-          const offset = 16 + p * 8;
-          plates[p].active = observed[offset + 3] > 0;
-          plates[p].spin = [observed[offset], observed[offset + 1], observed[offset + 2]];
-          plates[p].load = [observed[offset + 4], observed[offset + 5], observed[offset + 6]];
+        prepare(renderer);
+        // Transitional request limit while fracture still uses the CPU
+        // bridge. Bounded, retained-time interactive submission remains open.
+        stepping.request(
+          renderer,
+          absolute ? span : Math.min(span, world.maxStepYears * 12),
+          absolute,
+        );
+        for (;;) {
+          tick(renderer, 8);
+          const observed = await observe(renderer);
+          if (requestedGeneration !== generation || !observed) return;
+          if (observed[7] === 0 && observed[2] + observed[3] <= 0) break;
         }
-        if (observed[7] === 0 && observed[2] + observed[3] <= 0) break;
-      }
-    });
+      })
+      .finally(() => {
+        if (requestedGeneration === generation) pendingAdvances--;
+      });
     // Serialize callers while still returning each operation's own error.
     advanceTail = pending.catch(() => {});
     return pending;
@@ -192,19 +225,37 @@ export function createPlateSim(
     },
     reset(options) {
       generation++;
+      pendingAdvances = 0;
       pendingSystemReset = true;
       riverRuns = 0;
+      pendingYears = phase = schedulerError = 0;
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
       generation++;
+      pendingAdvances = 0;
       pendingSystemReset = true;
       riverRuns = 0;
+      pendingYears = phase = schedulerError = 0;
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
       world.uniforms.hotspotCount.value = params.hotspots;
       pulseHotspots(world, params.hotspots, clock.time);
     },
     snapshot: (renderer) => takeSnapshot(world, renderer, plates, clock),
+    submit(renderer, years, batches = 1) {
+      if (pendingAdvances > 0)
+        throw new Error("Cannot submit while diagnostic advancement is pending");
+      if (!Number.isFinite(years) || years < 0 || !Number.isFinite(Math.fround(years)))
+        throw new Error("Requested time must be finite, nonnegative and representable");
+      if (!Number.isInteger(batches) || batches < 1 || batches > 8)
+        throw new Error("Submission must contain one to eight GPU batches");
+      prepare(renderer);
+      if (years > 0) stepping.request(renderer, years);
+      tick(renderer, batches);
+    },
+    observe: async (renderer) => {
+      await observe(renderer);
+    },
     advance: (renderer, span) => queueAdvance(renderer, span),
     advanceTo: (renderer, time) => queueAdvance(renderer, time, true),
     reorganise: (renderer) => reorganisePlates(world, renderer, splitPass, plates, clock, dice),
@@ -222,6 +273,7 @@ export function createPlateSim(
       exchangeSteps: clock.exchangeSteps,
       lastExchangeSubsteps: clock.lastExchangeSubsteps,
       rivers: { runs: riverRuns, bytes: stepping.riverBytes },
+      work: { pendingYears, phase, error: schedulerError },
       land: clock.landShare,
       owed: clock.owed,
       repaying: clock.repaying,

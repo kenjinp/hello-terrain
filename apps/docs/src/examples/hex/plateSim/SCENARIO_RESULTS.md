@@ -3891,3 +3891,59 @@ physical builder). Typecheck and focused lint pass.
 | `hardware-spherical-membrane-final-level-0.json` | `9a35ee4676f3896d5604bc8016bc4464387900ea476a1229bc04046d0a6416c8` |
 | `harness-gpu-spherical-membrane-typed.js.map` | `e2c9f3856089bac87ddd2cd696d4c09e1950541093b6b001b94a2afcb6b4b1d6` |
 | `harness-gpu-clock-benchmark-comparison.js.map` | `8a3a16955563746ee4de3bcfabdda78a1cc3e072b8cdbc1bc9b6cd28a64dc24b` |
+
+
+## Bounded GPU submission API
+
+`submit` retains an entire external interval and submits one-to-eight fixed
+GPU batches without readback. `observe` only refreshes diagnostics. The existing
+completion API and both interactive scenes retain their prior behavior while
+physical GPU fracture is unfinished; this is not a final pacing claim. No pass
+or storage is added.
+
+Nine lifecycle groups pass atL8/9: one/four/eight-batch results match diagnostic
+completion bit for bit; a single batch retains all unconsumed time from10Myr;
+interleaved requests complete exactly1Myr/one river; observations do not advance
+work; reset cancels pending work, observations and a diagnostic drain; exclusive
+completion guards release correctly; invalid inputs submit no GPU operation.
+The eight pre-existing public-clock groups also pass at both levels.
+
+A separate mixed-topography case with nonzero river erosion, GPU mantle and
+forces completes1.125Myr in18/35steps atL8/9. One/eight-batch submission produces
+identical material values, plate spins and counters to diagnostic completion,
+with zero submission readbacks. Solid errors are5.08e-9/3.51e-9. Fixed1792/2048
+batches include idle work after completion, so their timings measure a bounded
+command list, not throughput:
+
+| Level | Batches per call | Total GPU ms | CPU submission ms | Worst GPU batch ms |
+|---|---:|---:|---:|---:|
+| 8 | 1 | 1135.452 | 361.3 | 1.462 |
+| 8 | 8 | 1131.745 | 505.3 | 1.363 |
+| 9 | 1 | 1489.463 | 841.6 | 4.365 |
+| 9 | 8 | 1485.620 | 884.0 | 4.346 |
+
+Full L8 remains **73 pass / 32 fail / 4 info**, with every check's result, value
+and target identical to the preceding frozen-clock run. L9 collision remains
+11/0. Full elapsed sum207.4673s and planet111.0730s versus280.3527/175.7731s
+previously demonstrate substantial between-run variation; no physical change or
+performance speedup is inferred. Feature mismatches, CPU fracture and actual
+rendered cold/warm pacing remain open.
+
+Reproduce `gpu-submission-final` with `runSubmissionCheck(8/9)`; the same runtime
+in `gpu-submission-river` supplies `runRiverSubmissionCheck(8/9)`, full L8 and
+L9 collision. `gpu-submission-initial` contains the eight-case predecessor and
+public-clock preservation checks. Typecheck and focused lint pass.
+
+| Bounded submission evidence | SHA-256 |
+|---|---|
+| `hardware-submission-final-level-8.json` | `955079929c7bb2c2ae0a1b403e666dc86715ade6cb141ee93a373c0a0ea81de6` |
+| `hardware-submission-final-level-9.json` | `a56ad13eb90d367ad8e8b0f4a5e44611c2d94d39e9fca255932acbe77d79bc28` |
+| `hardware-submission-clock-level-8.json` | `6ce05c8ee499b408a1724c878bcbb1feb41c4e8b20b8cc193bbc09c8fa5f9a03` |
+| `hardware-submission-clock-level-9.json` | `321113671824a2122ac29c9591bff7a936d79481ae5c74ee65eb2c664d48372b` |
+| `hardware-submission-river-level-8.json` | `8f21d8623db34f91a087d459330ab7b46fb30eaee702855e7fea4d13a1026603` |
+| `hardware-submission-river-level-9.json` | `983346884434f907ab5a06c9efc5e5a0972e8f2f3765e814877bf3212e792704` |
+| `hardware-submission-full-level-8.json` | `4409d3b1951b0fbc8bab6472b328a9058ad2d3ce4867dc1737303c047d7f0225` |
+| `hardware-submission-collision-level-9.json` | `9bae72b196343ba965ce31edea88e4c4f4d737f73483e1ebad79b8f82c3d9524` |
+| `harness-gpu-submission-initial.js.map` | `27c5481bb9026db8403929928629432504ea1363788e2a457fc74a0a81e4378d` |
+| `harness-gpu-submission-river.js.map` | `6bd84678ceab8af71b6c1cd22dde58f4c061a5719f558c53372f6cadaddcc792` |
+| `harness-gpu-submission-final.js.map` | `9720164ae533ffbf39b873959fa55c5b183ae3b7f573d515dfe490e48c3ef4f1` |
