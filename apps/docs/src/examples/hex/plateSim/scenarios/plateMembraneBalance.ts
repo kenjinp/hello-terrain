@@ -31,6 +31,7 @@ export async function checkPlateMembraneBalance(
   multilevel = false,
   cacheMatrix = false,
   normalizeLoad = false,
+  cacheRevisions = false,
 ) {
   if (!Number.isInteger(budget) || budget < 2 || budget > 4097)
     throw new Error("Local balance fixture needs2..4097 submitted iterations");
@@ -41,6 +42,7 @@ export async function checkPlateMembraneBalance(
     kind = uniform(0, "int"),
     scalarDrive = uniform(0),
     magnitude = uniform(1),
+    revision = uniform(0, "uint"),
     heterogeneous = uniform(0, "int"),
     targetAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4),
     target = storage(targetAttribute, "vec4", mesh.slots),
@@ -136,6 +138,7 @@ export async function checkPlateMembraneBalance(
       multilevel,
       cacheMatrix,
       normalizeLoad,
+      coefficientRevision: cacheRevisions ? revision : undefined,
       drive: (slot) => load.element(slot),
       etaH: viscosity,
       basal,
@@ -149,7 +152,8 @@ export async function checkPlateMembraneBalance(
       .setName("plateSimLocalBalanceFixturePublish");
   const cases: Record<string, unknown>[] = [],
     timings = [];
-  const configure = (scenario: number, solveEta = 0.05, solveDrag = 1) => {
+  const configure = (scenario: number, solveEta = 0.05, solveDrag = 1, reuse = false) => {
+    if (!reuse) revision.value++;
     eta.value = 0.05;
     drag.value = 1;
     kind.value = scenario;
@@ -165,11 +169,14 @@ export async function checkPlateMembraneBalance(
   };
   const observe = async () => {
     renderer.compute(publish);
-    const [control, stats, solution, wanted] = await Promise.all([
+    const [control, stats, solution, wanted, cache] = await Promise.all([
         renderer.getArrayBufferAsync(solver.controlAttribute),
         renderer.getArrayBufferAsync(solver.statsAttribute),
         renderer.getArrayBufferAsync(publishedAttribute),
         renderer.getArrayBufferAsync(targetAttribute),
+        solver.revisionAttribute
+          ? renderer.getArrayBufferAsync(solver.revisionAttribute)
+          : undefined,
       ]),
       flags = Array.from(new Uint32Array(control)),
       diagnostics = Array.from(new Float32Array(stats)),
@@ -185,7 +192,13 @@ export async function checkPlateMembraneBalance(
         difference += (a - b) ** 2;
         norm += b * b;
       }
-    return { flags, diagnostics, actual, error: Math.sqrt(difference / Math.max(norm, 1e-30)) };
+    return {
+      flags,
+      diagnostics,
+      actual,
+      revision: cache ? Array.from(new Uint32Array(cache)) : undefined,
+      error: Math.sqrt(difference / Math.max(norm, 1e-30)),
+    };
   };
   try {
     renderer.compute(mesh.passes as never);
@@ -338,6 +351,111 @@ export async function checkPlateMembraneBalance(
           overflow.actual.every((v) => v === 7),
       });
     }
+    const cacheTimings: unknown[] = [];
+    if (cacheRevisions) {
+      const run = async (reuse: boolean, scenario = 0) => {
+        configure(scenario, 0.05, 1, reuse);
+        if (timed) cacheTimings.push(await timed(() => solver.tick(renderer, budget)));
+        else solver.tick(renderer, budget);
+        return observe();
+      };
+      const cold = await run(false),
+        warm = await run(true);
+      cases.push({
+        name: "unchanged coefficient revision reuses exact matrix and preconditioner",
+        cold: cold.flags,
+        warm: warm.flags,
+        revision: warm.revision,
+        pass:
+          cold.flags[0] === 3 &&
+          cold.flags[5] === solver.preparationBatches &&
+          warm.flags[0] === 3 &&
+          warm.flags[2] === 0 &&
+          warm.flags[5] === 0 &&
+          warm.revision?.[2] === 1 &&
+          warm.actual.every((v, i) => v === cold.actual[i]),
+      });
+      const changedLoad = await run(true, 1);
+      cases.push({
+        name: "new physical pressure load reuses coefficients and verifies original equation",
+        flags: changedLoad.flags,
+        diagnostics: changedLoad.diagnostics,
+        pass:
+          changedLoad.flags[0] === 3 &&
+          changedLoad.flags[2] === 0 &&
+          changedLoad.flags[5] === 0 &&
+          changedLoad.diagnostics[8] <= 1e-6 &&
+          changedLoad.actual.every((v, i) => v === physical.actual[i]),
+      });
+      const empty = await run(true, 2);
+      cases.push({
+        name: "zero load preserves a reusable coefficient cache",
+        flags: empty.flags,
+        revision: empty.revision,
+        pass:
+          empty.flags[0] === 3 &&
+          empty.flags[1] === 0 &&
+          empty.flags[5] === 0 &&
+          empty.revision?.[0] === 1 &&
+          empty.actual.every((v) => v === 0),
+      });
+      heterogeneous.value = 1;
+      const changed = await run(false);
+      cases.push({
+        name: "changed coefficient revision rebuilds heterogeneous matrix and preconditioner",
+        flags: changed.flags,
+        revision: changed.revision,
+        pass:
+          changed.flags[0] === 3 &&
+          changed.flags[2] === 0 &&
+          changed.flags[5] === solver.preparationBatches &&
+          changed.revision?.[2] === 0 &&
+          changed.actual.every((v, i) => v === varying.actual[i]),
+      });
+      heterogeneous.value = 0;
+      configure(0);
+      if (solver.preparationBatches > 1) solver.tick(renderer, 1);
+      revision.value++;
+      solver.tick(renderer, 1);
+      const interrupted = await observe();
+      cases.push({
+        name: "revision change during cache preparation rejects whole publication",
+        flags: interrupted.flags,
+        revision: interrupted.revision,
+        pass:
+          interrupted.flags[0] === 4 &&
+          interrupted.flags[2] === 7 &&
+          interrupted.revision?.[0] === 0 &&
+          interrupted.actual.every((v) => v === 7),
+      });
+      const rebuilt = await run(false);
+      configure(0, 0.05, 1, true);
+      solver.tick(renderer, 1);
+      revision.value++;
+      solver.tick(renderer, 1);
+      const interruptedSolve = await observe();
+      cases.push({
+        name: "revision change during reused CG rejects whole publication",
+        flags: interruptedSolve.flags,
+        revision: interruptedSolve.revision,
+        pass:
+          rebuilt.flags[0] === 3 &&
+          interruptedSolve.flags[0] === 4 &&
+          interruptedSolve.flags[2] === 7 &&
+          interruptedSolve.revision?.[0] === 0 &&
+          interruptedSolve.actual.every((v) => v === 7),
+      });
+      const restored = await run(false);
+      cases.push({
+        name: "reset after revision interruption recovers original exact solution",
+        flags: restored.flags,
+        pass:
+          restored.flags[0] === 3 &&
+          restored.flags[2] === 0 &&
+          restored.flags[5] === solver.preparationBatches &&
+          restored.actual.every((v, i) => v === manufactured.actual[i]),
+      });
+    }
     let stageTiming;
     if (timed) {
       configure(0);
@@ -354,6 +472,8 @@ export async function checkPlateMembraneBalance(
       multilevel,
       cacheMatrix,
       normalizeLoad,
+      cacheRevisions,
+      cacheTimings,
       bytes: solver.bytes,
       meshBytes: mesh.bytes,
       passesPerIteration: solver.iteration.length,

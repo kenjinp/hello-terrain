@@ -21,6 +21,7 @@ export async function checkPlateMembraneRelaxation(
   level = 5,
   timed?: (run: () => void) => Promise<unknown>,
   normalizeLoad = true,
+  reuseCoefficients = false,
 ) {
   const mesh = createPlateTriangleMesh(level),
     n = 2 ** level,
@@ -127,6 +128,7 @@ export async function checkPlateMembraneRelaxation(
     multilevel: true,
     cacheMatrix: true,
     normalizeLoad,
+    coefficientRevision: reuseCoefficients ? uint(0) : undefined,
     drive: (slot) => load.element(slot),
   });
   const flux = createPlateMembraneFlux({
@@ -299,6 +301,7 @@ export async function checkPlateMembraneRelaxation(
       etaH,
       pressureScale,
       normalizeLoad,
+      reuseCoefficients,
       budget,
       timings,
       bytes:

@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T23:39:20Z
+updated_at: 2026-12-06T23:51:10Z
 ---
+
 
 
 
@@ -335,3 +336,8 @@ Local physicalpressure/equilibrium/materialfeedback passes6groupsL5/8/9 withunch
 ## Cooling layer integral checkpoint
 
 Optional depth in the shared GPU cooling helper passes407 independent image-temperature quadrature checks at the unchanged3e-6 relative limit, worst1.007e-6. All58 original full-column case values remain exactly identical. Two bindings,12,960B for405 samples;128 evaluations5.367/5.363/5.375ms GPU on RTX4090/Chrome158. No live pass/state changes. Source map matches212 files; typecheck/lint pass. Evidence thermal-layer-artifacts.json SHAe735ea4857bcfb7dc676e2d3cc4becbe1f83faba84942202e3a32182eb6226df. Fresh unchanged ridge run repeats2960m crest and5pass/2fail. Live common thermal/composition references and evolution, physical localization/rupture,32feature failures and final interactive pacing remain open; no completion claim.
+
+
+## GPU coefficient reuse checkpoint
+
+Optional coefficientRevision reuses completed local stiffness/multilevel diagonals; GPU invalidates/rebuilds changed versions and rejects mid-transaction revision changes before publication. Adds16B/two initialization gates/no iteration pass. All21groupsL3/8/9;original14normalized and11defaultcases exact. Six closed-feedbackgroupsL5/8/9 reproduce every earlier value except assembly count. L9fixed512ticks338.287mscold/310.985reused,pressure304.438ms;still91/88iterations. Coupled678.790/322.692/323.038ms GPU;firstgroup60.295ms,warmmax4.886ms;notrenderedpacing. Fullstorage593984724B,8bindings. Typecheck/lintpass;212sourcesmatch. Evidencecoefficient-reuse-artifacts.json SHAba825e405275efc42dd3648066dc2e6f11180f1c0b8ec902aaba4649ff7dc69e. Livefeatures73/32/4,thermal/rupture integration, CPUfracturebridge andfinalinteractivepacingremainopen.
