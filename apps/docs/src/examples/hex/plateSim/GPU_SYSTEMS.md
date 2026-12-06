@@ -1712,3 +1712,67 @@ Typecheck and focused lint pass. The live full feature result remains73 passing,
 32 failing and4 deferred; live material/contact integration, thermal state,
 yielding/rupture, feature matching and actual L9 cold/warm/river/rift pacing
 remain open.
+
+
+## Local pressure/equilibrium/material feedback and load range
+
+Optional `normalizeLoad` in `plateMembraneBalance` uses a GPU maximum reduction
+and the float exponent to select an exact power-of-two scale. The normalized
+right-hand side and iterates keep squared norms away from under/overflow;
+publication restores physical units. The original-element residual still
+checks the same equation at the same1e-6 relative tolerance, with the same
+1e-10 recursive target. A nonfinite restored velocity fails before publication.
+The default path is unchanged. This costs32B and five initialization passes;
+it adds no iteration pass, physical drag or readback decision.
+
+All14 normalized groups pass L3/L8/L9: the original manufactured/continuum,
+heterogeneous/lifecycle tests; recovery of finite point loads1e-25 and1e30
+whose unscaled squared norms are unrepresentable; restoration of manufactured
+velocity at1e-12/1e12 load scales; and rejection when finite3e38 input would
+produce nonfinite physical velocity. All11 default-path groups still pass,
+including the original norm-rejection checks. Previous L3/L9 default case
+values are exactly preserved. At L9 normalized scaled-field error<=1.426e-12;
+manufactured/pressure iterations remain91/88, with192 bounded cache batches.
+
+`scenarios/plateMembraneRelaxation` connects the shared local GPU pressure,
+cached equilibrium, flux and conservative paired-column builders. It uses the
+same dry continental40km+1km degree-two perturbation and10Myr experiment as the
+existing global-mode fixture, with eta=1e23Pa s, H=100km and basal eta/h=
+1e20Pa s/200km. The local etaH parameter is.4927365581; the global projection
+parameter is twice this. Pressure is scaled by.00155495832 per TN/m without
+an extra cell-area division. A common pressure gauge is subtracted in paired
+arithmetic; the physical35km reference column remains unchanged. An explicit
+load-staging pass keeps every pipeline at or below eight storage bindings.
+
+All six groups pass L5/L8/L9 with unchanged amplitude(.004), rate(.04),
+inventory(2e-6), exact-time and temporal-refinement(1.5..2.5) limits. The
+independent SI decay rate is.005247034183/Myr. At L9 the largest amplitude
+error is5.257e-4, rate error1.003%, inventory error6.240e-14, and first-order
+refinement ratio2.01042. L5/L8 ratios are2.01011/2.01049. L8/L9 amplitudes agree
+within1.515e-6 relatively; local/global-mode L9 amplitudes differ by at most
+2.072e-5. Invalid columns leave every material word and time unchanged; reset
+recovers. The unnormalized L9 physical experiment also passes and gives the
+same amplitude to1.4e-15: normalization extends usable load range, not a fix
+for a demonstrated failure of this particular physical experiment.
+
+The initial coupled run exposed a ten-binding pressure-load expression and
+an invalid compile-time NaN constant. A separate GPU load stage and a stored
+invalid sentinel fix those integration errors. The rejected run is retained.
+The final frozen source map contains212 matching plateSim sources; focused
+lint and docs typecheck pass.
+
+Total optional local-feedback storage, including mesh, source, scratch and
+solver, is593,984,708B at L9. Fixed512-tick transactions include initialization,
+assembly, original-operator verification, material publication and submitted
+idle work after convergence. Hardware RTX4090/Chrome158 GPU times are879.065/
+482.903/878.276ms; largest grouped work10.641ms. Initialization groups cost
+8.312/3.407/7.086ms, including normalization. First CPU submission is3035.8ms
+with shader construction; subsequent full-budget submissions27.1/24.9ms.
+These contended isolated measurements neither establish live frame pacing
+nor justify submitting the whole transaction inside a frame.
+
+This closes the homogeneous local feedback experiment, not live tectonic
+integration. Multi-plate contact and ownership, thermal columns, physical
+yield localization/rupture, the strict full-field subtraction witness, the
+73-pass/32-fail/4-deferred feature result and final interactive L9 cold/warm/
+river/rift pacing remain open. No feature thresholds or deferred physics change.

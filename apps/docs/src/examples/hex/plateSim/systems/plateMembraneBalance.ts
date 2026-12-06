@@ -4,11 +4,15 @@ import {
   atomicLoad,
   atomicMax,
   atomicStore,
+  floatBitsToUint,
   instanceIndex,
+  max,
+  min,
   select,
   sqrt,
   storage,
   uint,
+  uintBitsToFloat,
   vec2,
   vec4,
 } from "three/tsl";
@@ -17,6 +21,7 @@ import { addFloatPair, divideFloatPairs, multiplyFloatPairs } from "../behaviour
 import { createComputeGate } from "./computeGate";
 import { createComputeDispatchGate } from "./computeDispatchGate";
 import { createPairedSum } from "./pairedSum";
+import { createMaximumBound } from "./maximumBound";
 import { createPlateMembranePairedOperator } from "./plateMembranePairedOperator";
 import { createPlateMembraneMatrix } from "./plateMembraneMatrix";
 import { createPlateMembraneMatrixOperator } from "./plateMembraneMatrixOperator";
@@ -36,6 +41,10 @@ import type { createPlateTriangleMesh } from "./plateTriangleMesh";
  * No artificial drag, iteration-selected readback, or material update occurs.
  * Optional additive multilevel preconditioning changes search directions only;
  * cost and convergence must be measured before live integration.
+ * Optional load normalization selects an exact power of two entirely on GPU.
+ * It keeps squared residuals away from under/overflow without changing the
+ * operator or relative convergence limits. Published velocity restores units;
+ * nonfinite rescaled solutions still fail before publication.
  */
 export function createPlateMembraneBalance(options: {
   mesh: ReturnType<typeof createPlateTriangleMesh>;
@@ -44,6 +53,7 @@ export function createPlateMembraneBalance(options: {
   basal: (slot: Node) => Node;
   multilevel?: boolean;
   cacheMatrix?: boolean;
+  normalizeLoad?: boolean;
 }) {
   const { mesh, drive } = options,
     attribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 12), 4),
@@ -101,6 +111,17 @@ export function createPlateMembraneBalance(options: {
         basal: options.basal,
       })
     : undefined;
+  const loadBound = options.normalizeLoad
+    ? createMaximumBound(
+        mesh.slots,
+        phase.equal(1),
+        (slot) => {
+          const load = at(slot, 1).abs().toVar();
+          return max(max(load.x, load.y), max(load.z, load.w));
+        },
+        "plateSimLocalLoadBound",
+      )
+    : undefined;
   const residualNorm = createPairedSum(
       mesh.slots,
       (slot) => dot(at(slot, 1), at(slot, 1)),
@@ -128,6 +149,7 @@ export function createPlateMembraneBalance(options: {
     atomicStore(control.element(4), uint(0));
     atomicStore(control.element(5), uint(0));
     for (let k = 0; k < 3; k++) stats.element(k).assign(vec4(0));
+    if (loadBound) stats.element(2).zw.assign(vec2(1));
     If(mesh.complete.not(), () => {
       fail(6);
     });
@@ -152,6 +174,34 @@ export function createPlateMembraneBalance(options: {
   })()
     .compute(mesh.slots)
     .setName("plateSimLocalBalanceInitialize");
+  const chooseScale = Fn(() => {
+    if (loadBound)
+      If(phase.equal(1), () => {
+        If(loadBound.failed, () => {
+          fail(1);
+        }).ElseIf(loadBound.maximum.greaterThan(0), () => {
+          // Removing the significand gives a power of two. Both it and its
+          // reciprocal stay normal (exponents -126..126) and exactly binary.
+          const bits = min(
+              uint(0x7e800000),
+              max(uint(0x00800000), floatBitsToUint(loadBound.maximum).bitAnd(uint(0x7f800000))),
+            ).toVar(),
+            scale = uintBitsToFloat(bits).toVar(),
+            inverse = uintBitsToFloat(uint(0x7f000000).sub(bits)).toVar();
+          stats.element(2).zw.assign(vec2(scale, inverse));
+        });
+      });
+  })()
+    .compute(1)
+    .setName("plateSimLocalBalanceChooseScale");
+  const scaleLoad = Fn(() => {
+    const slot = uint(instanceIndex);
+    If(phase.equal(1), () => {
+      for (const k of [1, 2]) at(slot, k).mulAssign(stats.element(2).w);
+    });
+  })()
+    .compute(mesh.slots)
+    .setName("plateSimLocalBalanceScaleLoad");
   const initializeNorm = Fn(() => {
     If(phase.equal(1), () => {
       If(error.notEqual(0).or(residualNorm.finite.not()), () => {
@@ -219,7 +269,7 @@ export function createPlateMembraneBalance(options: {
       );
     });
     If(phase.equal(2).and(mesh.active(slot)), () => {
-      const load = drive(slot),
+      const load = loadBound ? drive(slot).mul(stats.element(2).w) : drive(slot),
         applied = operator.action(slot);
       at(slot, 1).assign(
         vec4(
@@ -227,6 +277,10 @@ export function createPlateMembraneBalance(options: {
           addFloatPair(load.zw, applied.zw.negate()),
         ),
       );
+      if (loadBound)
+        If(finite(at(slot, 0).mul(stats.element(2).z)).not(), () => {
+          atomicMax(control.element(2), uint(1));
+        });
     });
     If(active.and(at(slot, 1).notEqual(vec4(0)).any()), () => {
       atomicMax(control.element(4), uint(1));
@@ -342,6 +396,7 @@ export function createPlateMembraneBalance(options: {
   const initialization = [
       reset,
       initialize,
+      ...(loadBound ? [...loadBound.passes, chooseScale, scaleLoad] : []),
       ...(matrix
         ? [
             ...bodyGate.group(
@@ -399,11 +454,12 @@ export function createPlateMembraneBalance(options: {
       residualNorm.bytes +
       curvature.bytes +
       (preconditioner ? preconditioner.bytes + preconditionedNorm.bytes : 0) +
+      (loadBound?.bytes ?? 0) +
       gate.bytes +
       bodyGate.bytes,
     complete: phase.equal(3),
     failed: phase.equal(4),
-    solution: (slot: Node) => at(slot, 0),
+    solution: (slot: Node) => (loadBound ? at(slot, 0).mul(stats.element(2).z) : at(slot, 0)),
     initialize(renderer: WebGPURenderer) {
       renderer.compute(initialization as never);
     },
@@ -414,6 +470,9 @@ export function createPlateMembraneBalance(options: {
     },
     dispose() {
       gate.dispose();
+      loadBound?.dispose();
+      chooseScale.dispose();
+      scaleLoad.dispose();
       bodyGate.dispose();
       prepare.dispose();
       prepared.dispose();

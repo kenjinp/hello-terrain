@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T23:05:10Z
+updated_at: 2026-12-06T23:16:09Z
 ---
+
 
 
 
@@ -325,3 +326,6 @@ GPU sparse local stiffness cache passes12groupsL3/8/9 and11cachedCGgroups, with 
 
 
 Local conservative material builders pass6flux/10transportgroupsL3/8/9. Canonical pairededgeflux retains pressure-workadjoint; separateexactrigiddivergence preservesuniformcolumns. GPUpositivityinterval, pairedcolumns, wholepublicationgate/clock; noinventoryrescale. L9longrunfloatmassfailure1.358e-5→8.835e-14 withsame2e-6limit; unequalareaerror1.079e-12. Smoothrotationerrors.0667/.002627/.001414. L9flux58.835MB/transport33.620MB;1024steps983.6msGPU,max2.805ms;8rebuilds64–69ms final, contentionexplicit. Typecheck/lintpass,211matchingfrozensources/26artifacts. Stillisolated:livecontact/thermal/yield/rupture,strictoperatorwitness,73/32/4featuregaps andactualrenderedpacingremainopen.
+
+
+Local physicalpressure/equilibrium/materialfeedback passes6groupsL5/8/9 withunchangedlimits. L9rateerror1.003%,mass6.24e-14,time10Myr,temporalratio2.01042,L8/9amplitudeagreement1.515e-6. OptionalGPUbinaryloadnormalization32B/fiveinitpasses passes14groupsL3/8/9,extends1e-25..1e30loadrange,restoresunits/rejectsoverflow;11defaultgroups andpreviouscasevaluespreserved. RawphysicalL9alsopasses(nofalseclaimofnecessaryfix). Coupledloadstagingfixes10bindingexpression;invalidconstantWGSLfailure retained. L9allstorage593985kB,512tickGPU483–879ms,warmCPU25–27ms,cold3036ms;notrenderedpacing. Typecheck/lintpass,212matchingfrozensources/16artifactmanifest. Stillopenlivecontact/thermal/yield/rupture,strictoperatorwitness,73/32/4featuresandfinalinteractiveperformance.

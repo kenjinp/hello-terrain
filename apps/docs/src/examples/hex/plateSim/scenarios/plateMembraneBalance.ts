@@ -30,6 +30,7 @@ export async function checkPlateMembraneBalance(
   budget = 512,
   multilevel = false,
   cacheMatrix = false,
+  normalizeLoad = false,
 ) {
   if (!Number.isInteger(budget) || budget < 2 || budget > 4097)
     throw new Error("Local balance fixture needs2..4097 submitted iterations");
@@ -39,6 +40,7 @@ export async function checkPlateMembraneBalance(
     drag = uniform(1),
     kind = uniform(0, "int"),
     scalarDrive = uniform(0),
+    magnitude = uniform(1),
     heterogeneous = uniform(0, "int"),
     targetAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4),
     target = storage(targetAttribute, "vec4", mesh.slots),
@@ -79,7 +81,16 @@ export async function checkPlateMembraneBalance(
       If(kind.equal(1), () => {
         v.assign(e.mul(float(-2).div(drag.add(eta.mul(22)))));
       });
-      target.element(slot).assign(vec4(pairDot(v, t), pairDot(v, u)));
+      target
+        .element(slot)
+        .assign(
+          normalizeLoad
+            ? vec4(
+                multiplyFloatPair(pairDot(v, t), magnitude),
+                multiplyFloatPair(pairDot(v, u), magnitude),
+              )
+            : vec4(pairDot(v, t), pairDot(v, u)),
+        );
     });
   })()
     .compute(mesh.slots)
@@ -124,6 +135,7 @@ export async function checkPlateMembraneBalance(
       mesh,
       multilevel,
       cacheMatrix,
+      normalizeLoad,
       drive: (slot) => load.element(slot),
       etaH: viscosity,
       basal,
@@ -252,15 +264,18 @@ export async function checkPlateMembraneBalance(
     ] as const) {
       scalarDrive.value = value;
       configure(3);
-      solver.tick(renderer, 8);
+      const normalizedFinite = normalizeLoad && Number.isFinite(value);
+      solver.tick(renderer, normalizedFinite ? budget : 8);
       const rejected = await observe();
       cases.push({
-        name,
+        name: normalizedFinite ? `normalization recovers ${name}` : name,
         flags: rejected.flags,
-        pass:
-          rejected.flags[0] === 4 &&
-          rejected.flags[2] !== 0 &&
-          rejected.actual.every((v) => v === 7),
+        diagnostics: rejected.diagnostics,
+        pass: normalizedFinite
+          ? rejected.flags[0] === 3 && rejected.flags[2] === 0 && rejected.diagnostics[8] <= 1e-6
+          : rejected.flags[0] === 4 &&
+            rejected.flags[2] !== 0 &&
+            rejected.actual.every((v) => v === 7),
       });
     }
     configure(0);
@@ -290,6 +305,39 @@ export async function checkPlateMembraneBalance(
         varying.error < 3e-5,
     });
     heterogeneous.value = 0;
+    if (normalizeLoad)
+      for (const scale of [1e-12, 1e12]) {
+        magnitude.value = scale;
+        configure(0);
+        solver.tick(renderer, budget);
+        const scaled = await observe();
+        cases.push({
+          name: `physical velocity units restored at load scale ${scale}`,
+          flags: scaled.flags,
+          diagnostics: scaled.diagnostics,
+          relativeError: scaled.error,
+          pass:
+            scaled.flags[0] === 3 &&
+            scaled.flags[2] === 0 &&
+            scaled.diagnostics[8] <= 1e-6 &&
+            scaled.error < 3e-5,
+        });
+      }
+    magnitude.value = 1;
+    if (normalizeLoad) {
+      scalarDrive.value = 3e38;
+      configure(3);
+      solver.tick(renderer, budget);
+      const overflow = await observe();
+      cases.push({
+        name: "nonfinite restored physical velocity cannot publish",
+        flags: overflow.flags,
+        pass:
+          overflow.flags[0] === 4 &&
+          overflow.flags[2] !== 0 &&
+          overflow.actual.every((v) => v === 7),
+      });
+    }
     let stageTiming;
     if (timed) {
       configure(0);
@@ -305,6 +353,7 @@ export async function checkPlateMembraneBalance(
       budget,
       multilevel,
       cacheMatrix,
+      normalizeLoad,
       bytes: solver.bytes,
       meshBytes: mesh.bytes,
       passesPerIteration: solver.iteration.length,
