@@ -9,7 +9,6 @@ import {
   fract,
   length,
   max,
-  min,
   normalize,
   select,
   sin,
@@ -29,7 +28,6 @@ import {
   OROGENY_STRESS,
   PLATE_SIM_MAX_RATE,
   RIVER_SCALE,
-  SEAMOUNT_HEIGHT,
   SEA_LEVEL_CRUST,
   TYPICAL_CLOSING,
 } from "../constants";
@@ -125,12 +123,11 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     );
   });
 
-  // Scraped off. A volcanic pile tall enough to be an island is too thick
-  // and too light to sink: the whole arc is plastered onto the upper plate,
-  // at the rate the lower plate is being consumed. And a share of the
-  // sediment riding on the sinking floor is scraped off against a
-  // continent's edge and pressed into rock there: the wedge, which is how
-  // a margin over a trench grows seaward and builds its coastal ranges.
+  // Scraped off. A share of the sediment riding on the sinking floor is
+  // scraped off against a continent's edge and pressed into rock there:
+  // the wedge, which is how a margin over a trench grows seaward and
+  // builds its coastal ranges. (Islands riding on the floor do not go
+  // down either: they dock, see `docking.ts`.)
   If(lowerContinent.not().and(closing.greaterThan(0)), () => {
     const consumed = clamp(closing.mul(world.uniforms.years).div(world.cellAngle), 0, 0.5);
     If(upperContinent, () => {
@@ -152,11 +149,6 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       const row = world.counterRow(upperPlate);
       atomicAdd(world.counters.node.element(row.add(uint(COUNTER_CRUST_SETTLED))), scraped);
       atomicAdd(world.counters.node.element(row.add(uint(COUNTER_SEA_SEDIMENT_MOVED))), scraped);
-    });
-    If(lowerLand, () => {
-      arrival.tag.w.assign(
-        min(arrival.tag.w.add(max(arrival.underVolcanic, 0).mul(consumed)), SEAMOUNT_HEIGHT),
-      );
     });
   });
 

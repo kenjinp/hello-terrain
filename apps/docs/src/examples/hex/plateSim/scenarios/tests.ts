@@ -4,6 +4,7 @@ import type { ScenarioColumn, Snapshot } from "../types";
 import {
   type Sample,
   type V,
+  R,
   across,
   along,
   between,
@@ -1361,7 +1362,7 @@ const accretion: FeatureTest = {
   },
   window: { x: -600, north: 0, widthKm: 3500 },
   views: ["elevation", "plates", "volcanism"],
-  judge({ start, end }) {
+  judge({ start, end, sim }) {
     const expected = -(ACCRETION_RATE / 2) * 10 * end.time;
     const section = profile(end, expected - 1500, expected + 2000);
     const margin = orElse(boundaryNear(section, expected), expected);
@@ -1372,27 +1373,44 @@ const accretion: FeatureTest = {
       });
       return sum;
     };
+    // The continent's edge would be at `expected` had nothing been added to
+    // it. What its plate holds seaward of that is new: the islands, welded
+    // on and counted as continental crust from then on, with the sediment
+    // scraped off against them. (The first cell of it is not: a plate's
+    // leading edge is drawn up to a cell further out than it was painted.)
+    const step = stepOf(end);
+    const added = section.filter((s) => s.plate === 1 && s.x < expected - end.cellKm / 2);
+    const shore = minOf(added, (s) => s.x);
+    const rockAdded =
+      mean(added.map((s) => s.crustKm / CRUST_KM_PER_HEIGHT + s.volcanic / LAND_METRES)) *
+      added.length *
+      step;
+    const first = profile(start, -1500, 500);
+    const rockArrived =
+      mean(first.map((s) => s.volcanic / LAND_METRES)) * first.length * stepOf(start);
     const arrived = volcanicOn(start, null);
-    // Islands welded on are counted as new continental crust from then on.
-    const turned = (totals(end).crust - totals(start).crust) * LAND_METRES;
-    const shore = minOf(
-      section.filter((s) => s.continent),
-      (s) => s.x,
-    );
+    // The strip that has changed plate was not swallowed: plate 0 lost it
+    // and plate 1 gained it, so it is in the difference between them twice.
+    let strip = 0;
+    end.forEachCell((column, direction) => {
+      const { x } = whereIs(direction);
+      if (column.plate === 1 && x < expected && x > expected - 2000) strip++;
+    });
+    const closed = (ACCRETION_RATE * 10 * end.time * 2 * R) / end.cellAreaKm2;
     const before = totals(start);
     const after = totals(end);
     return {
       section,
       marks: [
         { x: margin, label: "boundary" },
-        { x: shore, label: "old edge" },
+        { x: expected, label: "old edge" },
       ],
       checks: [
         within(
           "Island rock that ends up on the continent's plate, as volcanic rock or new crust",
-          (volcanicOn(end, 1) + turned) / arrived,
+          rockAdded / rockArrived,
           0.5,
-          1.1,
+          1.3,
           percent,
         ),
         atMost(
@@ -1401,10 +1419,17 @@ const accretion: FeatureTest = {
           0.1,
           percent,
         ),
-        within("The continent's plate has grown seaward by", shore - margin, 50, 400, km),
+        within(
+          "Rock kept, whole planet: crust, sediment, volcanic rock and what rivers are carrying",
+          (after.rock + after.volcanic + sim.status().inTransit) / (before.rock + before.volcanic),
+          0.97,
+          1.03,
+          percent,
+        ),
+        within("The continent's plate has grown seaward by", expected - shore, 50, 400, km),
         within(
           "The sea floor behind carries on going under (share of what was swallowed)",
-          swallowedShare(start, end, ACCRETION_RATE * 10),
+          swallowedShare(start, end, ACCRETION_RATE * 10) - (2 * strip) / closed,
           0.85,
           1.1,
           percent,
@@ -1417,7 +1442,7 @@ const accretion: FeatureTest = {
         ),
         atLeast(
           "In time the welded islands count as continent (crust under them)",
-          maxOf(between(section, margin, shore - end.cellKm), (s) => s.crustKm),
+          maxOf(added, (s) => s.crustKm),
           15,
           km,
         ),

@@ -12,7 +12,7 @@ import type { Column, Snapshot } from "../types";
  * geometry makes them do; nothing there is looked at.
  */
 export type V = [number, number, number];
-const R = PLANET_RADIUS_KM;
+export const R = PLANET_RADIUS_KM;
 
 const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V, b: V): V => [
