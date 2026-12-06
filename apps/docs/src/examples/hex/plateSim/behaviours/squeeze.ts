@@ -1,6 +1,7 @@
-import { If, clamp, exp, float, floor, max, select, vec4 } from "three/tsl";
+import { If, clamp, exp, float, max, select, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CAUSE_UNDER_CONTINENT, isContinent, settledTag } from "../crust";
+import { tagCause, tagFresh } from "../tags";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
@@ -25,7 +26,7 @@ export function surveySqueeze(world: World, parcel: Parcel) {
         // Squeeze from sea floor sinking under a continent reaches a third
         // as far inland as squeeze from a collision: an Andes is a narrow
         // range, a Tibet a broad one.
-        const theirCause = floor(theirTag.x);
+        const theirCause = tagCause(theirTag.x);
         const overSlab = theirCause.equal(CAUSE_UNDER_CONTINENT);
         const throughLand = select(overSlab, landCarry.mul(landCarry).mul(landCarry), landCarry);
         const carried = theirCrust.y.mul(select(bothLand, throughLand, world.seaCarry));
@@ -40,7 +41,7 @@ export function surveySqueeze(world: World, parcel: Parcel) {
       const lingering = parcel.squeeze.mul(exp(years.div(-10))).toVar();
       // Squeeze that arrived from next door brings its cause along with it,
       // unless this parcel is itself on the overlap.
-      If(incoming.greaterThan(lingering).and(parcel.tag.x.fract().lessThan(0.25)), () => {
+      If(incoming.greaterThan(lingering).and(tagFresh(parcel.tag.x).not()), () => {
         parcel.tag.assign(vec4(incomingTag.xyz, parcel.tag.w));
       });
       parcel.squeeze.assign(clamp(max(lingering, incoming), 0, 1));

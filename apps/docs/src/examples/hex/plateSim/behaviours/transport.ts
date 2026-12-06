@@ -1,10 +1,11 @@
+import { materialPlate } from "../material";
 import { hexCanonical, hexCenter, hexNeighbor } from "@hello-terrain/hex/tsl";
 import {
   If,
   cross,
   dot,
-  floor,
   float,
+  exp,
   int,
   ivec2,
   max,
@@ -17,8 +18,9 @@ import {
   vec4,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { PLATE_SIM_MAX_RATE, WEDGE_SHARE } from "../constants";
+import { PLATE_SIM_MAX_RATE, PLANET_RADIUS_KM, WEDGE_SHARE } from "../constants";
 import { CAUSE_UNDER_CONTINENT, elevationOf, isContinent, turn, unpackPush } from "../crust";
+import { CAUSE_RIFT, tagCause, tagClosing, tagDistance } from "../tags";
 import type { World } from "../world";
 
 /**
@@ -27,15 +29,23 @@ import type { World } from "../world";
  * dependence confines deformation to the loaded margin; no crust is added.
  */
 export function shorteningVelocity(world: World, crust: Node, tag: Node): Node {
-  const active = isContinent(crust).and(floor(tag.x).equal(CAUSE_UNDER_CONTINENT));
-  return select(
+  const active = isContinent(crust).and(tagCause(tag.x).equal(CAUSE_UNDER_CONTINENT));
+  const shortening = select(
     active,
-    unpackPush(tag)
-      .mul(pow(max(crust.y, 0), 3))
-      .mul(world.uniforms.mountainRate)
-      .mul(PLATE_SIM_MAX_RATE),
-    vec3(0),
+    pow(max(crust.y, 0), 3).mul(world.uniforms.mountainRate).mul(PLATE_SIM_MAX_RATE),
+    float(0),
   );
+  // Distributed extension over the thermal lithosphere's ~100-km width.
+  // Near the join, each side lags its rigid plate by half the opening rate;
+  // the gradient of that lag stretches and thins the existing rock.
+  const extension = select(
+    isContinent(crust).and(tagCause(tag.x).equal(CAUSE_RIFT)),
+    tagClosing(tag.x)
+      .mul(-0.5 / PLANET_RADIUS_KM)
+      .mul(exp(tagDistance(tag.x).div(-100))),
+    float(0),
+  );
+  return unpackPush(tag).mul(shortening.add(extension));
 }
 
 /**
@@ -119,7 +129,7 @@ export function transportCrust(
 
   const deposit = (r: Node, c: Node, t: Node, amount: Node) => {
     const column = amount.toVar();
-    If(isContinent(c).and(column.x.greaterThan(continentalShare)), () => {
+    If(materialPlate(c.z).greaterThan(0).and(column.x.greaterThan(continentalShare)), () => {
       continentalShare.assign(column.x);
       continentalRest.assign(r);
       continentalCrust.assign(c);

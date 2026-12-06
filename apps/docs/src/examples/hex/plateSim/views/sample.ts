@@ -1,3 +1,4 @@
+import { materialHeat } from "../material";
 import { hexLocateUV, octEncode } from "@hello-terrain/hex/tsl";
 import { If, float, int, select, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
@@ -40,7 +41,7 @@ export function sampleWorld(world: World, direction: Node): Sample {
     const crust = crustRead.element(cellSlot).toVar();
     return vec3(
       elevationOf(restRead.element(cellSlot), crust, tagRead.element(cellSlot)),
-      crust.z,
+      materialHeat(crust.z),
       crust.w,
     );
   };

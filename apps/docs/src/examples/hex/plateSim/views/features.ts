@@ -1,4 +1,4 @@
-import { clamp, cross, dot, floor, length, max, mix, select } from "three/tsl";
+import { clamp, cross, dot, length, max, mix, select } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_MAX_RATE } from "../constants";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../crust";
 import { overHotspot } from "../behaviours/hotspots";
 import { PLATE_SIM_FEATURES } from "../types";
+import { tagCause, tagFresh } from "../tags";
 import type { World } from "../world";
 import type { Sample } from "./sample";
 
@@ -38,8 +39,8 @@ export function featuresColor(world: World, sample: Sample): Node {
   const record = world.tag.read[0].element(sample.slot).toVar();
   const tag = record.x;
   const pile = record.w;
-  const cause = floor(tag);
-  const onOverlap = tag.fract().greaterThan(0.25);
+  const cause = tagCause(tag);
+  const onOverlap = tagFresh(tag);
   const strength = clamp(sample.squeeze.mul(1.6).add(0.25), 0, 1);
   const color = select(land, rgb(0x3d3c39), rgb(0x12151b)).toVar();
   const paint = (where: Node, what: Node) => color.assign(select(where, what, color));
@@ -77,7 +78,10 @@ export function featuresColor(world: World, sample: Sample): Node {
   tint(cause.equal(CAUSE_UNDER_CONTINENT), continentalArc);
   tint(cause.equal(CAUSE_UNDER_SEA_FLOOR), islandArc);
   // The overlap itself, where sea floor is going under right now.
-  paint(onOverlap.and(cause.greaterThan(1.5)), front);
+  paint(
+    onOverlap.and(cause.equal(CAUSE_UNDER_CONTINENT).or(cause.equal(CAUSE_UNDER_SEA_FLOOR))),
+    front,
+  );
   paint(land.not().and(age.lessThan(6)), ridge);
   // Hotspots are fixed in space, so they are drawn whatever is above them.
   paint(overHotspot(world, sample.direction), hotspot);

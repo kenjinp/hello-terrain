@@ -4,7 +4,6 @@ import {
   dot,
   exp,
   float,
-  floor,
   max,
   min,
   normalize,
@@ -17,6 +16,8 @@ import {
   vec4,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { slabFlexure, slabFlexureCpu } from "./behaviours/flexure";
+import { settleTagWord } from "./tags";
 import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST, SEA_METRES } from "./constants";
 
 /**
@@ -39,9 +40,9 @@ import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST, SEA_METRES } from "./cons
  * The records:
  *
  * - `rest`:  (rest position as two numbers, sediment, plate number + 1)
- * - `crust`: (continental crust, squeeze 0..1, heat 0..1, age)
- * - `tag`:   (what is squeezing it, + 0.5 while right on the overlap;
- *            the direction the push came from as two numbers; volcanic rock)
+ * - `crust`: (continental crust, squeeze 0..1, packed origin + heat, age)
+ * - `tag`:   (packed boundary cause, freshness, distance and closing rate;
+ *            the push direction as two numbers; volcanic rock)
  */
 
 export const SEA_FLOOR = 0;
@@ -126,22 +127,34 @@ export const oceanDepthCpu = (age: number) => {
  * and depresses its basement by half its thickness. Once the column reaches
  * sea level, no more water is displaced. Rock is retained in the column.
  */
-export const elevationFrom = (continental: Node, age: Node, sediment: Node, volcanic: Node) => {
-  const basement = max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST)).add(volcanic);
+export const elevationFrom = (
+  continental: Node,
+  age: Node,
+  sediment: Node,
+  volcanic: Node,
+  boundary: Node = float(0),
+) => {
+  const basement = max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST))
+    .add(volcanic)
+    .add(slabFlexure(age, boundary));
   // Solving depression = 0.5 * submerged thickness includes the extra
   // accommodation the load itself creates; it does not depend on the grid.
   const depression = min(max(sediment, 0), max(basement.negate(), 0).mul(2)).mul(0.5);
   return basement.add(sediment).sub(depression);
 };
 export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
-  elevationFrom(crust.x, crust.w, rest.z, tag.w);
+  elevationFrom(crust.x, crust.w, rest.z, tag.w, tag.x);
 export const elevationCpu = (
   continental: number,
   age: number,
   sediment: number,
   volcanic: number,
+  boundary = 0,
 ) => {
-  const basement = Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) + volcanic;
+  const basement =
+    Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) +
+    volcanic +
+    slabFlexureCpu(age, boundary);
   const depression = Math.min(Math.max(sediment, 0), Math.max(-basement, 0) * 2) * 0.5;
   return basement + sediment - depression;
 };
@@ -157,7 +170,7 @@ export const kindFrom = (continent: Node, elevation: Node) =>
   );
 
 /** A tag as carried from step to step: the cause, without the "on the overlap" mark. */
-export const settledTag = (tag: Node) => vec4(floor(tag.x), tag.yzw);
+export const settledTag = (tag: Node) => vec4(settleTagWord(tag.x), tag.yzw);
 
 /**
  * A signed push direction as two numbers. Shortening needs its direction,

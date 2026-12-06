@@ -1,9 +1,10 @@
-import { If, max, min, smoothstep } from "three/tsl";
+import { If, max, min, select } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { SEAMOUNT_HEIGHT, SEA_LEVEL_CRUST } from "../constants";
+import { CONTINENT_MIN, SEAMOUNT_HEIGHT } from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
+import { arcMelt } from "./arcMelt";
 import { erupt } from "./volcanism";
 
 /**
@@ -23,8 +24,8 @@ import { erupt } from "./volcanism";
  *   still under water.
  * - Joining a continent. Floor that sediment has built up above the sea
  *   (see `surroundings.ts` for where the sediment comes from), and an
- *   island arc caught hard against a continent, become continental crust
- *   of the same height.
+ *   island arc caught hard against a continent, incorporate enough of their
+ *   cover into the continental column to become buoyant crust.
  */
 export function shapeSeaFloor(
   world: World,
@@ -33,18 +34,14 @@ export function shapeSeaFloor(
   plume: Node,
   grain: Node,
 ) {
-  const { arcRate, hotspotRate, erosionRate } = world.uniforms;
+  const { hotspotRate, erosionRate } = world.uniforms;
   const { squeeze, sediment, volcanism, continental } = parcel;
 
   // Continental crust spilling off high ground next door (`surroundings.ts`).
   continental.assign(max(continental.add(around.spreading), 0));
 
   // Volcanoes: a line close behind the trench, in patches, and over vents.
-  const feed = smoothstep(0.25, 0.7, squeeze)
-    .mul(arcRate)
-    .mul(smoothstep(0, 0.3, grain))
-    .add(plume.mul(hotspotRate))
-    .toVar();
+  const feed = arcMelt(world, parcel, grain).add(plume.mul(hotspotRate)).toVar();
   const height = parcel.elevation().toVar();
   // Magma supply builds the column across sea level without a prescribed
   // island height; the exposed part is limited by supply and erosion.
@@ -54,8 +51,8 @@ export function shapeSeaFloor(
   const wear = min(erosionRate.mul(6), max(height, 0).div(max(world.uniforms.years, 1e-9)));
   erupt(world, parcel, feed, SEAMOUNT_HEIGHT, wear);
 
-  // Joining a continent: what stands above the sea turns into continental
-  // crust that stands just as high.
+  // Joining a continent rearranges existing rock. Creating a whole new
+  // root from surface elevation would manufacture continental material.
   const surfaced = parcel.elevation().toVar();
   // Built up above the sea mostly by sediment: new coastal plain.
   const silted = surfaced.greaterThan(0.02).and(sediment.greaterThan(volcanism));
@@ -64,8 +61,15 @@ export function shapeSeaFloor(
     .and(around.continents.greaterThan(2.5))
     .and(squeeze.greaterThan(0.3));
   If(silted.or(caught), () => {
-    continental.assign(surfaced.add(SEA_LEVEL_CRUST));
-    sediment.assign(0);
-    volcanism.assign(0);
+    const needed = max(continental.negate().add(CONTINENT_MIN + 1e-4), 0).toVar();
+    const preferred = select(silted, sediment, volcanism).toVar();
+    const first = min(preferred, needed).toVar();
+    const second = min(select(silted, volcanism, sediment), needed.sub(first)).toVar();
+    sediment.subAssign(select(silted, first, second));
+    volcanism.subAssign(select(silted, second, first));
+    continental.addAssign(first.add(second));
+    If(first.add(second).greaterThan(0).and(parcel.origin.lessThan(0.5)), () => {
+      parcel.origin.assign(parcel.plate);
+    });
   });
 }

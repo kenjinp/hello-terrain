@@ -1198,7 +1198,7 @@ const erosion: FeatureTest = {
         ),
         notModelled(
           "Valleys cut into the range",
-          "A cell has one height; there are no rivers, so no valleys or relief inside the range",
+          "Each cell stores one mean surface height; channels and valleys within a cell remain unresolved",
         ),
       ],
     };

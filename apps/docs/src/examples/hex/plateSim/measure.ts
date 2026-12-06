@@ -51,7 +51,13 @@ export async function measurePlanet(
     const continental = crust[slot * 4];
     const sediment = rest[slot * 4 + 2];
     const volcanic = tag[slot * 4 + 3];
-    const elevation = elevationCpu(continental, crust[slot * 4 + 3], sediment, volcanic);
+    const elevation = elevationCpu(
+      continental,
+      crust[slot * 4 + 3],
+      sediment,
+      volcanic,
+      tag[slot * 4],
+    );
     crustSum += continental;
     sedimentSum += sediment;
     volcanicSum += volcanic;

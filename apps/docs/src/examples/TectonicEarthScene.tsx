@@ -254,7 +254,8 @@ function Earth({
         const seconds = Math.min((now - last) / 1000, 0.1);
         last = now;
         if (!live.current.running) continue;
-        sim.advance(renderer, seconds * live.current.speed);
+        await sim.advance(renderer, seconds * live.current.speed);
+        if (cancelled) return;
         frame++;
         if (frame % 12 === 0) {
           await sim.reorganise(renderer);

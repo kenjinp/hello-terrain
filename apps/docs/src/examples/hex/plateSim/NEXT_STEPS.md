@@ -1,6 +1,8 @@
 # Plate simulation: open issues and next steps
 
-Status as of 2026-12-05, branch `hex-sphere-crater-moon` at `2463076`.
+Original plan: 2026-12-05, branch `hex-sphere-crater-moon` at `2463076`.
+
+Implementation is in progress. `SCENARIO_RESULTS.md` records the reproduced baseline, the isolated before/after conservation suites and follow-up comparisons. Conservative movement and uncapped exchange invariants pass, but feature regressions remain open. Rivers, elastic flexure, flux-driven arcs and distributed rift extension have targeted comparisons recorded; combined preservation checks and final suites remain. No step is complete merely because its code exists. The original targets and deliberately deferred physics below still govern completion.
 
 This is the working list for `plateSim`. The feature tests it refers to are in `scenarios/`, and the docs page *Examples → Tectonic Feature Tests* runs them. The full feature-by-feature targets and the history of each fix are kept in the project notes (`tectonic-feature-targets.md`).
 

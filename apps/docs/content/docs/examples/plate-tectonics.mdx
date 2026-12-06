@@ -92,15 +92,15 @@ Each cell holds one **parcel** of crust. Besides its elevation, age and kind, a 
 const now = turn(plateRotation, parcel.restPosition);
 ```
 
-A step is one compute pass over all cells. A cell looks at the parcel it holds and the six beside it, turns each one's rest position by its plate's current rotation, and asks which have arrived within reach of its own centre:
+The movement pass visits all cells. A cell looks at the parcel it holds and the six beside it, turns each one's rest position by its plate's current rotation, and asks which have arrived within reach of its own centre:
 
 | What it finds | What happened | Result |
 |---|---|---|
 | Nothing, with two plates in sight | The plates have parted here | New sea floor: hot, high, age zero |
-| One plate's parcels | Ordinary drift | The nearest one moves in |
+| One plate's parcels | Ordinary drift | The nearest supplies material coordinates; conservative edge fluxes move the rock |
 | Parcels of two plates | The plates overlap | The more buoyant stays; the other is subducted |
 
-Neighbours come from `hexNeighbor`, and cell centres from `hexCenter`, so there are no lookup tables: the whole state is two small buffers per cell.
+Neighbours come from `hexNeighbor`, and cell centres from `hexCenter`. The three column records each have a read and write buffer. Rock crosses a shared edge in equal outgoing and incoming amounts; filling an ownership gap never duplicates a rock column.
 
 ### The crust column
 
@@ -112,25 +112,29 @@ Because nothing can set a height directly, every rule has to say where the rock 
 
 ### Erosion and sediment
 
-Uplands wear down in proportion to how steeply they fall to the cell next door, counting the fall only as far as the level of the plains: lowlands and coasts do not wear away, and flat ground does not erode however high it stands. What comes off is laid on the lower cell as sediment. Sediment then moves on downhill wherever the slope is steeper than it can rest at; rivers carry it across land on a tenth of the slope it holds under water. So rock leaves the mountains, crosses the plains, and is laid down off the coast, where it builds out into a shelf whose slope is the resting slope and whose width is however much has arrived. Where it builds the floor up above the sea, that cell becomes new continent.
+Rivers route to the lowest reachable neighbour. A priority flood gives flats and closed depressions an outlet without raising the bedrock. Catchment area accumulates downstream; channel-bed incision scales with its square root and the channel slope. Channel width scales with the square root of catchment area too; the channel’s fraction of cell area converts bed incision into a mean column loss. Refining the grid therefore does not turn the entire smaller cell into an equally wide river. An implicit solve cuts towards the downstream bed or sea level, so increasing the rate cannot cut below base level in one update.
 
-Both follow the `erosion` slider. `shelf width` sets the resting slope under water: the width over which a shelf would fall to the deep sea.
+Removed sediment, volcanic rock and bedrock all become transported sediment. Rivers carry their tributaries' load until the slope cannot carry it. At the coast it fills submerged accommodation, including the basement's sinking under the load, then builds outward. If an outlet fills and has no adjacent water, sediment fills the dry basin to its lowest spill rim before continuing downhill; excess cannot accumulate as a single-cell spike. Underwater sediment also relaxes towards its resting slope. Coastal conversion and island accretion transfer existing cover into continental crust; they do not create a replacement root from surface elevation.
+
+Drainage runs on the CPU at a fixed one-million-year cadence, independently of frame rate and grid level. It reads and updates the existing three records. `status().rivers` reports its readback time, CPU time, routing time and fixed scratch-array bytes (excluding JavaScript container overhead). These costs and cross-level feature agreement are measured explicitly. `erosion` changes river erodibility and sediment transport; `shelf width` controls the resting slope of marine sediment.
 
 ### What a sinking plate leaves behind
 
 Not everything riding on a sinking plate goes down with it. Half its sediment is scraped onto the edge of the upper plate, where it piles up as an accretionary wedge. A volcanic pile tall enough to be an island is too thick and too light to sink at all, so a whole island arc is plastered onto the upper plate, whatever that plate is made of. Both are passed across at the rate the lower plate is being consumed.
 
-### Nothing is lost at a join
+### Conserved transport
 
-Moving crust on a fixed grid loses the part of one continent that another now covers. The simulation measures exactly how much: the GPU adds up the rock before each move and after it, and the difference is handed back, a share at a time, across the belt each collision is squeezing, most of it within a couple of hundred km of the join. Sediment riding on a continent is counted with it. Sediment on sea floor is not, so what goes down a trench is gone: that is the planet's one way of losing rock, against the new crust that volcanic arcs add.
+Continental crust, sediment and volcanic rock are transported as columns across shared edges. Every donor subtracts the same amount its receiver adds. Multiple arrivals therefore add together, and an ownership hole receives existing rock. Monotone reconstruction handles sharp continental and sedimentary contacts, while a bounded quadratic option reduces spreading of smooth volcanic piles; the integrated rigid-rotation flux preserves a uniform column on the curved grid. Continental material retains its dominant source plate even while mixed below the buoyancy threshold in an ocean-owned cell. When that material becomes continent it joins the source plate; actual docking and rifting update its identity.
 
-`sim.status()` exposes `owed` and `repaying`, updated by `sim.reorganise(renderer)`. `owed` is the remaining move-pass deficit summed over cell columns; a negative value reveals rock created during movement. `repaying` is the amount returned per step to a fully squeezed collision-belt cell. Both use the simulation's column units, not kilometres or cubic kilometres, and the GPU counters are quantised. Use snapshots for physical-volume comparisons.
+Collisions thicken crust through converging transport. Above subduction zones, shortening moves material coordinates and their rock inland. The ledger no longer supplies replacement crust. `sim.status()` exposes `owed`, a quantised movement-inventory diagnostic, and `repaying`, which remains zero. `owed` includes continental sediment and can change as that cover crosses the continent threshold; use snapshots to check total material conservation.
 
-Crust spreading uses the same exchange at both ends of every edge. The fold pattern no longer multiplies one cell's gain independently of its neighbour's loss.
+Crust spreading uses the same exchange at both ends of every edge. The fold pattern does not multiply one cell's gain independently of its neighbour's loss.
 
-### The same at every level
+### Exchange stability and resolution
 
-Spreading, erosion and sediment transport are set as ground covered in a time (square km per million years), not as a share per cell, and squeeze reaches a set distance in km. So a range is about as wide and as high on a grid of 22 km cells as on one of 88 km. In test runs to 400 million years from the same start, level 7 gave a median land height of 862 m with the highest 1% above 4.1 km, and level 9 gave 653 m and 2.6 km: the same kind of planet, though not yet the same numbers.
+Crust spreading and marine sediment relaxation use rates in square km per million years; rivers use drainage area and channel length. After movement, a GPU maximum of the crust column bounds the strongest exchange rate. The simulation chooses enough substeps that all six edges together remain stable, instead of clipping the exchange rates. Extra exchange passes reuse the existing six column buffers; age, plate movement and magma advance once per physical step. Plate motion and plume records share one small source buffer, keeping both step passes within WebGPU’s eight-storage-buffer minimum.
+
+`await sim.advance(renderer, years)` completes a step sequence before callers reorganise the plates or start another operation. `status().exchangeSteps` counts exchange passes and `lastExchangeSubsteps` reports the most recent count. On the recorded SwiftShader level-9 benchmark, exchange substeps increased mean time per 0.1-Myr frame from 1.467 s to 3.977 s before rivers and flexure were added. This software adapter does not establish hardware real-time performance; see the recorded scenario evidence for subsequent measurements. Resolution agreement remains an explicit scenario check, rather than a consequence assumed from writing rates per kilometre.
 
 ### Docking
 
@@ -140,9 +144,7 @@ This is what plasters islands and slivers of continent along a continent's edge.
 
 ### Why rest positions
 
-The obvious way to move things on a grid is to shift each cell's contents a little every step. But plates move a small fraction of a cell per step, and a fraction of a cell rounds to nothing, or to a whole cell. Either the crust never moves, or rounding errors pile up until coastlines dissolve.
-
-A parcel that carries its exact rest position cannot drift. Wherever it is stored, its true position is always its plate's rotation applied to that rest position. It simply hops to the next cell when its true position crosses over. After a billion years a plate's interior is still its original crust, each parcel within a cell of where it belongs.
+Rest positions retain the plate-relative material coordinates used for ownership, stress directions, grain and volcanic vents. Rotating them identifies which material reaches a cell. Rock thickness is transported separately by conservative fluxes, so retaining one representative coordinate cannot drop another arrival's mass. Numerical spreading of narrow volcanic columns is measured with an isolated rotating-peak diagnostic as well as the hotspot feature test.
 
 ### Which plate goes under
 
@@ -154,18 +156,22 @@ Where plates overlap, the upper plate is being squeezed. How hard is the speed a
 
 **It spreads.** Each step a parcel takes on the squeeze of its neighbours on the same plate, a little weakened. Through continent it carries far, so a collision crumples a wide belt and not just the edge. Through sea floor it carries only a couple of hundred kilometres. Once nothing feeds it, squeeze relaxes in about ten million years. The *stress* view shows it.
 
-**It lifts.** What the squeeze builds depends on what it is acting on:
+**It deforms.** What the squeeze builds depends on what it is acting on:
 
 | Squeezed crust | Result |
 |---|---|
-| Continent | Mountains, rising more slowly as they near their limit |
+| Continent | Existing crust moves inland and thickens where its flux converges |
 | Sea floor above a sinking plate | Volcanoes. Where they clear the sea they become islands: an island arc |
 
 Continents start low and nearly flat, so every range on the map is one the plates built.
 
-Neither result comes out as a uniform wall. Squeezed continent folds into ridges that run along the boundary doing the pushing. Each parcel records the direction its squeeze came from, in its plate's own frame, and the pattern that decides how much each place rises is stretched to match: it changes quickly in the direction of the push and slowly across it. A hard squeeze also builds far more than a faint one, so ranges stand near the boundary and fade inland.
+The signed push direction is stored in the plate's own frame and rotates with it. Shortening grows with compressive stress; it changes material positions and conserves rock. A range's height follows its accumulated crust and spreading under gravity, without a prescribed target elevation or a fold multiplier creating rock.
 
-Sea floor uses a plain noise "grain" instead, looked up at the parcel's rest position so that it travels with the plate. It leaves gaps, so an arc is a chain of islands.
+### Trenches and arc supply
+
+The lower oceanic plate bends under its slab load. An [elastic plate response](https://pages.uoregon.edu/rdorsey/BasinAnalysis/AngevineEtal1990/Chapt%205%20Flexure.pdf) sets deflection from rigidity, load and distance to the trench. Effective elastic thickness grows with the square root of age, making old plates bend over a wider distance. The idealised vertical load includes the slab down to the arc’s 100-km depth: at 35 degrees its along-slab length is about 174 km. Transmitting this buoyant weight to an elastic plate is an approximation; it does not solve mantle support or the downdip force balance. Deflection changes basement elevation without deleting any column of rock. Plastic yielding and evolving slab geometry remain outside this approximation.
+
+Trench distance and closing speed travel through the existing boundary metadata separately from decaying stress. A 35-degree slab reaches 100 km depth about 143 km inland. A 20-km spread in dehydration depth distributes the arc's supply around that location. Supply scales with the flux of subducted oceanic crust, with a mantle-melt yield calibrated against [measured arc production](https://doi.org/10.1016/S0012-821X(02)00761-6). Crustal permeability varies at material coordinates, making stronger and weaker vents. Neither trench depth nor final volcanic height is painted onto the grid.
 
 ### Islands are not continents
 
@@ -185,7 +191,7 @@ The `geology` folder changes these while the simulation runs:
 
 | Slider | What it changes |
 |---|---|
-| mountain building | How fast squeezed continent rises |
+| mountain building | How fast subduction stress transports continental rock inland and thickens it |
 | crumple depth (km) | How far inland the squeeze reaches before fading by about two thirds |
 | island arcs | How fast volcanoes build above a sinking plate |
 | erosion | How fast uplands wear down and how fast the sediment moves on; also how fast unfed volcanic rock wears away |
@@ -209,20 +215,20 @@ Plates are few, so they live on the CPU: a rotation and a spin each, uploaded ev
 
 How high mountains stand is not a setting. A continent's height is its thickness: crust floats on the mantle (crust 2800 kg/m³ on mantle 3300, with 35 km of crust standing at sea level), so each extra 6.6 km of crust shows as 1 km of height. Three rules move crust about and the heights follow:
 
-- **Thickening.** The crust carried into a collision is added to the cells at the join, half to each side.
+- **Thickening.** The incoming edge flux carries crust into the join, thickening the receiving columns without creating rock.
 - **Push-back.** The higher the belt, the harder it pushes the plates apart, until they stop closing. A big plate with a strong slab behind it needs a higher belt to stop it than two small plates drifting together.
 - **Spreading.** Thick crust flows towards thinner under its own weight, at a rate that goes as the cube of its height. Low ground stays put; a high pile becomes a belt and then a broad, level plateau.
 
 One number ties the simulation's forces to real ones, set so that a large plate driven hard into another is held by a belt a few km high.
 
-Sea floor going under a continent is different, because no continent arrives to thicken the crust: the range there rises towards the height its squeeze can hold up, and stays narrow and close to the trench. How hard sea floor is squeezed goes with how fast it sinks, because that sets how much of it melts, and that melt feeds volcanoes: island arcs at sea and volcanic arcs inland of a trench. Continents colliding build mountains but no volcanoes, since nothing is sinking to melt.
+Above subduction zones, shortening carries the margin's own crust inland and thickens it where transport converges. Arc supply follows boundary flux and slab depth. Continents colliding build mountains but no volcanoes, since nothing is sinking to melt.
 
 Continent cannot go under continent, so where two meet neither overrides the other: the plate that already holds a cell keeps it. The boundary stays where it is, the crust arriving at it piles up as mountains, and one continent never cuts a path into another. Beside a continent, squeezed sea floor slowly fills with what is scraped off the sinking plate (an accretionary wedge) and in time joins the continent.
 
 Rifting follows from the same picture. Each plate builds **strain** from three things: heat trapped under a big continent (a supercontinent covering a tenth of the planet is ready in about 250 million years), slabs pulling it opposite ways, and sheer size. At a strain of 1 a plate covering at least 8% of the planet tears:
 
 - **Where.** Of two dozen planes through the plate's middle, the one kept leaves two similar halves and either misses the plate's continents or splits them into proper pieces. A cut that would shave a ribbon off a continent is never taken, and a cut through a hotspot sitting under one of the plate's continents is preferred.
-- **How.** The mantle wells up along the tear and flows away on both sides, so the halves part and an ocean opens. The new plate starts with its parent's rotation, so its crust keeps the rest positions it already has.
+- **How.** The new plate starts with its parent's rotation. Where continental crust still bridges the separating halves, distributed extension makes it lag the rigid plates over a 100-km length scale. Conservative transport stretches and thins that rock before a deep ocean gap opens, leaving stretched margins on both sides. When that crust passes through breakup, the newly exposed oceanic lithosphere starts cooling from thermal age zero; the remaining rock is retained.
 - **Retiring.** A plate that has been swallowed whole frees its slot.
 
 ## How the code is organised
@@ -234,8 +240,8 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | `world.ts` | The shared state: the grid, the GPU buffers, the uniforms |
 | `crust.ts` | The crust column: what a parcel is made of, how it is packed, and how height and kind follow from it |
 | `measure.ts` | The planet in numbers (volumes of crust and sediment, land area, heights, plate speeds), for checking a change |
-| `systems/` | The three compute passes: `moveCrust`, `ageCrust`, `splitPlate` |
-| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `surroundings`, `hotspots`, `volcanism`, `relief`, `mountains`, `seaFloor` |
+| `systems/` | Movement and aging, alternating `exchangeCrust` substeps, CPU `riverErosion`, and `splitPlate` for rifts |
+| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `trench`, `flexure`, `arcMelt`, `extension`, `riftHeating`, `drainage`, `rivers`, `sedimentSpill`, `surroundings`, `hotspots`, `volcanism`, `relief`, `mountains`, `seaFloor` |
 | `plates/` | What the plates do, on the CPU: `motion`, `census`, `ledger`, `forces`, `mantle`, `rifting` |
 | `views/` | Turning the state into colours: one function per view |
 | `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |
@@ -244,7 +250,7 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | `scenarios/` | The [feature tests](/docs/examples/tectonic-feature-tests): each tectonic feature set up alone and held against Earth |
 | `index.ts` | Wiring only |
 
-The behaviours are separate files but not separate passes. Each is a function that adds its part to a pass while the shader is being built, so a step is still two passes over the grid however many rules there are.
+The behaviours are separate files but not separate passes. Each function contributes to a shader while it is built. Movement and aging each run once; exchange-only passes run as often as the measured stability bound requires. River routing is a separate CPU operation at its physical cadence.
 
 ## Testing one feature at a time
 
@@ -254,11 +260,13 @@ The [tectonic feature tests](/docs/examples/tectonic-feature-tests) are built fr
 
 ## What this is not
 
+Back-arc basins, ridge segmentation and fracture zones, plume heads, subduction initiation and sea-level change remain deferred. Their failing or not-modelled checks remain visible. Cells still store only one surface height, so valleys within a cell are unresolved.
+
 - **A force balance, not a mantle model.** Plates are rigid. Slab pull, collision grip and mantle drag are measured from the crust, but the flow of the mantle under each plate is still made up, and there is no ridge push: the mantle's flow stands in for it.
-- **Rock is not conserved exactly.** Nothing balances what volcanic arcs add against what trenches take. In the latest test runs to 400 million years the planet's crust and sediment together ended 4% down at level 7 and 10% up at level 9, with land going from 30% of the surface to 26% and 32%.
-- **Shelves are thin.** They are now built only by sediment that has actually arrived, and in test runs that is not much: a rifted margin does not yet start out as stretched, sunken continental crust, which is what most real shelves are.
-- **Plates multiply.** A rift adds a plate, and a plate is only retired once it has been swallowed whole. The same run went from 9 plates to 17.
-- **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.
+- **Material sources and sinks remain open.** Movement conserves existing columns, but volcanic additions, subduction and conversion between volcanic, sedimentary and continental columns still need feature and whole-planet checks. Passing the movement invariant does not establish a balanced planet.
+- **Feature agreement is still being measured.** Conservative movement and numerical stability checks do not establish that all Earth targets pass. Shelf shape, mountain building, collision retention and volcanic chains retain explicit scenario checks; see `plateSim/SCENARIO_RESULTS.md` for measured mismatches.
+- **Plates multiply.** A rift adds a plate, and a plate is only retired once it has been swallowed whole. The whole-planet scenario measures the resulting count against its existing 6–20 plate target.
+- **Simplified rates.** Thermal cooling, elastic flexure and arc flux use physical scales, while erodibility, crustal flow, mantle forcing and plume strength remain adjustable model parameters.
 - **Hotspots do not drift.** They surge and rest, but stay where they are and never die.
 - **No climate.** The *terrain* view colours land by height and latitude only.
 - **A map, not ground.** For terrain built from this simulation that you can fly down to and walk on, see [Tectonic Earth](/examples/tectonic-earth).

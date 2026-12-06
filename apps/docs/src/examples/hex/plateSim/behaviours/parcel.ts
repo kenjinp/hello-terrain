@@ -1,3 +1,4 @@
+import { materialHeat, materialPlate } from "../material";
 import { exp, select } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { HEAT_FADE_YEARS, VOLCANIC_HEAT_FADE_YEARS } from "../constants";
@@ -12,6 +13,8 @@ export type Parcel = {
   packedPosition: Node;
   /** The column: continental crust, sediment and volcanic rock, as the height each adds. */
   continental: Node;
+  /** Plate that supplied the dominant continental material, even below buoyancy. */
+  origin: Node;
   sediment: Node;
   volcanism: Node;
   /** Million years since the plate underneath formed. */
@@ -29,11 +32,15 @@ export type Parcel = {
 };
 
 /** Read a parcel from the in-between state, one step older and a little cooler. */
-export function readParcel(world: World, slot: Node): Parcel {
-  const { years } = world.uniforms;
-  const rest = world.rest.read[1].element(slot).toVar();
-  const crust = world.crust.read[1].element(slot).toVar();
-  const tag = world.tag.read[1].element(slot).toVar();
+export function readParcel(
+  world: World,
+  slot: Node,
+  state: 0 | 1 = 1,
+  years: Node = world.uniforms.years,
+): Parcel {
+  const rest = world.rest.read[state].element(slot).toVar();
+  const crust = world.crust.read[state].element(slot).toVar();
+  const tag = world.tag.read[state].element(slot).toVar();
   const continental = crust.x.toVar();
   const sediment = rest.z.toVar();
   const volcanism = tag.w.toVar();
@@ -41,15 +48,16 @@ export function readParcel(world: World, slot: Node): Parcel {
   return {
     position: restPosition(rest).toVar(),
     plate: rest.w.toVar(),
-    packedPosition: rest.xy,
+    packedPosition: rest.xy.toVar(),
     continental,
+    origin: materialPlate(crust.z).toVar(),
     sediment,
     volcanism,
     age,
-    elevation: () => elevationFrom(continental, age, sediment, volcanism),
+    elevation: () => elevationFrom(continental, age, sediment, volcanism, tag.x),
     continent: one(isContinent(crust)).toVar(),
     squeeze: crust.y.toVar(),
-    heat: crust.z
+    heat: materialHeat(crust.z)
       .mul(
         exp(
           years.div(select(volcanism.greaterThan(0), -VOLCANIC_HEAT_FADE_YEARS, -HEAT_FADE_YEARS)),

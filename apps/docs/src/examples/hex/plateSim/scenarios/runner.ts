@@ -91,7 +91,7 @@ export function createRunner(renderer: WebGPURenderer) {
     const start = await sim.snapshot(renderer);
     let calls = 0;
     while (sim.status().time < test.years - 1e-6) {
-      sim.advance(renderer, Math.min(2, test.years - sim.status().time));
+      await sim.advance(renderer, Math.min(2, test.years - sim.status().time));
       if (++calls % 3 === 0) {
         await sim.reorganise(renderer);
         onProgress(sim.status().time / test.years);
@@ -100,6 +100,8 @@ export function createRunner(renderer: WebGPURenderer) {
     await sim.reorganise(renderer);
     const end = await sim.snapshot(renderer);
     const measured = await sim.measure(renderer);
+    if (test.years > 0 && measured.plates === 0)
+      throw new Error(`${test.id}: no live plates after the run; check GPU execution`);
     const verdict = test.judge({ level, start, end, measured, sim });
     const maps = await photograph(bench, test);
     onProgress(1);

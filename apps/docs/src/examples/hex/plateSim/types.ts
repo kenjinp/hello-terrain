@@ -1,13 +1,13 @@
 import type { Node, WebGPURenderer } from "three/webgpu";
 
 export type PlateSimParams = {
-  /** Height gained per million years by fully squeezed continent. */
+  /** Stress-driven shortening mobility relative to the maximum plate speed. */
   mountainRate: number;
   /** How far inland the squeeze reaches before it has faded by about two thirds, in km. */
   crumpleDepthKm: number;
-  /** Height gained per million years by sea floor above a subducting plate. */
+  /** Arc melt supply multiplier (0.06 is the reference mantle-melt yield). */
   arcRate: number;
-  /** Share of a mountain's height above the plains lost per million years. */
+  /** River erodibility and sediment transport control (0.004 is the reference rate). */
   erosionRate: number;
   /** Width of the shallow shelf sediment builds off a quiet coast, in km. 0 for none. */
   shelfWidthKm: number;
@@ -118,6 +118,17 @@ export type PlateSimStatus = {
   time: number;
   plates: number;
   steps: number;
+  /** Total exchanges, and the number used by the latest physical step. */
+  exchangeSteps: number;
+  lastExchangeSubsteps: number;
+  /** Cumulative CPU drainage costs, including reads but excluding later GPU uploads. */
+  rivers: {
+    runs: number;
+    readbackMilliseconds: number;
+    routeMilliseconds: number;
+    cpuMilliseconds: number;
+    bytes: number;
+  };
   /** Share of the surface that is continental crust, 0 to 1 (updated now and then). */
   land: number;
   /**
@@ -231,7 +242,7 @@ export type TileInfo = {
   kind: "sea floor" | "continent" | "island";
   /** Above sea level, or negative for depth; on the elevation view's scale. */
   elevationMetres: number;
-  /** Since the crust formed. Continents start at 500. */
+  /** Thermal cooling age. Continents start at 500; ocean cooling starts at breakup. */
   ageMillionYears: number;
   /** 1 when new or freshly built on, fading to 0. */
   heat: number;
@@ -280,8 +291,8 @@ export type PlateSim = {
   setWindow: (center: Direction, up: Direction, widthKm: number) => void;
   /** Read the whole state back, to look things up in on the CPU. Slow. */
   snapshot: (renderer: WebGPURenderer) => Promise<Snapshot>;
-  /** Advance by `years` million years, in as many steps as stability needs. */
-  advance: (renderer: WebGPURenderer, years: number) => void;
+  /** Advance by `years` Myr; await completion before advancing or reorganising again. */
+  advance: (renderer: WebGPURenderer, years: number) => Promise<void>;
   /**
    * Read the plate statistics back and let plates react: weld when their
    * continents collide, pick new headings, split, retire. Resolves when
@@ -330,6 +341,8 @@ export type Clock = {
   /** Simulated time, in millions of years. */
   time: number;
   steps: number;
+  exchangeSteps: number;
+  lastExchangeSubsteps: number;
   landShare: number;
   /** The earliest the next rift may come, and when the mantle next shifts. */
   nextSplit: number;
