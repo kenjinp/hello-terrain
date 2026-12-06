@@ -6,6 +6,44 @@ import { createWorld } from "../world";
 export async function checkStepSchedule(renderer: WebGPURenderer) {
   const fixtures = [
     {
+      name: "reaction barrier precedes each next movement and river",
+      request: 2.5,
+      maxStep: 0.25,
+      batches: 200,
+      expectedTime: 2.5,
+      expectedPending: 0,
+      expectedRivers: 2,
+      reactions: true,
+      expectedReactions: 10,
+    },
+    {
+      name: "unfinished reaction retains pending physical time",
+      request: 2.5,
+      maxStep: 0.25,
+      batches: 32,
+      expectedTime: 0.25,
+      expectedPending: 2.25,
+      expectedRivers: 0,
+      reactions: true,
+      stalledReaction: true,
+      expectedReactions: 0,
+      expectedPhase: 6,
+    },
+    {
+      name: "failed reaction stops before another movement or river",
+      request: 2.5,
+      maxStep: 0.25,
+      batches: 32,
+      expectedTime: 0.25,
+      expectedPending: 2.25,
+      expectedRivers: 0,
+      reactions: true,
+      failedReaction: true,
+      expectedReactions: 0,
+      expectedPhase: 5,
+      expectedError: 4,
+    },
+    {
       name: "idle batches do no physics",
       request: 0,
       maxStep: 0.3,
@@ -100,8 +138,8 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
     for (const fixture of fixtures) {
       // Counts: rotation/move/first/second/age, parity violations, current parity,
       // river work ticks/completions, synthetic post-movement maximum, river done.
-      const attribute = new StorageBufferAttribute(new Uint32Array(12), 1);
-      const counts = storage(attribute, "uint", 12);
+      const attribute = new StorageBufferAttribute(new Uint32Array(16), 1);
+      const counts = storage(attribute, "uint", 16);
       const world = shared ? createWorld(1, {}, true, true) : undefined;
       if (world) {
         world.plates.data.fill(0.875);
@@ -118,6 +156,13 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
         clearMaximumCrust: () => counts.element(9).assign(uint(0)),
         riverDone: counts.element(10).equal(uint(1)),
         riverFailed: float(fixture.failedRiver ? 1 : 0).greaterThan(0),
+        reaction: fixture.reactions
+          ? {
+              required: float(1).greaterThan(0),
+              complete: counts.element(13).equal(1),
+              failed: float(fixture.failedReaction ? 1 : 0).greaterThan(0),
+            }
+          : undefined,
         workgroups: { rotation: 1, move: 1, exchange: 1, age: 1 },
       });
       const rotation = Fn(() => counts.element(0).addAssign(uint(1)))()
@@ -168,6 +213,19 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
       })()
         .compute(1)
         .setName("plateSimScheduleFixtureRiver");
+      const reaction = Fn(() => {
+        counts.element(13).assign(uint(0));
+        If(schedule.reactionActive, () => {
+          counts.element(12).addAssign(uint(1));
+          if (!fixture.stalledReaction && !fixture.failedReaction)
+            If(counts.element(12).mod(4).equal(0), () => {
+              counts.element(13).assign(uint(1));
+              counts.element(14).addAssign(uint(1));
+            });
+        });
+      })()
+        .compute(1)
+        .setName("plateSimScheduleFixtureReaction");
       try {
         schedule.reset(renderer);
         schedule.request(renderer);
@@ -185,6 +243,8 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
           schedule.prepareAge(renderer);
           renderer.compute(age as never, schedule.dispatch.age);
           schedule.finish(renderer);
+          renderer.compute(reaction as never);
+          schedule.finishReaction(renderer);
           renderer.compute(river as never);
           schedule.finishRiver(renderer);
         }
@@ -218,6 +278,8 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
           timeBalanceError < 1e-8 &&
           clock[13] === fixture.expectedRivers &&
           clock[14] === (fixture.expectedError ?? 0) &&
+          (fixture.expectedReactions === undefined ||
+            actualCounts[14] === fixture.expectedReactions) &&
           (fixture.expectedPhase === undefined || clock[7] === fixture.expectedPhase) &&
           parity &&
           accounting;
@@ -235,7 +297,7 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
         });
       } finally {
         schedule.dispose();
-        for (const pass of [rotation, move, first, second, age, river]) pass.dispose();
+        for (const pass of [rotation, move, first, second, age, river, reaction]) pass.dispose();
       }
     }
   return { cases: results, pass: results.every((r) => r.pass) };

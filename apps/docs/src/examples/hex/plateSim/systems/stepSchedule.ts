@@ -15,6 +15,8 @@ export type StepScheduleInputs = {
   clearMaximumCrust: () => void;
   riverDone: Node;
   riverFailed?: Node;
+  /** Optional reaction barrier after each committed motion/aging step, before rivers. */
+  reaction?: { required: Node; complete: Node; failed: Node };
   workgroups: { rotation: number; move: number; exchange: number; age: number };
   initialTime?: number;
   /** Optional shared source binding; element addresses four writable vec4 rows. */
@@ -51,7 +53,8 @@ function addTimePair(high: Node, low: Node, delta: Node) {
  *
  * Records: (timeHi,timeLo,pendingHi,pendingLo), (dt,exchangeDt,remaining,phase),
  * (nextRiver,endsAtRiver,steps,lastExchangeCount), (totalExchanges,rivers,error,0).
- * Phases:0idle,1move,2exchange,3age,4river,5error. Error1 invalid step;2 invalid count;3 river failure.
+ * Phases:0idle,1move,2exchange,3age,4river,5error,6reaction.
+ * Error1 invalid step;2 invalid count;3 river failure;4 reaction failure.
  */
 export function createStepSchedule(inputs: StepScheduleInputs) {
   const initialTime = inputs.initialTime ?? 0;
@@ -171,10 +174,27 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
         time().xy.assign(vec2(counters().x, 0));
         step().w.assign(4);
       }).Else(() => step().w.assign(0));
+      if (inputs.reaction) {
+        If(inputs.reaction.required, () => {
+          step().w.assign(6);
+        });
+      }
     });
   })()
     .compute(1)
     .setName("plateSimScheduleFinish");
+  const finishReaction = Fn(() => {
+    if (inputs.reaction) {
+      If(step().w.equal(6).and(inputs.reaction.complete), () => {
+        step().w.assign(select(counters().y.greaterThan(0), float(4), float(0)));
+      }).ElseIf(step().w.equal(6).and(inputs.reaction.failed), () => {
+        step().w.assign(5);
+        totals().z.assign(4);
+      });
+    }
+  })()
+    .compute(1)
+    .setName("plateSimScheduleFinishReaction");
   const finishRiver = Fn(() => {
     If(step().w.equal(4).and(inputs.riverDone), () => {
       counters().x.addAssign(1);
@@ -197,6 +217,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     years: readElement(uint(1)).x,
     exchangeYears: readElement(uint(1)).y,
     riverActive: readElement(uint(1)).w.equal(4),
+    reactionActive: readElement(uint(1)).w.equal(6),
     dispatch: {
       rotation: rotation.attribute,
       move: move.attribute,
@@ -214,6 +235,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
       prepareSecond,
       prepareAge,
       finish,
+      finishReaction,
       finishRiver,
     },
     begin: (renderer: WebGPURenderer) => renderer.compute(begin as never),
@@ -222,6 +244,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     prepareExchange0to1: (renderer: WebGPURenderer) => renderer.compute(prepareSecond as never),
     prepareAge: (renderer: WebGPURenderer) => renderer.compute(prepareAge as never),
     finish: (renderer: WebGPURenderer) => renderer.compute(finish as never),
+    finishReaction: (renderer: WebGPURenderer) => renderer.compute(finishReaction as never),
     finishRiver: (renderer: WebGPURenderer) => renderer.compute(finishRiver as never),
     dispose() {
       for (const pass of [
@@ -233,6 +256,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
         prepareSecond,
         prepareAge,
         finish,
+        finishReaction,
         finishRiver,
       ])
         pass.dispose();
