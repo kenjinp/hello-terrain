@@ -1,3 +1,4 @@
+import { materialHeatCpu } from "./material";
 import { hexCanonical, hexCenter, hexLocate } from "@hello-terrain/hex";
 import type { WebGPURenderer } from "three/webgpu";
 import {
@@ -44,7 +45,7 @@ export async function takeSnapshot(
     const sediment = rest[slot * 4 + 2];
     const volcanic = tag[slot * 4 + 3];
     const age = crust[slot * 4 + 3];
-    const elevation = elevationCpu(continental, age, sediment, volcanic);
+    const elevation = elevationCpu(continental, age, sediment, volcanic, tag[slot * 4]);
     return {
       plate: Math.round(rest[slot * 4 + 3]) - 1,
       continent: continental > CONTINENT_MIN,
@@ -55,7 +56,7 @@ export async function takeSnapshot(
       volcanic: volcanic * LAND_METRES,
       age,
       squeeze: crust[slot * 4 + 1],
-      heat: crust[slot * 4 + 2],
+      heat: materialHeatCpu(crust[slot * 4 + 2]),
     };
   };
   const cell = [0, 0];

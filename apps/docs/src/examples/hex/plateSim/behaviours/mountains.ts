@@ -1,10 +1,12 @@
-import { atomicAdd, floor, max, min, pow, smoothstep, uint } from "three/tsl";
+import { atomicAdd, max, min, pow, uint } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { COUNTER_JOINS, JOIN_SCALE, VOLCANIC_FIELD_HEIGHT } from "../constants";
-import { CAUSE_COLLISION, CAUSE_UNDER_CONTINENT, one } from "../crust";
+import { CAUSE_COLLISION, one } from "../crust";
+import { tagCause } from "../tags";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
+import { arcMelt } from "./arcMelt";
 import { erupt } from "./volcanism";
 
 /**
@@ -36,11 +38,10 @@ export function shapeContinent(
   plume: Node,
   grain: Node,
 ) {
-  const { arcRate, hotspotRate, erosionRate } = world.uniforms;
+  const { hotspotRate, erosionRate } = world.uniforms;
   const { continental, squeeze, heat } = parcel;
   const before = continental.toVar();
-  const cause = floor(parcel.tag.x);
-  const overSlab = one(cause.equal(CAUSE_UNDER_CONTINENT));
+  const cause = tagCause(parcel.tag.x);
   // Keep the collision-belt census for diagnostics. It no longer creates
   // replacement rock: arrivals already retain the incoming mass.
   const belt = one(cause.equal(CAUSE_COLLISION)).mul(pow(squeeze, 4)).toVar();
@@ -51,11 +52,7 @@ export function shapeContinent(
   // Each edge exchange must be identical from both ends: changing the net
   // gain here by this parcel's fold pattern creates or destroys crust.
   continental.addAssign(around.spreading);
-  const arc = overSlab
-    .mul(squeeze)
-    .mul(arcRate)
-    .mul(smoothstep(0.05, 0.4, grain))
-    .mul(0.5);
+  const arc = arcMelt(world, parcel, grain);
   erupt(
     world,
     parcel,

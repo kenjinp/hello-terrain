@@ -1,3 +1,4 @@
+import { materialWordCpu } from "./material";
 import { hexCanonical, hexCenter } from "@hello-terrain/hex";
 import {
   CRUST_KM_PER_HEIGHT,
@@ -91,14 +92,14 @@ export function layOutPlanet(
     }
     const land = heights[slot] > shore;
     const detail = noise(center[0], center[1], center[2], 6, 3);
-    // (rest position, sediment, plate) and (continental crust, squeeze, heat, age).
+    // (rest position, sediment, plate) and (continental crust, squeeze, packed origin + heat, age).
     world.rest.data.set(
       [...packDirectionCpu(center[0], center[1], center[2]), 0, best + 1],
       slot * 4,
     );
     world.crust.data.set(
       land
-        ? [SEA_LEVEL_CRUST + 0.12 + detail * 0.02, 0, 0, 500]
+        ? [SEA_LEVEL_CRUST + 0.12 + detail * 0.02, 0, materialWordCpu(best + 1, 0), 500]
         : [0, 0, 0, 80 + (detail + 0.5) * 80],
       slot * 4,
     );
@@ -120,6 +121,8 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   clock.lastCounters.fill(0);
   clock.time = 0;
   clock.steps = 0;
+  clock.exchangeSteps = 0;
+  clock.lastExchangeSubsteps = 0;
   clock.stepsAtLastRead = 0;
   clock.lastBalance = 0;
   clock.owed = 0;
@@ -193,7 +196,12 @@ export function layOutScenario(
       slot * 4,
     );
     world.crust.data.set(
-      [continental, 0, 0, column.age ?? (continental > 0 ? 500 : 100)],
+      [
+        continental,
+        0,
+        materialWordCpu(continental > 0 ? world.rest.data[slot * 4 + 3] : 0, 0),
+        column.age ?? (continental > 0 ? 500 : 100),
+      ],
       slot * 4,
     );
     world.tag.data[slot * 4 + 3] = (column.volcanic ?? 0) / LAND_METRES;

@@ -5,11 +5,8 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-05T23:24:10Z
+updated_at: 2026-12-06T01:02:12Z
 ---
-
-
-
 
 
 
@@ -62,3 +59,24 @@ E and F experiments are prepared but unvalidated: exact Float32 boundary metadat
 
 
 Found and reproduced a measurement bug: the east rift margin is scanned in descending x, but lengthOf summed signed spans, returning negative widths. Corrected physical length without changing the50–400km target; two regression tests pass via the new docs test command using existing workspace Vitest resolution. Saved baseline/pre-B remain failures; after-B and D sections satisfy the corrected two-sided width. Original results retained and retrospective numbers recorded in SCENARIO_RESULTS.md.
+
+
+D checkpoint complete: frozen C+D targeted five-test run33/9/2 original measurement (34/8/2 with the committed reversed-width fix),1118.26s. Collision10/1, rift8/1 corrected, margin7/4/1, erosion6/1/1, levels3/1. All individual checks and L9 cold cost recorded in SCENARIO_RESULTS.md. Erosion height retention34.9% misses35%; level7/8 differs28%, so D is not complete. Channel-width averaging candidate under test, not adopted.
+
+B-only Andes direct inspection confirms false collision stress150–600km inland in the one-continent fixture. Added experimental dominant continental material origin packed with heat, preserving mixed fringe provenance through movement/spreading; CPU precision and typecheck pass, GPU results pending. The frozen E flexure Andes run is4/9 with920m trench and feature regressions; Marianas is running. No feature completion or publication claimed.
+
+
+D channel-width averaging candidate now passes erosion7/0/1 and erosion level agreement (height4%,width0%); Andes height32% still fails. Candidate is frozen separately, not adopted in source pending preservation checks. First F run invalidated by a9-buffer aging shader; combined plate/plume records into one buffer, retaining8bindings. Added GPU-error/binding trapping in task harness and active-plate/age execution checks to conservation diagnostic. Corrected F/origin smoke invariants pass with live aging, mass errors≤1.28e-8. All failures and valid/invalid evidence are recorded in SCENARIO_RESULTS.md. Current automatic queue: originalD margin slope150km, clean warmL9river timing, correctedF six scenarios plus hotspot supply1.5/2 comparisons, then material-origin Andes/collision/transform.
+
+
+Corrected F results so far: Andes 3/10, island-arc 7/2 (trench 1490m and deferred back-arc fail), collision 10/1 (whole-crust retention96.4% fails). Material-origin Andes improves to6/7, restoring continent area97.7% and crust98.2%; consumed ocean82.8% still fails. Raw probes expose distant rift tags overriding the nearer subduction field. Isolated nearest-boundary correction is running, followed by an independent consistent slab-length flexure experiment.
+
+Channel-width averaging is now in working source based on its7/0/1 erosion and cross-resolution volume evidence; combined preservation checks remain required. OriginalD warmL9 measurements are complete and recorded:121.467ms CPU,47.067ms routing,611.967ms readback including pending GPU,3568.363ms/requested0.1Myr frame on SwiftShader. Unit tests3/3, docs typecheck and explicit40-file lint pass. No feature completion or publication claim.
+
+
+Corrected F six-scenario checkpoint completed34/22/1,1884.30s summed with overlapping correctness runs. Full checks recorded. Rift shelves pass but age550Myr/area104.5%/slope/sediment fail; a thermal-age-at-breakup candidate is isolated. Hotspot remains6/2/1; accretion3/3. An independent weathering check is being added because the existing volcanic wear rule discards lava rather than transferring it to sediment.
+
+Nearest-boundary selection restores Andes8/5 without losing any prior pass: arc139km, width176km, height2710m, crust99%. Channel averaging retains those8passes (height2750/root43 still fail). Shared100km-depth/35degree slab geometry gives Marianas8/1 with2750m trench; only explicitly deferred back-arc fails. Nearest-boundary and shared geometry selected in source. Default shortening/hotspot/shelf parameters remain unchanged pending isolated calibration results.
+
+
+Selected the nearer-boundary, channel-width, shared-slab-length, breakup thermal-age, basin-overflow and explicit-home-preservation corrections, with isolated evidence in SCENARIO_RESULTS.md. Home preservation improves Andes8/5 to10/3, retaining all prior passes. Earlier combined source now passes collision11/0, but transform5/2/1 exposes height/fault-position regressions; joint corrected-source checks are running. Shortening0.15 was rejected for three lost passes; default0.05 remains. Coarse planet7 is5/7 and not final evidence. Spill tests atL5–9 conserve mass within1.43e-8 and prevent the reproduced deposit spike. Thermal-age correction fixes550Myr to40Myr and preserves five rift passes. Weathering invariant reveals13% discarded rock; conservative candidate error2.50e-7, feature checks pending. Quartic volcanic reconstruction peak37.98% vs29.5%, still spreading and unselected. Feature remains incomplete; no publication or no-mistakes run.

@@ -392,7 +392,8 @@ function Planet({
         // A tab left in the background must not come back and leap ahead.
         const seconds = Math.min((now - last) / 1000, 0.1);
         last = now;
-        if (!live.current.paused) sim.advance(renderer, seconds * live.current.speed);
+        if (!live.current.paused) await sim.advance(renderer, seconds * live.current.speed);
+        if (cancelled) return;
         frame++;
         // Plate bookkeeping needs numbers back from the GPU; a few times a second is plenty.
         if (frame % 12 === 0) {

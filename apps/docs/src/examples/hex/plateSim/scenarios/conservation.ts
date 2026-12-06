@@ -44,14 +44,16 @@ export async function checkConservativeMovement(
     });
     const before = await sim.measure(renderer);
     while (sim.status().time < 10 - 1e-6) {
-      sim.advance(renderer, Math.min(1, 10 - sim.status().time));
+      await sim.advance(renderer, Math.min(1, 10 - sim.status().time));
       await sim.reorganise(renderer);
     }
     const after = await sim.measure(renderer);
     const snapshot = await sim.snapshot(renderer);
     let nonnegative = true;
     let uniformError = 0;
+    let ageError = 0;
     snapshot.forEachCell((column) => {
+      if (!converging) ageError = Math.max(ageError, Math.abs(column.age - 90));
       for (const value of [column.crustKm, column.sediment, column.volcanic]) {
         if (!Number.isFinite(value) || value < -1e-6) nonnegative = false;
       }
@@ -63,6 +65,10 @@ export async function checkConservativeMovement(
         );
       }
     });
+    if (sim.status().plates !== 2 || ageError > 0.01)
+      throw new Error(
+        `Conservation run did not execute: plates=${sim.status().plates}, age error=${ageError}`,
+      );
     const fields: (keyof Pick<
       Measurements,
       "crustVolume" | "sedimentVolume" | "volcanicVolume"
@@ -79,6 +85,7 @@ export async function checkConservativeMovement(
       ocean,
       converging,
       uniformColumns,
+      ageError,
       uniformError,
       uniformPass: uniformError < 1e-3,
       years: sim.status().time,

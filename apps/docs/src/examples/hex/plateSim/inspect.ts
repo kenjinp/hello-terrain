@@ -1,3 +1,4 @@
+import { materialHeatCpu } from "./material";
 import { hexCenter } from "@hello-terrain/hex";
 import { locateJittered } from "../hexPlayground";
 import {
@@ -16,6 +17,7 @@ import {
   elevationCpu,
 } from "./crust";
 import type { Plate, TileCause, TileFeature, TileInfo } from "./types";
+import { tagCauseCpu, tagFreshCpu } from "./tags";
 import type { World } from "./world";
 
 /**
@@ -56,14 +58,15 @@ export function describeTile(
   cell: { i: number; j: number },
   records: Float32Array,
 ): TileInfo {
-  const [, , sediment, plateWord, continental, squeezed, heat, age, tag, , , pile] = records;
-  const elevation = elevationCpu(continental, age, sediment, pile);
+  const [, , sediment, plateWord, continental, squeezed, material, age, tag, , , pile] = records;
+  const heat = materialHeatCpu(material);
+  const elevation = elevationCpu(continental, age, sediment, pile, tag);
   const land = elevation > 0;
   const continent = continental > CONTINENT_MIN;
   const kind = continent ? "continent" : land ? "island" : "sea floor";
   const squeeze = Math.max(0, Math.min(1, squeezed));
-  const causeNumber = Math.floor(tag);
-  const onOverlap = tag - causeNumber > 0.25;
+  const causeNumber = tagCauseCpu(tag);
+  const onOverlap = tagFreshCpu(tag);
   const cause = squeeze >= 0.03 ? (CAUSES[causeNumber] ?? null) : null;
 
   const center = hexCenter(cell.i, cell.j, world.level, [0, 0, 0]);

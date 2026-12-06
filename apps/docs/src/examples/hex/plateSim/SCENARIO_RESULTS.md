@@ -786,3 +786,446 @@ Re-evaluating the saved rift sections gives the following widths; original JSON 
 | D river checkpoint | 66.166 | 88.221 | 50–400 km each | pass |
 
 The corrected after-B aggregate would therefore be61pass/43fail/4deferred. Final runs use the corrected physical-length calculation.
+
+## D checkpoint: routed rivers and sediment
+
+Frozen C+D, before flexure/arc/rift experiments, on the same SwiftShader adapter. Five targeted scenarios: **33 pass / 9 fail / 2 deferred**, 1118.26 seconds. Applying the separately documented reversed-width correction gives34/8/2; no target changes. Collision retains all nine original passing checks and gains the sediment check, but whole-planet continental retention remains96.1% against97%. Margin sediment, mass delivery, rise and loading now pass; shelf shape remains open. Erosion improves to6/1/1, but34.9% crest retention misses35% and differs28% from level7. This is an experimental checkpoint, not completion.
+
+Routing alone at levels7/8/9 conserves total rock to9.4e-9 relative with nonnegative columns, but its erosion rates do not yet agree across levels. A cell-wide incision assumption is under investigation. The default drainage and material scratch footprint is24.72MB at level8 and98.73MB at level9.
+
+Level9:12 queue-completed0.1-Myr frames after0.2Myr warm-up measured2783.475ms mean,2217.5ms median,4072.2ms p95,1391.7375ms per physical step and0.035926Myr/s. The one cold river call measured680ms readback (including pending GPU work),57.9ms routing and284.8ms total CPU work including graph construction. CPU diagnostics overlapped part of this frame benchmark, so its variance cannot be attributed solely to river work. A clean warmed measurement is still required.
+
+Evidence: `d-rivers-level-8.json`, `d-steps-level-9.json`, `rivers-check.json`, `drainage-check.json`. Frozen D bundle SHA-256: `eda53d70c0b2ba6d01d39ac8d1dce0a938e0587d42704a7f3d975cb5ef396a4d`.
+
+### D: collision
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor left between the continents | 0 km | at most 44 km | pass |
+| Joins between the two plates across the belt | 1 | 1 to 1 | pass |
+| Continental crust kept, whole planet | 96.1% | 97.0% to 103.0% | fail |
+| Crust kept on the line across the bench | 96.8% | 92.0% to 108.0% | pass |
+| Height of the belt (averaged along it) | 5,880 m | 4,000 m to 6,000 m | pass |
+| Highest single point | 5,900 m | at most 9,000 m | pass |
+| Width of the belt above 2,000 m | 904 km | 300 km to 1500 km | pass |
+| Thickest crust under the belt | 74 km | 55 km to 80 km | pass |
+| The interiors, 1,500 km and more from the join, stay low | 80 m | at most 800 m | pass |
+| The plates slow once the continents meet (closing speed against the start) | 12.4% | at most 60.0% | pass |
+| Sediment shed from the belt, thickest pile | 1,690 m | at least 1,000 m | pass |
+
+### D: rift
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Width of the new ocean | 2029 km | 1700 km to 2300 km | pass |
+| The ridge is this far from half way | 8 km | at most 200 km | pass |
+| Oldest floor in the new ocean | 48 Myr | 40 Myr to 53 Myr | pass |
+| Area of continent kept | 101.9% | 97.0% to 103.0% | pass |
+| No mountains on either new coast (highest ground within 500 km) | 170 m and 180 m | at most 1,500 m each | pass |
+| Shelf: sea shallower than 200 m off each coast | 22 km and 22 km | 30 km to 400 km each | fail |
+| Slope: from the shelf edge down to 3,000 m | 110 km and 110 km | 15 km to 200 km each | pass |
+| Stretched crust, thinner than 30 km, under each margin | 66 km and -44 km | 50 km to 400 km each | fail |
+| Sediment piled against each margin, thickest | 980 m and 1,090 m | at least 500 m each | pass |
+
+### D: margin
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Width of the shelf | 132 km and none | 30 km to 400 km each | fail |
+| Depth of the water at the shelf break | 340 m and none | 60 m to 250 m each | fail |
+| Tilt of the shelf | 0.1° and none | 0.0° to 0.5° each | fail |
+| Tilt of the slope, from the break down to 3,000 m | 0.9° and none | 1.0° to 10.0° each | fail |
+| Sediment under the margin, thickest | 5,650 m and 4,970 m | at least 2,000 m each | pass |
+| Share of the rock worn off the continent that rests on its margins | 96.1% | at least 50.0% | pass |
+| Rock kept: crust and sediment together | 100.0% | 98.0% to 102.0% | pass |
+| A rise: sediment at the foot of the slope against the open floor | 5.88× and 6.93× | at least 2.00× each | pass |
+| The rock under the pile sinks beneath its weight (share of the pile's thickness) | 47.9% | 30.0% to 80.0% | pass |
+| The shore has stayed near where it was | 66 km and 82 km away | at most 200 km each | pass |
+| A quiet margin: volcanic rock made, thickest | 0 m | at most 50 m | pass |
+| Shelves drowned and laid bare as the sea rises and falls | not measurable | Sea level here never changes; on Earth it stood 100 to 120 m lower in the last ice age and most shelves were dry land | not modelled |
+
+### D: erosion
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Height left after 60 million years | 34.9% | 35.0% to 85.0% | fail |
+| Rock kept: crust and sediment together | 100.0% | 98.0% to 102.0% | pass |
+| Sediment shed to the west, as a share of all of it (the range is the same both ways) | 49.7% | 40.0% to 60.0% | pass |
+| Width of the range against its width at the start | 1.21× | at most 1.60× | pass |
+| Mean height of the lowlands | 300 m | 100 m to 700 m | pass |
+| Share of the worn rock that reached the sea | 70.8% | at least 30.0% | pass |
+| Crust left under the crest | 45 km | 40 km to 65 km | pass |
+| Valleys cut into the range | not measurable | A cell has one height; there are no rivers, so no valleys or relief inside the range | not modelled |
+
+### D: levels
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor under a continent: crest height | 944 at level 8, 833 at level 7 (12% apart) | within 15% | pass |
+| Sea floor under a continent: thickest crust | 41 at level 8, 40 at level 7 (2% apart) | within 15% | pass |
+| An old range wears down: share of height left | 0.35 at level 8, 0.26 at level 7 (28% apart) | within 15% | fail |
+| An old range wears down: width against the start | 1.21 at level 8, 1.14 at level 7 (6% apart) | within 15% | pass |
+
+## E checkpoint: elastic plate bending
+
+Same C+D source plus packed distance-to-trench and age-dependent elastic flexure; arcs still use the previous stress-driven feed. The level6 uniform transport invariant remains nonnegative and conservative (maximum relative inventory error6.53e-9, uniform variation2.12e-5). Andes4/9 in160.68s; Marianas6/3 in153.55s,343physical steps each. Trench depths920m/1470m miss the unchanged1500–5000m target. Andes still shows ownership and arc-width regressions; this is not a completion claim. The separate F run replaces the arc feed.
+
+Evidence: `e-flexure-uniform-level-6.json`, `e-flexure-level-8.json`, `e-flexure-arc-level-8.json`; frozen source reconstructed from `harness-e-flexure.js.map` into `harness-e-probe.js` with only the documented profile-length correction and additional harness inspection.
+
+### E: andes
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The sea floor goes under, not the continent (share of what was swallowed) | 79.7% | 85.0% to 110.0% | fail |
+| A trench runs along the boundary, deeper than the floor beside it | 920 m | 1,500 m to 5,000 m | fail |
+| A narrow shelf off the coast, as on an active margin | 0 km | 5 km to 120 km | fail |
+| Height of the range (averaged along it) | 1,570 m | 3,000 m to 5,500 m | fail |
+| Width of the range above 1,500 m | 110 km | 150 km to 700 km | fail |
+| Crest stands this far inland of the boundary | 408 km | 100 km to 500 km | pass |
+| Thickest crust under the range | 43 km | 50 km to 75 km | fail |
+| Volcanoes sit this far inland of the boundary | 479 km | 100 km to 400 km | fail |
+| The volcanic line is this wide | 838 km | at most 250 km | fail |
+| Sediment scraped off at the edge is thicker than what arrives by | 4.12× | at least 3.00× | pass |
+| The interior, 1,500 km and more inland, stays low | 290 m | at most 800 m | pass |
+| Area of continent kept | 95.9% | 97.0% to 108.0% | fail |
+| Continental crust kept | 98.5% | 98.0% to 106.0% | pass |
+
+### E: island-arc
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The older plate is the one that goes under (share of what was swallowed) | 95.2% | 85.0% to 110.0% | pass |
+| A trench runs along the boundary, deeper than the floor beside it | 1,470 m | 1,500 m to 5,000 m | fail |
+| Volcanoes sit this far behind the boundary | 171 km | 100 km to 350 km | pass |
+| The volcanic line is this wide | 243 km | at most 250 km | pass |
+| Separate islands along 4,000 km of the arc | 7 | at least 3 | pass |
+| Share of the arc that stands above the sea | 18.1% | 3.0% to 60.0% | pass |
+| Volcanic rock on the rest of the upper plate (mean thickness) | 350 m | at most 50 m | fail |
+| A back-arc basin opens: youngest floor behind the arc | 70 Myr | at most 20 Myr | fail |
+| No continent appears | 0.0% | at most 0.1% | pass |
+
+## Rejected F execution: storage-binding overflow
+
+The first F attempt is **invalid evidence**, including its superficially passing uniform conservation result. Extension added plate-motion reads to the aging pass, which already used six state buffers, the plume buffer and counters. WebGPU rejected its nine bindings against the device limit of eight; the age pass did not execute, plate census fell to zero, and unchanged columns could falsely appear conserved. These files are retained as `f-invalid-bindings-level-8.json` and `f-invalid-bindings-uniform-level-6.json`, and excluded from physical comparisons.
+
+The correction combines the existing small plate and plume records into one buffer with disjoint CPU views. No extra storage or pass is needed. The task harness now traps uncaptured validation errors and checks compiled storage-binding counts. The conservation diagnostic additionally requires two live plates and, for rigid rotation, the expected ten-million-year increase in material age. Corrected F and ownership runs are pending.
+
+## D follow-up: average channel incision over cell area
+
+A physically distinct candidate keeps channel-bed incision proportional to area^0.5 × slope and multiplies it by the channel's fraction of cell area. Width is0.01√A km; channel-bed erodibility is1/Myr at the usual control value. These are model calibration parameters, not a target-height rule. The candidate remains separate from the main implementation pending other feature checks. Width/area scaling is motivated by [Turowski2023](https://doi.org/10.1029/2023GL105344); cell-mean averaging and resolution dependence are discussed by [Kargère et al.2025](https://esurf.copernicus.org/articles/13/403/2025/index.html).
+
+For the initial erosion fixture, normalized first-Myr worn volume at levels7/8/9 is0.000686943/0.000686846/0.000686866, a0.014% spread. The original cell-wide law gives0.00148813/0.00109937/0.000791862. Total rock remains conserved to8e-9 relative in the river-only test. River-only divide-height convergence is still slow; the coupled crust-spreading run is the physical feature test below.
+
+Coupled level8 erosion now passes7/0/1; its height and width agree with level7 within4% and1%. Andes height still differs32%, so this is not completion of the level-agreement gate. Runs took193.83s and179.81s respectively; brief separate level6 GPU smoke tests overlapped this diagnostic session, so these durations are not isolated frame benchmarks. Evidence: `rivers-width-1-check.json`, `d-width-level-8.json`, frozen `harness-d-width-queue.js`.
+
+### D channel-width candidate: erosion
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Height left after 60 million years | 42.9% | 35.0% to 85.0% | pass |
+| Rock kept: crust and sediment together | 100.0% | 98.0% to 102.0% | pass |
+| Sediment shed to the west, as a share of all of it (the range is the same both ways) | 43.1% | 40.0% to 60.0% | pass |
+| Width of the range against its width at the start | 1.57× | at most 1.60× | pass |
+| Mean height of the lowlands | 180 m | 100 m to 700 m | pass |
+| Share of the worn rock that reached the sea | 98.3% | at least 30.0% | pass |
+| Crust left under the crest | 48 km | 40 km to 65 km | pass |
+| Valleys cut into the range | not measurable | A cell has one height; there are no rivers, so no valleys or relief inside the range | not modelled |
+
+### D channel-width candidate: levels
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor under a continent: crest height | 1,111 at level 8, 803 at level 7 (32% apart) | within 15% | fail |
+| Sea floor under a continent: thickest crust | 42 at level 8, 40 at level 7 (6% apart) | within 15% | pass |
+| An old range wears down: share of height left | 0.43 at level 8, 0.41 at level 7 (4% apart) | within 15% | pass |
+| An old range wears down: width against the start | 1.57 at level 8, 1.57 at level 7 (0% apart) | within 15% | pass |
+
+Corrected F and origin smoke runs compile with8storage bindings in both movement and aging, retain2active plates, and age the rigidly rotating columns by10Myr (maximum age error7.63e-5Myr). All inventory errors are≤1.28e-8; the origin converging case is≤2.10e-9. The first smoke report's `uniformError` is conservatively bounded by both material variation and age error due to a diagnostic aggregation mistake; the next diagnostic version separates them. This does not affect inventory values or physical code. Evidence: `f-fixed-uniform-level-6.json`, `origin-fixed-uniform-level-6.json`, `origin-fixed-converging-level-6.json`.
+
+## D slope calibration and warmed CPU cost
+
+Changing only `shelfWidthKm` from300to150 in the original D bundle increases the sediment resting slope from0.86° to1.71°. This is a transport parameter, not a prescribed shelf height. The calibration is within observed continental-margin slopes ([295-segment study](https://doi.org/10.1111/bre.12863)); no scenario threshold was changed. The level8 margin improves from7/4/1to10/1/1 in385.72s, but its east shelf break remains840m deep. This parameter is still provisional and the missing shallow-water reworking is being tested separately.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Width of the shelf | 154 km and 198 km | 30 km to 400 km each | pass |
+| Depth of the water at the shelf break | 210 m and 840 m | 60 m to 250 m each | fail |
+| Tilt of the shelf | 0.1° and 0.2° | 0.0° to 0.5° each | pass |
+| Tilt of the slope, from the break down to 3,000 m | 1.7° and 1.3° | 1.0° to 10.0° each | pass |
+| Sediment under the margin, thickest | 7,010 m and 5,400 m | at least 2,000 m each | pass |
+| Share of the rock worn off the continent that rests on its margins | 98.2% | at least 50.0% | pass |
+| Rock kept: crust and sediment together | 100.0% | 98.0% to 102.0% | pass |
+| A rise: sediment at the foot of the slope against the open floor | 4.34× and 4.37× | at least 2.00× each | pass |
+| The rock under the pile sinks beneath its weight (share of the pile's thickness) | 48.3% | 30.0% to 80.0% | pass |
+| The shore has stayed near where it was | 22 km and 82 km away | at most 200 km each | pass |
+| A quiet margin: volcanic rock made, thickest | 0 m | at most 50 m | pass |
+| Shelves drowned and laid bare as the sea rises and falls | not measurable | Sea level here never changes; on Earth it stood 100 to 120 m lower in the last ice age and most shelves were dry land | not modelled |
+
+Clean level9 warmed river benchmark: four consecutive1-Myr intervals, each requested as0.1-Myr frames and awaited through the GPU queue. First interval includes drainage construction; next three reuse arrays. Same SwiftShader adapter, original D physics; no concurrent scenario or CPU diagnostic jobs. `readback` includes the final pending GPU work and is not a pure transfer measurement.
+
+| Interval | Full wall ms | Physical steps | Exchanges | Readback ms | Routing ms | Total CPU ms | Fixed array bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 (cold) | 25035.600 | 20 | 180 | 506.400 | 44.500 | 252.900 | 98725998 |
+| 2 | 35701.700 | 20 | 180 | 606.200 | 49.200 | 136.500 | 98725998 |
+| 3 | 35946.500 | 20 | 180 | 613.200 | 54.100 | 131.000 | 98725998 |
+| 4 | 35402.700 | 20 | 180 | 616.500 | 37.900 | 96.900 | 98725998 |
+
+Warm means: 121.467ms CPU, 47.067ms routing, 611.967ms readback-plus-pending-GPU, 3568.363ms per requested0.1-Myr frame, 0.028024Myr/s. This is measured software-adapter cost, not a hardware real-time claim. Evidence: `d-slope-150-level-8.json`, `d-warm-level-9.json`.
+
+
+## Material-origin comparison and boundary-tag diagnosis
+
+The material-origin experiment preserves continental provenance below the buoyancy threshold, then transfers ownership when that material becomes continental. Compared with corrected F, Andes improves from 3/10 to 6/7: continent area rises from 95.8% to 97.7%, continental crust from 97.7% to 98.2%, and expected ocean-floor consumption from 76.7% to 82.8%. The latter still fails. Its 311.59 s duration overlaps another correctness run and is not a performance sample.
+
+Direct probes find rift cause 5 at 75–600 km inland, with high compressive stress (0.71–0.78) and rift distances of 718–754 km. Extension settled after trench propagation and unconditionally replaced a nearer compressive boundary with any reachable rift. A separate comparison now selects the nearer boundary influence, retaining all original targets. This is a diagnosed implementation error, not justification for a new target.
+
+Evidence: `origin-andes-level-8.json`, frozen `harness-origin-fixed-v4.js`; all checks follow.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The sea floor goes under, not the continent (share of what was swallowed) | 82.8% | 85.0% to 110.0% | fail |
+| A trench runs along the boundary, deeper than the floor beside it | 1,460 m | 1,500 m to 5,000 m | fail |
+| A narrow shelf off the coast, as on an active margin | 0 km | 5 km to 120 km | fail |
+| Height of the range (averaged along it) | 1,210 m | 3,000 m to 5,500 m | fail |
+| Width of the range above 1,500 m | 0 km | 150 km to 700 km | fail |
+| Crest stands this far inland of the boundary | 210 km | 100 km to 500 km | pass |
+| Thickest crust under the range | 43 km | 50 km to 75 km | fail |
+| Volcanoes sit this far inland of the boundary | -46 km | 100 km to 400 km | fail |
+| The volcanic line is this wide | 132 km | at most 250 km | pass |
+| Sediment scraped off at the edge is thicker than what arrives by | 4.50× | at least 3.00× | pass |
+| The interior, 1,500 km and more inland, stays low | 270 m | at most 800 m | pass |
+| Area of continent kept | 97.7% | 97.0% to 108.0% | pass |
+| Continental crust kept | 98.2% | 98.0% to 106.0% | pass |
+
+
+## Nearest-boundary correction
+
+Selecting the nearer compressive or extensional boundary fixes the diagnosed rift-tag overwrite. Andes improves from 6/7 to 8/5: arc centre −46 → 139 km inland, range width 0 → 176 km, height 1,210 → 2,710 m, and crust retained 98.2% → 99.0%. All six prior passes remain passing. Direct probes now carry subduction cause 2 at 75–600 km inland, with increasing trench distance and nonzero boundary supply. Height, root, shelf and consumption still fail; no check is relaxed. This correction is kept in source.
+
+Evidence: `origin-nearest-level-8.json`, frozen `harness-origin-nearest.js`; 302.71 s with another correctness run active.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The sea floor goes under, not the continent (share of what was swallowed) | 82.5% | 85.0% to 110.0% | fail |
+| A trench runs along the boundary, deeper than the floor beside it | 1,390 m | 1,500 m to 5,000 m | fail |
+| A narrow shelf off the coast, as on an active margin | 0 km | 5 km to 120 km | fail |
+| Height of the range (averaged along it) | 2,710 m | 3,000 m to 5,500 m | fail |
+| Width of the range above 1,500 m | 176 km | 150 km to 700 km | pass |
+| Crest stands this far inland of the boundary | 165 km | 100 km to 500 km | pass |
+| Thickest crust under the range | 44 km | 50 km to 75 km | fail |
+| Volcanoes sit this far inland of the boundary | 139 km | 100 km to 400 km | pass |
+| The volcanic line is this wide | 243 km | at most 250 km | pass |
+| Sediment scraped off at the edge is thicker than what arrives by | 4.83× | at least 3.00× | pass |
+| The interior, 1,500 km and more inland, stays low | 290 m | at most 800 m | pass |
+| Area of continent kept | 97.5% | 97.0% to 108.0% | pass |
+| Continental crust kept | 99.0% | 98.0% to 106.0% | pass |
+
+Channel-width averaging is now selected for the working river implementation from the isolated erosion and volume-scaling results above. Its combined effect with corrected boundary ownership is being checked separately. A subsequent parameter-only comparison uses `mountainRate: 0.15`, raising the maximum shortening speed at subduction stress 0.7 from 1.7 to 5.1 mm/yr. This is motivated by reconstructed [Central Andean shortening rates](https://doi.org/10.1016/j.tecto.2004.12.013); the default remains 0.05 until all physical checks are assessed.
+
+
+## Shared slab geometry: isolated trench-load comparison
+
+The elastic model applies the vertical buoyant load of a slab with thickness from thermal age. Its loaded length now reaches the arc’s 100-km vertical depth: 100/sin(35°) = 174.345 km. This explicitly approximates transmission of the body load to an elastic plate; it does not solve mantle support, plastic bending, or the downdip force balance. Slab buoyancy scales with density contrast, gravity, thickness and length ([force formulation](https://pmc.ncbi.nlm.nih.gov/articles/PMC10290141/)); projection into a downdip force is a different calculation ([Sekiguchi](https://www.jstage.jst.go.jp/article/jpe1952/33/4/33_4_369/_pdf)).
+
+Against otherwise identical corrected F, Marianas trench depth increases from 1,490 m to 2,750 m, preserving every other pass. Result: 8 pass, 1 fail, with the remaining back-arc failure expressly deferred. The shared depth and dip are now used by both flexure and arc supply in source. Evidence: `f-slab-length-level-8.json`, `harness-f-slab-length.js`; duration 317.43 s with a second correctness run active.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The older plate is the one that goes under (share of what was swallowed) | 97.0% | 85.0% to 110.0% | pass |
+| A trench runs along the boundary, deeper than the floor beside it | 2,750 m | 1,500 m to 5,000 m | pass |
+| Volcanoes sit this far behind the boundary | 189 km | 100 km to 350 km | pass |
+| The volcanic line is this wide | 243 km | at most 250 km | pass |
+| Separate islands along 4,000 km of the arc | 5 | at least 3 | pass |
+| Share of the arc that stands above the sea | 45.6% | 3.0% to 60.0% | pass |
+| Volcanic rock on the rest of the upper plate (mean thickness) | 0 m | at most 50 m | pass |
+| A back-arc basin opens: youngest floor behind the arc | 70 Myr | at most 20 Myr | fail |
+| No continent appears | 0.0% | at most 0.1% | pass |
+
+The fresh uniform diagnostic separates numerical column variation from age error: corrected F has 2.048e-5 relative column variation, 7.629e-5 Myr age error, two live plates and maximum inventory error 1.272e-8. Evidence: `f-fixed-v2-uniform-level-6.json`.
+
+
+## Corrected F targeted checkpoint
+
+The six-scenario run with the valid eight-binding layout finishes at **34 pass, 22 fail, 1 not modelled**, summing 1884.30 s. Independent correctness comparisons overlap parts of this run, so these durations are not an isolated performance claim. No GPU validation errors were recorded. Evidence: `f-fixed-level-8.json`, `harness-f-fixed-v2.js` SHA-256 `6e168763b3152e126833806e5c67b4b4c0fdf8edcb7d272eae5b4811c3eca7b3`.
+
+This is the original F physics before the separately measured origin, nearest-boundary, channel-width and slab-length corrections. It improves the arc supply and rift shelves but regresses old-floor age, continent area and sediment in the rift. Hotspot peak/continuity and accretion remain unresolved. It is not the delivery head.
+
+### F: andes
+
+268.27 s; 649 physical steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The sea floor goes under, not the continent (share of what was swallowed) | 76.7% | 85.0% to 110.0% | fail |
+| A trench runs along the boundary, deeper than the floor beside it | 980 m | 1,500 m to 5,000 m | fail |
+| A narrow shelf off the coast, as on an active margin | 0 km | 5 km to 120 km | fail |
+| Height of the range (averaged along it) | 1,240 m | 3,000 m to 5,500 m | fail |
+| Width of the range above 1,500 m | 0 km | 150 km to 700 km | fail |
+| Crest stands this far inland of the boundary | 121 km | 100 km to 500 km | pass |
+| Thickest crust under the range | 43 km | 50 km to 75 km | fail |
+| Volcanoes sit this far inland of the boundary | none | 100 km to 400 km | fail |
+| The volcanic line is this wide | none | at most 250 km | fail |
+| Sediment scraped off at the edge is thicker than what arrives by | 3.12× | at least 3.00× | pass |
+| The interior, 1,500 km and more inland, stays low | 270 m | at most 800 m | pass |
+| Area of continent kept | 95.8% | 97.0% to 108.0% | fail |
+| Continental crust kept | 97.7% | 98.0% to 106.0% | fail |
+
+### F: island-arc
+
+284.85 s; 649 physical steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The older plate is the one that goes under (share of what was swallowed) | 97.0% | 85.0% to 110.0% | pass |
+| A trench runs along the boundary, deeper than the floor beside it | 1,490 m | 1,500 m to 5,000 m | fail |
+| Volcanoes sit this far behind the boundary | 189 km | 100 km to 350 km | pass |
+| The volcanic line is this wide | 243 km | at most 250 km | pass |
+| Separate islands along 4,000 km of the arc | 5 | at least 3 | pass |
+| Share of the arc that stands above the sea | 45.6% | 3.0% to 60.0% | pass |
+| Volcanic rock on the rest of the upper plate (mean thickness) | 0 m | at most 50 m | pass |
+| A back-arc basin opens: youngest floor behind the arc | 70 Myr | at most 20 Myr | fail |
+| No continent appears | 0.0% | at most 0.1% | pass |
+
+### F: collision
+
+360.52 s; 649 physical steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Sea floor left between the continents | 0 km | at most 44 km | pass |
+| Joins between the two plates across the belt | 1 | 1 to 1 | pass |
+| Continental crust kept, whole planet | 96.4% | 97.0% to 103.0% | fail |
+| Crust kept on the line across the bench | 96.9% | 92.0% to 108.0% | pass |
+| Height of the belt (averaged along it) | 5,660 m | 4,000 m to 6,000 m | pass |
+| Highest single point | 5,680 m | at most 9,000 m | pass |
+| Width of the belt above 2,000 m | 860 km | 300 km to 1500 km | pass |
+| Thickest crust under the belt | 72 km | 55 km to 80 km | pass |
+| The interiors, 1,500 km and more from the join, stay low | 80 m | at most 800 m | pass |
+| The plates slow once the continents meet (closing speed against the start) | 11.1% | at most 60.0% | pass |
+| Sediment shed from the belt, thickest pile | 1,880 m | at least 1,000 m | pass |
+
+### F: rift
+
+395.87 s; 813 physical steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Width of the new ocean | 1919 km | 1700 km to 2300 km | pass |
+| The ridge is this far from half way | 8 km | at most 200 km | pass |
+| Oldest floor in the new ocean | 550 Myr | 40 Myr to 53 Myr | fail |
+| Area of continent kept | 104.5% | 97.0% to 103.0% | fail |
+| No mountains on either new coast (highest ground within 500 km) | 80 m and 70 m | at most 1,500 m each | pass |
+| Shelf: sea shallower than 200 m off each coast | 66 km and 66 km | 30 km to 400 km each | pass |
+| Slope: from the shelf edge down to 3,000 m | 221 km and 198 km | 15 km to 200 km each | fail |
+| Stretched crust, thinner than 30 km, under each margin | 198 km and 243 km | 50 km to 400 km each | pass |
+| Sediment piled against each margin, thickest | 410 m and 610 m | at least 500 m each | fail |
+
+### F: hotspot
+
+313.35 s; 649 physical steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Length of the track against how far the plate travelled | 103.2% | 80.0% to 115.0% | pass |
+| Separate volcanoes along the track | 5 | at least 5 | pass |
+| Longest unbroken stretch of volcano | 507 km | at most 400 km | fail |
+| Width of the track | 198 km | at most 300 km | pass |
+| Eruptions reach no farther from the plume than | 348 km | at most 400 km | pass |
+| Height of the island over the plume | -470 m | 500 m to 4,500 m | fail |
+| The old end of the chain is lower: pile there against the young end | 55.5% | at most 80.0% | pass |
+| No island is left more than 1,500 km down the track | 0 km | at most 0 km | pass |
+| A flood of lava where the plume first arrived | not measurable | Plumes here have no beginning: no plume head, so no plateau at the old end of a track | not modelled |
+
+### F: accretion
+
+261.45 s; 405 physical steps.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Island rock that ends up on the continent's plate, as volcanic rock or new crust | -15.5% | 50.0% to 110.0% | fail |
+| Island rock still riding the sinking plate | 0.1% | at most 10.0% | pass |
+| The continent's plate has grown seaward by | 77 km | 50 km to 400 km | pass |
+| The sea floor behind carries on going under (share of what was swallowed) | 71.0% | 85.0% to 110.0% | fail |
+| The continent loses no crust of its own | 99.2% | at least 98.0% | pass |
+| In time the welded islands count as continent (crust under them) | 7 km | at least 15 km | fail |
+
+Follow-up conservation inspection found that existing volcanic weathering removed lava without transferring it into sediment. A separate candidate transfers exactly the weathered amount into the loose column, for river and marine transport. This is not yet selected. Rift thermal age is also tested separately: continental material thinned through breakup should start cooling as newly exposed oceanic lithosphere, retaining all rock. Both candidates preserve the original checks.
+
+
+## Rejected shortening calibration and global diagnostic
+
+Channel-width averaging with the nearer-boundary correction preserves all eight Andes passes, at 2,750 m height and 43 km maximum root. Raising only `mountainRate` to 0.15 reaches 3,320 m, but root remains 47 km and previous passes regress: arc width 265 km, sediment wedge 2.43×, continent area 95.7%. Ocean consumption falls to 78.4%. The calibration is rejected; default remains 0.05. Evidence: `nearest-width-level-8.json`, `nearest-width-shortening-15-level-8.json`.
+
+A coarse level-7 whole-planet diagnostic of the combined selected physics gives 5/7. This is not the required final level-8 suite. Evidence: `progress-planet-level-7.json`, frozen `harness-progress-planet.js`. Its high sediment pile motivated the isolated basin-overflow reproduction below.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| Land | 19.8% | 25.0% to 35.0% | fail |
+| Continental crust, drowned or dry | 27.2% | 33.0% to 45.0% | fail |
+| Two levels: the commonest heights between them are this rare against the two peaks | 7.2% | at most 50.0% | pass |
+| Mean height of the land | 740 m | 600 m to 1,000 m | pass |
+| Land above 3,000 m | 5.4% | 0.5% to 5.0% | fail |
+| Highest point | 13,210 m | 6,000 m to 9,500 m | fail |
+| Mean depth of the sea | 4,940 m | 3,300 m to 4,100 m | fail |
+| Sea shallower than 200 m | 2.7% | 4.0% to 12.0% | fail |
+| Continental crust that lies under the sea: the margins | 27.5% | 15.0% to 35.0% | pass |
+| Rock kept: crust and sediment together | 96.4% | 95.0% to 105.0% | pass |
+| Plates | 11 | 6 to 20 | pass |
+| Median plate speed | 1.9 cm/yr | 2.0 cm/yr to 8.0 cm/yr | fail |
+
+## D correction: sediment spills across a filled outlet’s rim
+
+The old marine routing deposited all excess in one cell when no immediately adjacent water remained. A flat 650-m continent draining into a one-cell pond then built a 26.1-km spike at level 5, 104.7 km at level 6 and 400.1 km at level 7. Those increasing spikes are a routing defect.
+
+A priority fill now raises the temporary sediment surface to its lowest spill rim, then sends excess downhill. It modifies sediment only and settles each basin once; no target height or per-cell removal limit is introduced. The same synthetic cases retain a maximum of 650.000015 m at levels 5–9. Three regression tests cover the closed pond at two levels and exact spill-volume accounting into an open outlet; all six docs tests pass. Evidence: `spill-before-check.json`, `spill-after-check.json`, `spill-large-check.json` and their scripts.
+
+| Level | Maximum m | Relative mass error | Fixed scratch-array bytes | CPU solve ms |
+|---|---:|---:|---:|---:|
+| 5 | 650.000015 | 6.26e-10 | 444802 | not timed |
+| 6 | 650.000015 | 2.97e-10 | 1757826 | not timed |
+| 7 | 650.000015 | 2.28e-09 | 6988930 | not timed |
+| 8 | 650.000015 | 9.74e-09 | 27871362 | 124.92225099999999 |
+| 9 | 650.000015 | 1.43e-08 | 111317122 | 408.685293 |
+
+The level-9 CPU solve is 408.685 ms in this whole-planet closed-basin stress case; browser correctness jobs were active, so it is not an isolated steady-state benchmark. Fixed arrays grow from 98,725,998 to 111,317,122 bytes at level 9; no GPU buffer or pass is added. Final warmed timing and global scenario preservation remain required.
+
+## F correction: cooling starts at continental breakup
+
+The rift’s 550-Myr ocean was carrying its former continental thermal age. The corrected transition starts ocean cooling when stretching makes a continental column oceanic, retaining its rock. Representative continental arrivals are included, so their old age cannot leak into newly oceanic cells. The correction fixes oldest floor to 40 Myr and preserves all five previous rift passes: result 6/3. Continent area 104.5%, west slope 221 km and west sediment 410 m still fail. Evidence: `f-thermal-level-8.json`, `harness-f-thermal.js`. The transition is selected in source.
+
+## Hotspot supply comparisons
+
+Increasing only plume supply from 1 to 1.5 leaves 6/2/1: the island rises from −470 m to 120 m but the longest continuous stretch stays 507 km. Supply 2 yields 7/1/1, with a 580-m island and a longer 573-km continuous stretch. Defaults remain unchanged while transport accuracy and conservative volcanic weathering are isolated. Evidence: `f-plume-15-level-8.json`, `f-plume-20-level-8.json`.
+
+At supply 1 the retained volcanic-plus-sediment volume averages 0.02912 km³/yr over the 40-Myr fixture; it is not gross magma supply because the existing weathering rule discards exposed rock. For context, [Hawaiian volume reconstructions](https://pubs.usgs.gov/publication/70030338) give long-chain rates of about 0.010–0.017 km³/yr and substantially higher young-island rates. These contextualize supply, without establishing a universal rate or relaxing the feature checks.
+
+
+## Ownership correction: keep existing continental provenance
+
+The mixed-edge representative can change ownership without docking. Previously an existing continental column then adopted that representative’s plate, losing its actual source. Movement now preserves the old home for existing continent, uses the dominant donor for new continental arrivals, and changes home only when docking explicitly transfers it. The independent nearest-boundary/channel-width Andes comparison improves 8/5 to 10/3 with all eight prior passes retained. Evidence: `own-home-level-8.json`, `harness-own-home.js`; no shortening-rate change. Joint preservation tests are still running.
+
+| Check | Measured | Target | Result |
+|---|---|---|---|
+| The sea floor goes under, not the continent (share of what was swallowed) | 89.3% | 85.0% to 110.0% | pass |
+| A trench runs along the boundary, deeper than the floor beside it | 1,750 m | 1,500 m to 5,000 m | pass |
+| A narrow shelf off the coast, as on an active margin | 0 km | 5 km to 120 km | fail |
+| Height of the range (averaged along it) | 2,460 m | 3,000 m to 5,500 m | fail |
+| Width of the range above 1,500 m | 176 km | 150 km to 700 km | pass |
+| Crest stands this far inland of the boundary | 165 km | 100 km to 500 km | pass |
+| Thickest crust under the range | 40 km | 50 km to 75 km | fail |
+| Volcanoes sit this far inland of the boundary | 144 km | 100 km to 400 km | pass |
+| The volcanic line is this wide | 243 km | at most 250 km | pass |
+| Sediment scraped off at the edge is thicker than what arrives by | 3.35× | at least 3.00× | pass |
+| The interior, 1,500 km and more inland, stays low | 230 m | at most 800 m | pass |
+| Area of continent kept | 100.0% | 97.0% to 108.0% | pass |
+| Continental crust kept | 98.5% | 98.0% to 106.0% | pass |
+
+## Combined preservation checkpoint before spill, thermal-age and home corrections
+
+Frozen `harness-progress-planet.js` combines channel-width averaging, material origin, nearer boundary selection and the shared slab geometry. Collision passes all eleven checks: 97.2% continental crust retained, 5,590-m mean belt, 882-km width, 72-km root, and 1,120-m shed-sediment pile. Transform regresses to 5/2/1: 3,010-m maximum near the fault (limit 1,200 m) and 52-km departure from its line (one-cell limit 44 km). Slip, area, crust retention, no sea and no volcanism pass. These regressions remain open; the independent home-preservation candidate is under test. Evidence: `progress-preserve-level-8.json` (erosion still running when this checkpoint was recorded). Overlapping correctness runs are not performance measurements.
+
+## Volcanic weathering invariant and reconstruction experiment
+
+A stationary level-6 ocean covered by 6,000 m of volcanic rock, no magma supply or transport, and five Myr of weathering loses 13.0000% of its total volcanic-plus-sediment column under the old rule. Transferring the weathered amount to loose sediment reduces relative mass error to 2.5022e-7; two live plates and aging to 85 Myr verify shader execution. Evidence: `weathering-before-level-6.json`, `weathering-after-level-6.json`. The candidate’s hotspot and accretion comparisons remain pending; it is not selected yet.
+
+A five-cell quartic volcanic reconstruction improves the level-8 rotating Gaussian’s 40-Myr peak retention from 29.5% to 37.98%; nonnegative columns, relative volume error 9.26e-9 and the uniform-column check pass. Its centroid error is 49.30 km and width grows from 55.00 to 94.98 km. This still represents substantial numerical spreading. The hotspot comparison and isolated cost remain pending, so the wider stencil is not selected. Evidence: `long-stencil-peak-level-8.json`, `long-stencil-uniform-level-6.json`.

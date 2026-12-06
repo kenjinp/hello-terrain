@@ -21,6 +21,7 @@ import {
   FORCE_SCALE,
   OROGENY_STRESS,
   PLATE_SIM_MAX_RATE,
+  PLANET_RADIUS_KM,
   SEA_LEVEL_CRUST,
   TYPICAL_CLOSING,
 } from "../constants";
@@ -32,6 +33,7 @@ import {
   packPush,
   turnBack,
 } from "../crust";
+import { boundaryTag } from "../tags";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 import { addTorque } from "./plateForces";
@@ -96,10 +98,15 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     );
     arrival.tag.assign(
       vec4(
-        select(
-          upperContinent,
-          select(lowerContinent, float(CAUSE_COLLISION + 0.5), float(CAUSE_UNDER_CONTINENT + 0.5)),
-          float(CAUSE_UNDER_SEA_FLOOR + 0.5),
+        boundaryTag(
+          select(
+            upperContinent,
+            select(lowerContinent, float(CAUSE_COLLISION), float(CAUSE_UNDER_CONTINENT)),
+            float(CAUSE_UNDER_SEA_FLOOR),
+          ),
+          float(1),
+          float(0),
+          max(closing, 0).mul(PLANET_RADIUS_KM),
         ),
         packPush(pushFrom),
         arrival.tag.w,

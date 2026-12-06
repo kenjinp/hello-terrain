@@ -1,5 +1,7 @@
+import { riftThermalAge } from "../behaviours/riftHeating";
+import { materialHeat, materialPlate, materialWord } from "../material";
 import { hexCenter } from "@hello-terrain/hex/tsl";
-import { If, floor, int } from "three/tsl";
+import { If, atomicMax, ceil, float, int, max, select, uint } from "three/tsl";
 import { findArrivals } from "../behaviours/arrivals";
 import { dock } from "../behaviours/docking";
 import { fillGap } from "../behaviours/spreading";
@@ -13,7 +15,13 @@ import {
   settledTag,
   turnBack,
 } from "../crust";
-import { COUNTER_CRUST_MOVED, COUNTER_CRUST_SETTLED } from "../constants";
+import {
+  COUNTER_CRUST_MOVED,
+  COUNTER_CRUST_SETTLED,
+  COUNTER_MAX_CRUST,
+  MAX_CRUST_SCALE,
+} from "../constants";
+import { tagCause, tagFresh } from "../tags";
 import type { World } from "../world";
 import { countCrust, rockOf } from "../behaviours/plateForces";
 
@@ -44,11 +52,12 @@ export function createMoveCrust(world: World) {
       });
       const arrival = findArrivals(world, slot, cell, center, home);
 
+      const adopted = float(0).toVar();
       If(arrival.found.greaterThan(0.5), () => {
         If(arrival.under.greaterThan(0.5), () => {
           subduct(world, center, arrival);
         });
-        dock(world, center, arrival);
+        adopted.assign(dock(world, center, arrival));
         world.rest.write[1].element(slot).assign(arrival.rest);
         world.crust.write[1].element(slot).assign(arrival.crust);
         world.tag.write[1].element(slot).assign(arrival.tag);
@@ -58,31 +67,42 @@ export function createMoveCrust(world: World) {
       const rest = world.rest.write[1].element(slot);
       const crust = world.crust.write[1].element(slot);
       const tag = world.tag.write[1].element(slot);
-      const cause = floor(tag.x);
-      const sinking = tag.x
-        .fract()
-        .greaterThan(0.25)
-        .and(cause.equal(CAUSE_UNDER_CONTINENT).or(cause.equal(CAUSE_UNDER_SEA_FLOOR)));
+      const cause = tagCause(tag.x);
+      const sinking = tagFresh(tag.x).and(
+        cause.equal(CAUSE_UNDER_CONTINENT).or(cause.equal(CAUSE_UNDER_SEA_FLOOR)),
+      );
       const transported = transportCrust(world, slot, cell, center, rest.w, sinking);
       const rock = transported.rock;
+      const previous = world.crust.read[0].element(slot).toVar();
+      const ownContinent = isContinent(previous).and(materialPlate(previous.z).equal(home)).toVar();
+      // Ownership may select another representative at a mixed edge. Keep
+      // the existing continent with its original plate unless docking has
+      // explicitly transferred it to the receiving plate.
+      const origin = select(
+        adopted.greaterThan(0.5),
+        rest.w,
+        select(ownContinent, home, materialPlate(transported.continentalCrust.z)),
+      ).toVar();
       // A cell filled by arriving continental material must travel with
       // that material's plate. Letting it keep the ocean plate's identity
       // invents a second continent at the trench and locks the boundary.
-      If(
-        isContinent(world.crust.read[0].element(slot))
-          .not()
-          .and(isContinent(rock))
-          .and(transported.continentalRest.w.notEqual(rest.w)),
-        () => {
-          rest.w.assign(transported.continentalRest.w);
-          rest.xy.assign(packDirection(turnBack(world.plateRotation(rest.w), center)));
-          crust.assign(transported.continentalCrust);
-          tag.assign(settledTag(transported.continentalTag));
-        },
+      If(isContinent(rock).and(origin.greaterThan(0)).and(origin.notEqual(rest.w)), () => {
+        rest.w.assign(origin);
+        rest.xy.assign(packDirection(turnBack(world.plateRotation(rest.w), center)));
+        crust.assign(transported.continentalCrust);
+        tag.assign(settledTag(transported.continentalTag));
+      });
+      crust.z.assign(materialWord(origin, materialHeat(crust.z)));
+      crust.w.assign(
+        riftThermalAge(isContinent(previous).or(isContinent(crust)), rock.x, crust.w, tag),
       );
       crust.x.assign(rock.x);
       rest.z.assign(rock.y);
       tag.w.assign(rock.z);
+      atomicMax(
+        world.counters.node.element(uint(COUNTER_MAX_CRUST)),
+        uint(ceil(max(rock.x, 0).mul(MAX_CRUST_SCALE))),
+      );
       countCrust(world, rest.w, rockOf(crust, rest), COUNTER_CRUST_MOVED);
     })
     .setName(`plateSimMove${world.level}`);

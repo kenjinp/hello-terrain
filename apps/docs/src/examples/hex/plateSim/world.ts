@@ -8,6 +8,7 @@ import {
   PLANET_RADIUS_KM,
   COLLAPSE_SPREAD,
   COUNTERS_PER_PLATE,
+  COUNTER_MAX_CRUST,
   CREEP_SPREAD,
   EROSION_SPREAD,
   SEDIMENT_SPREAD,
@@ -26,7 +27,7 @@ import { DEFAULT_PARAMS } from "./types";
  * other (`[0]` is the settled state, `[1]` the state between the two passes):
  *
  * - `rest`:  (rest position on the plate, sediment, plate number + 1)
- * - `crust`: (continental crust, squeeze, heat, age)
+ * - `crust`: (continental crust, squeeze, packed origin + heat, age)
  * - `tag`:   (cause of the squeeze, direction it came from, volcanic rock)
  *
  * See `crust.ts` for what these mean and how height follows from them.
@@ -69,21 +70,22 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
 
   // Per plate: rotation quaternion, angular velocity, then the load it puts
   // on its collisions (see `plates/forces.ts`).
-  const plateData = new Float32Array(PLATE_SIM_MAX_PLATES * 12);
-  const plateAttribute = new StorageBufferAttribute(plateData, 4);
-  const plateInfo = storage(plateAttribute, "vec4", PLATE_SIM_MAX_PLATES * 3).toReadOnly();
+  // Plate motion and plume sources share one small read-only buffer. Aging
+  // needs both, beside six state buffers and the census; separate source
+  // buffers would exceed WebGPU's portable eight-storage-binding limit.
+  const sourceData = new Float32Array(PLATE_SIM_MAX_PLATES * 12 + PLATE_SIM_MAX_HOTSPOTS * 4);
+  const plateData = sourceData.subarray(0, PLATE_SIM_MAX_PLATES * 12);
+  const plateAttribute = new StorageBufferAttribute(sourceData, 4);
+  const plateInfo = storage(plateAttribute, "vec4", sourceData.length / 4).toReadOnly();
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
-  const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE);
+  const counterData = new Uint32Array(COUNTER_MAX_CRUST + 1);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
-  const counters = storage(
-    counterAttribute,
-    "uint",
-    PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE,
-  ).toAtomic();
+  const counters = storage(counterAttribute, "uint", counterData.length).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
-  const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
-  const hotspotAttribute = new StorageBufferAttribute(hotspotData, 4);
-  const hotspots = storage(hotspotAttribute, "vec4", PLATE_SIM_MAX_HOTSPOTS).toReadOnly();
+  const hotspotData = sourceData.subarray(PLATE_SIM_MAX_PLATES * 12);
+  const hotspots = {
+    element: (index: Node) => plateInfo.element(index.add(uint(PLATE_SIM_MAX_PLATES * 3))),
+  };
 
   // Depth gained per cell going out across the shelf: from the shelf top down
   // to the deep sea floor over the shelf's width.
@@ -138,11 +140,13 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     tag,
     plates: { data: plateData, attribute: plateAttribute },
     counters: { data: counterData, attribute: counterAttribute, node: counters },
-    hotspots: { data: hotspotData, attribute: hotspotAttribute, node: hotspots },
+    hotspots: { data: hotspotData, attribute: plateAttribute, node: hotspots },
 
     uniforms: {
       /** Length of the step being taken, in million years. */
       years: uniform(0),
+      /** Duration of one exchange substep, independent of physical aging. */
+      exchangeYears: uniform(0),
       mountainRate: uniform(DEFAULT_PARAMS.mountainRate),
       arcRate: uniform(DEFAULT_PARAMS.arcRate),
       erosionRate: uniform(DEFAULT_PARAMS.erosionRate),

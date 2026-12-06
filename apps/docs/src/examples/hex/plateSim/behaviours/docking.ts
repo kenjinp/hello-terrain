@@ -1,3 +1,4 @@
+import { materialHeat, materialWord } from "../material";
 import {
   If,
   atomicAdd,
@@ -14,6 +15,7 @@ import {
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_MAX_RATE } from "../constants";
 import { CAUSE_COLLISION, packPush, packRest, plateRank, turnBack } from "../crust";
+import { boundaryTag } from "../tags";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 
@@ -26,6 +28,7 @@ import { type Arrival, facingFrom } from "./arrivals";
  * bigger is judged locally, by counting each plate's land parcels in sight.
  */
 export function dock(world: World, center: Node, arrival: Arrival) {
+  const adopted = float(0).toVar();
   If(arrival.land.greaterThan(0.5), () => {
     const myPlate = arrival.rest.w;
     const otherPlate = float(0).toVar();
@@ -63,6 +66,7 @@ export function dock(world: World, center: Node, arrival: Arrival) {
           .and(outnumbered)
           .and(ridingOver.not()),
         () => {
+          adopted.assign(1);
           const otherRotation = world.plateRotation(otherPlate);
           // A real landmass arriving counts as a collision front (see
           // `plates/forces.ts`); an island or a sliver does not.
@@ -74,11 +78,12 @@ export function dock(world: World, center: Node, arrival: Arrival) {
           arrival.rest.assign(
             packRest(turnBack(otherRotation, arrival.at), arrival.rest.z, otherPlate),
           );
+          arrival.crust.z.assign(materialWord(otherPlate, materialHeat(arrival.crust.z)));
           // The join is squeezed like any other collision.
           arrival.crust.y.assign(max(arrival.crust.y, clamp(closing, 0, 1)));
           arrival.tag.assign(
             vec4(
-              CAUSE_COLLISION + 0.5,
+              boundaryTag(float(CAUSE_COLLISION), float(1), float(0), float(0)),
               packPush(turnBack(otherRotation, facing.div(max(length(facing), 1e-6)))),
               arrival.tag.w,
             ),
@@ -87,4 +92,5 @@ export function dock(world: World, center: Node, arrival: Arrival) {
       );
     });
   });
+  return adopted;
 }

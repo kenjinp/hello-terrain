@@ -16,6 +16,10 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * whole numbers of 1/`FORCE_SCALE`.
  */
 export const COUNTERS_PER_PLATE = 16;
+/** One shared reduction word after the per-plate counters; no extra binding. */
+export const COUNTER_MAX_CRUST = PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE;
+/** Round the maximum column upward for the exchange stability bound. */
+export const MAX_CRUST_SCALE = 1024;
 export const COUNTER_CRASHES = 0;
 export const COUNTER_AREA = 1;
 export const COUNTER_CONTINENT = 2;
@@ -76,10 +80,10 @@ export const VOLCANIC_HEAT_FADE_YEARS = 9;
  * they cover the same ground at every level of the grid (see
  * `sharePerSpread` in `world.ts`).
  *
- * - Bedrock erosion and sediment transport are for the erosion slider at
- *   its usual 0.004 and scale with it. Erosion smooths an upland over a
- *   few hundred km in a hundred million years; loose sediment travels
- *   several times as fast.
+ * - Marine sediment transport is for the erosion slider at its usual
+ *   0.004 and scales with it. EROSION_SPREAD retains the former erosion
+ *   control's reference value; rivers use its ratio to scale erodibility
+ *   instead of applying a land diffusion pass.
  * - Collapse is how readily thick crust spreads under its own weight, for
  *   crust standing a full unit (6.5 km) above the sea; it goes as the cube
  *   of the height, so low ground does not move and a high plateau flattens
@@ -99,6 +103,10 @@ export const WEDGE_SHARE = 0.5;
 export const FOLD_STRETCH = 5;
 /** The tallest pile of volcanic rock the sea floor carries: enough to reach the surface from the deeps. */
 export const SEAMOUNT_HEIGHT = 1.2;
+/** Shared idealised slab geometry for the loaded slab and dehydration melt. */
+export const SLAB_DIP_RADIANS = (35 * Math.PI) / 180;
+export const SLAB_DEPTH_KM = 100;
+export const SLAB_DEPTH_SPREAD_KM = 20;
 /** The tallest volcanic field a hotspot builds on a continent. */
 export const VOLCANIC_FIELD_HEIGHT = 0.3;
 

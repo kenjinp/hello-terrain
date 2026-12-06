@@ -1,14 +1,23 @@
 import { Vector3 } from "three/webgpu";
 import { pulseHotspots } from "./behaviours/hotspots";
-import { COUNTERS_PER_PLATE, PLANET_RADIUS_KM, PLATE_SIM_MAX_PLATES } from "./constants";
+import { exchangeSubsteps } from "./behaviours/exchange";
+import {
+  COUNTERS_PER_PLATE,
+  COUNTER_MAX_CRUST,
+  MAX_CRUST_SCALE,
+  PLANET_RADIUS_KM,
+  PLATE_SIM_MAX_PLATES,
+} from "./constants";
 import { layOutPlanet, layOutScenario } from "./initialState";
 import { describeTile, pickCell } from "./inspect";
 import { turnPlates, uploadPlates } from "./plates/motion";
 import { reorganisePlates } from "./plates/reorganise";
 import { mulberry32 } from "./random";
 import { createAgeCrust } from "./systems/ageCrust";
+import { createExchangeCrust } from "./systems/exchangeCrust";
 import { createMoveCrust } from "./systems/moveCrust";
 import { createProbe } from "./systems/probe";
+import { createRiverErosion } from "./systems/riverErosion";
 import { createSplitPlate } from "./systems/splitPlate";
 import {
   type Clock,
@@ -55,8 +64,9 @@ export type {
  *
  * - `world.ts` is the shared state: the grid, the GPU buffers, the uniforms.
  *   `crust.ts` says how a parcel of crust is packed into those buffers.
- * - `systems/` are the three compute passes. A step is `moveCrust` then
- *   `ageCrust`; `splitPlate` runs when a plate rifts.
+ * - `systems/` contains movement, exchange and aging passes. A step moves
+ *   once, exchanges as often as stability needs, then ages once;
+ *   `splitPlate` runs when a plate rifts.
  * - `behaviours/` are the rules, one per file, that the two step passes are
  *   assembled from: arrivals, subduction, docking, spreading; squeeze,
  *   hotspots, relief, mountains, islands, sea floor.
@@ -73,8 +83,10 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const world = createWorld(level, spreads);
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
+  const exchangePasses = [createExchangeCrust(world, 1), createExchangeCrust(world, 0)];
   const splitPass = createSplitPlate(world);
   const probe = createProbe(world);
+  const rivers = createRiverErosion(world);
   const colorNode = createColorNode(world);
   const mapColorNode = createColorNode(world, "mercator");
   const windowColorNode = createColorNode(world, "window");
@@ -86,6 +98,8 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const clock: Clock = {
     time: 0,
     steps: 0,
+    exchangeSteps: 0,
+    lastExchangeSubsteps: 0,
     landShare: 0,
     nextSplit: 0,
     nextTurn: 0,
@@ -96,6 +110,12 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     stepsAtLastRead: 0,
     dynamics: { forces: true, mantle: true, rifting: true },
   };
+  let generation = 0;
+  let advanceTail = Promise.resolve();
+  let lastRiverTime = 0;
+  // A fixed physical cadence gives both grids the same implicit erosion
+  // solve, independently of rendering and plate-reorganisation frequency.
+  const riverInterval = 1;
 
   return {
     level,
@@ -135,28 +155,70 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       pulseHotspots(world, params.hotspots, clock.time);
     },
     reset(options) {
+      generation++;
+      lastRiverTime = 0;
+      rivers.reset();
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
+      generation++;
+      lastRiverTime = 0;
+      rivers.reset();
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
       pulseHotspots(world, params.hotspots, clock.time);
     },
     snapshot: (renderer) => takeSnapshot(world, renderer, plates, clock),
     advance(renderer, span) {
-      // A long pause must not turn into one enormous catch-up.
-      let left = Math.min(span, world.maxStepYears * 12);
-      while (left > 1e-9) {
-        const dt = Math.min(left, world.maxStepYears);
-        left -= dt;
-        turnPlates(plates, dt);
-        uploadPlates(world, plates);
-        pulseHotspots(world, params.hotspots, clock.time);
-        world.uniforms.years.value = dt;
-        renderer.compute(movePass as never);
-        renderer.compute(agePass as never);
-        clock.time += dt;
-        clock.steps++;
-      }
+      const requestedGeneration = generation;
+      const pending = advanceTail.then(async () => {
+        if (requestedGeneration !== generation) return;
+        // A long pause must not turn into one enormous catch-up.
+        let left = Math.min(span, world.maxStepYears * 12);
+        while (left > 1e-9) {
+          // Include deformation in the transport Courant bound as well as
+          // rigid rotation, including when the shortening control is raised.
+          const maximumStep = world.maxStepYears / (2 + Math.max(params.mountainRate, 0));
+          const dt = Math.min(left, maximumStep, lastRiverTime + riverInterval - clock.time);
+          left -= dt;
+          turnPlates(plates, dt);
+          uploadPlates(world, plates);
+          pulseHotspots(world, params.hotspots, clock.time);
+          world.uniforms.years.value = dt;
+          renderer.compute(movePass as never);
+          const counters = new Uint32Array(
+            await renderer.getArrayBufferAsync(world.counters.attribute),
+          );
+          // Reset or disposal can happen while a readback is in flight.
+          if (requestedGeneration !== generation) return;
+          const maximumCrust = counters[COUNTER_MAX_CRUST] / MAX_CRUST_SCALE;
+          const exchanges = exchangeSubsteps(world, dt, maximumCrust, params.erosionRate);
+          counters[COUNTER_MAX_CRUST] = 0;
+          world.counters.data.set(counters);
+          world.counters.attribute.needsUpdate = true;
+          world.uniforms.exchangeYears.value = dt / exchanges;
+          for (let step = 0; step < exchanges - 1; step++) {
+            renderer.compute(exchangePasses[step % 2] as never);
+          }
+          renderer.compute(agePass as never);
+          clock.time += dt;
+          clock.steps++;
+          clock.exchangeSteps += exchanges;
+          clock.lastExchangeSubsteps = exchanges;
+          if (clock.time >= lastRiverTime + riverInterval - 1e-9) {
+            await rivers.run(
+              renderer,
+              riverInterval,
+              params.erosionRate,
+              () => requestedGeneration === generation,
+            );
+            if (requestedGeneration !== generation) return;
+            lastRiverTime += riverInterval;
+          }
+        }
+      });
+      // Serialize callers while still returning each operation's own error.
+      advanceTail = pending.catch(() => {});
+      return pending;
     },
     reorganise: (renderer) =>
       reorganisePlates(world, renderer, splitPass, plates, clock, dice, tuning),
@@ -171,6 +233,9 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       time: clock.time,
       plates: plates.filter((plate) => plate.active).length,
       steps: clock.steps,
+      exchangeSteps: clock.exchangeSteps,
+      lastExchangeSubsteps: clock.lastExchangeSubsteps,
+      rivers: rivers.status(),
       land: clock.landShare,
       owed: clock.owed,
       repaying: clock.repaying,
@@ -179,7 +244,8 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1),
     }),
     dispose() {
-      for (const pass of [movePass, agePass, splitPass]) pass.dispose();
+      generation++;
+      for (const pass of [movePass, agePass, ...exchangePasses, splitPass]) pass.dispose();
       probe.dispose();
     },
   };
