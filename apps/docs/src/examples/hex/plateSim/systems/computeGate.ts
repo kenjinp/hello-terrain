@@ -1,4 +1,4 @@
-import { Fn, If, select, storage, uint } from "three/tsl";
+import { Fn, If, Loop, instanceIndex, select, storage, uint } from "three/tsl";
 import { StorageBufferAttribute, type ComputeNode, type Node } from "three/webgpu";
 
 /**
@@ -20,8 +20,22 @@ export function createComputeGate() {
       for (const pass of passes) {
         if (wrapped.has(pass)) continue;
         const body = pass.computeNode;
+        const count = pass.count;
+        const workers = 16384;
+        // These owned kernels have independent invocations and no workgroup
+        // barriers. A bounded launch keeps inactive groups cheap at high levels;
+        // active invocations visit every original slot at a coalesced stride.
+        const strided = typeof count === "number" && count > workers;
+        if (strided) pass.count = workers;
         pass.computeNode = Fn(() => {
-          If(read.element(uint(0)).greaterThan(uint(0)), () => body);
+          If(read.element(uint(0)).greaterThan(uint(0)), () => {
+            if (!strided) return body;
+            const lane = uint(instanceIndex).toVar();
+            Loop({ start: lane, end: count, type: "uint", update: workers }, ({ i }) => {
+              instanceIndex.assign(i);
+              return body;
+            });
+          });
         })();
         wrapped.add(pass);
       }
