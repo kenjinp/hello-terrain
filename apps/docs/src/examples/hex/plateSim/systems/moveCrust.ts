@@ -1,7 +1,6 @@
 import { riftThermalAge } from "../behaviours/riftHeating";
 import { materialHeat, materialPlate, materialWord } from "../material";
-import { hexCenter } from "@hello-terrain/hex/tsl";
-import { If, atomicMax, ceil, float, int, max, select, uint, vec4 } from "three/tsl";
+import { If, atomicMax, ceil, float, max, select, uint, vec4 } from "three/tsl";
 import { findArrivals } from "../behaviours/arrivals";
 import { dock } from "../behaviours/docking";
 import { fillGap } from "../behaviours/spreading";
@@ -39,7 +38,7 @@ import { countCrust, rockOf } from "../behaviours/plateForces";
 export function createMoveCrust(world: World) {
   return world
     .forEachCell((slot, cell) => {
-      const center = hexCenter(cell, int(world.level)).toVar();
+      const center = world.geometry.center(cell).toVar();
       // The plate that owned this cell before the step.
       const home = world.rest.read[0].element(slot).w.toVar();
       // For the ledger: the continental crust and sediment here before anything moves.

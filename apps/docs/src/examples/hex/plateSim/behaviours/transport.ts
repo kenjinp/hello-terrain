@@ -1,5 +1,4 @@
 import { materialPlate } from "../material";
-import { hexCanonical, hexCenter, hexNeighbor } from "@hello-terrain/hex/tsl";
 import {
   If,
   cross,
@@ -107,7 +106,7 @@ export function transportCrust(
     // Only the reconstruction uses this upstream sample. On the folded
     // outer seam a clamped stencil falls back to a smaller slope. The edge
     // flux itself is identical at both ends, including at square cells.
-    const behind = hexCanonical(at.mul(2).sub(ahead).clamp(-world.n, world.n), int(world.level));
+    const behind = world.geometry.canonical(at.mul(2).sub(ahead).clamp(-world.n, world.n));
     const backSlot = world.slotOfCell(behind).toVar();
     const previous = columnOf(
       world.rest.read[0].element(backSlot),
@@ -174,8 +173,8 @@ export function transportCrust(
   };
 
   const neighbours = Array.from({ length: 6 }, (_, k) => {
-    const neighbour = hexNeighbor(cell, int(world.level), int(k)).toVar();
-    const at = hexCenter(neighbour.xy, int(world.level)).toVar();
+    const neighbour = world.geometry.neighbor(cell, int(k)).toVar();
+    const at = world.geometry.center(neighbour.xy).toVar();
     const edge = at.sub(center).toVar();
     return {
       cell: neighbour.xy,

@@ -3947,3 +3947,91 @@ public-clock preservation checks. Typecheck and focused lint pass.
 | `harness-gpu-submission-initial.js.map` | `27c5481bb9026db8403929928629432504ea1363788e2a457fc74a0a81e4378d` |
 | `harness-gpu-submission-river.js.map` | `6bd84678ceab8af71b6c1cd22dde58f4c061a5719f558c53372f6cadaddcc792` |
 | `harness-gpu-submission-final.js.map` | `9720164ae533ffbf39b873959fa55c5b183ae3b7f573d515dfe490e48c3ef4f1` |
+
+
+## Shared shader geometry and construction cost
+
+The same hex algorithms now compile as per-world shader functions. They add no
+GPU pass, storage or binding. Every canonical coordinate, center component and
+six-neighbor result matches the original inline implementation across all289 /
+263169 /1050625slots atL3/8/9. Independent257CPU samples per level have no
+neighbor mismatch and center error at most1.53e-7.
+
+| L9 shader | Before characters | Shared-function characters |
+|---|---:|---:|
+| Movement | 419266 | 330053 |
+| Exchange, state0 | 70165 | 39045 |
+| Aging | 129365 | 85567 |
+| Surface geometry | 214447 | 19399 |
+
+Three fresh-page first-submission comparisons on the same RTX4090:
+
+| Trial | Before CPU submit ms | After CPU submit ms | Before GPU completion ms | After GPU completion ms |
+|---|---:|---:|---:|---:|
+| 1 | 2929.2 | 1380.1 | 7568.6 | 8260.7 |
+| 2 | 2963.5 | 1437.2 | 7710.0 | 6615.4 |
+| 3 | 2958.3 | 1115.4 | 7946.1 | 5193.7 |
+
+CPU submission median falls53.3%. Completion is wall time from submission start
+through the GPU queue fence, including allocation and driver compilation; it is
+not GPU timestamp duration. Driver caches were not cleared, and first-use
+completion varies substantially. These are construction measurements without
+rendering; the actual interactive cold/warm trace remains required.
+
+The warmed irregular-plate pressure fixture retains exact-zero closure. Three
+32-movement GPU samples are41.48736/41.485312/38.971392ms before and
+41.126912/39.673856/38.484992ms after: median1.296416→1.239808ms per movement,
+with overlapping ranges. All nine bounded-submission lifecycle groups passL9;
+active river/force submission remains bit-identical to diagnostic completion.
+
+Full L8 remains **73 pass / 32 fail / 4 info**, with every check's value, target
+and result identical to the prior submission head. Elapsed206.7837s versus
+207.4673s; planet112.1217s versus111.0730s. L9 collision remains11/0. No physical
+model or target is changed by shader extraction.
+
+The broader checks found stale clock expectations in the surface-speed fixture:
+its pre-geometry build also fails the two checks that expected single-float
+truncation. The fixture now requests an explicit absolute endpoint and compares
+the exact represented pair; retained pending time also uses exact pair equality.
+A rejected intermediate fixture still used a relative request with exact endpoint
+equality, ignoring compensated accumulation's third rounding component. All11
+final surface-speed groups passL8/9. The movement fixture now uses an absolute
+last request and asserts exact10Myr/10rivers; both levels retain positivity,
+uniformity and all three inventory checks. Physical tolerances are unchanged.
+
+Reproduce `gpu-geometry-before` and `gpu-geometry-shared` for construction and
+pressure timing; `gpu-geometry-checks` for all-slot geometry, full L8 and L9
+collision; `gpu-geometry-surface-absolute` for final speed/retained-time checks;
+`gpu-geometry-final-guards` for movement and river composition. Only fixture code
+changes between the latter bundles. Typecheck, focused lint and diff checks pass.
+Physical GPU fracture, feature mismatches and final rendered pacing remain open.
+
+| Shared-geometry evidence | SHA-256 |
+|---|---|
+| `hardware-geometry-check-level-3.json` | `00bda4f128f023e71b2704ab1c9850dc1d329d234007cd951ac5a51df28f7705` |
+| `hardware-geometry-check-level-8.json` | `3b3315e2962f2cecabeec35a2ac81e4657f8e09196fae62c67c10ddb5f9dffb1` |
+| `hardware-geometry-check-level-9.json` | `c5631f96ee68200b11cdf62129a6014095e3126953fcff7f9d0d6dcc8b1f7fd4` |
+| `hardware-geometry-before-pressure-level-9.json` | `0aa73133fa25df1525befd08552eea7a4ec96623ef50024fcf86032ec0d5280d` |
+| `hardware-geometry-shared-pressure-level-9.json` | `8062d582d05b77e4b58df4cc33d46b1dd2d13d9d944e778f68851f7c7dba1407` |
+| `hardware-geometry-shared-submission-level-9.json` | `ab6dd1e45ff943a88961f9b6dd8323e757b5cf08a1ef36711de39c51ef9c5035` |
+| `hardware-geometry-full-level-8.json` | `0436ca8b120a6a35f593213cf0c03f90a25c0f14fdf3a84438ecec45920d4e43` |
+| `hardware-geometry-collision-level-9.json` | `8ab13e20bfc9fff0fc220849afba128c8b239d8c3d6fa010c1c4514091443c87` |
+| `hardware-geometry-before-surface-level-9.json` | `b2df21882a1ff399889db75e0a48f4fb467cdccf74ed8093a008abdbc7d17c61` |
+| `hardware-geometry-final-surface-level-9.json` | `d5a80e5ef8f9a3feb776a3f8656493723a30bbefc980ac0883449765f45318f1` |
+| `hardware-geometry-surface-absolute-level-8.json` | `ddb5b20f984df7fde8e020480be8acf808a86c0ea30d30f7fa848a6a73fe358e` |
+| `hardware-geometry-surface-absolute-level-9.json` | `67a77827ccc558d81e9c6b85308791db8cf2fdd74938677b0e1702cb022b41fc` |
+| `hardware-geometry-final-conservation-level-8.json` | `cd11605c038b558bada62174fde3d0d6dfcb03e7010e009e71cda1f482e32b4a` |
+| `hardware-geometry-final-conservation-level-9.json` | `9cc7be7777ef8b06d7aa1a2c80933f29e6f6d12e657df9811dfbc893bb7293d2` |
+| `hardware-geometry-final-river-level-9.json` | `30ef88fe0e06759a473a6cb668c286766f90da8232508857555afe297cc62487` |
+| `hardware-geometry-before-compile-1-level-9.json` | `126b7764d5bc2ed20911af6f554f69d9098c9dea7f8f3951cd6df63e89db8d4f` |
+| `hardware-geometry-before-compile-2-level-9.json` | `84672406846739c4d604594ed342fe06ae60a4a6031dec224cb3dbf5ed1fca00` |
+| `hardware-geometry-before-compile-3-level-9.json` | `90f854f0f39065e439e76307fb85f0fd4345f8447d700c100b0256e2dbcd6fec` |
+| `hardware-geometry-shared-compile-1-level-9.json` | `7922ef9b308597ac9b73fcb123d51cef2802efca45f2dd54ccfaf4daefcffe93` |
+| `hardware-geometry-shared-compile-2-level-9.json` | `2d702bd45418b52bfee3cb0af7a2b059c0a590e316a93355bc20ea89811c05af` |
+| `hardware-geometry-shared-compile-3-level-9.json` | `6ce7d4e0d719362454a444edef2aa484e209b69030286fe8caa39de8d8ca9813` |
+| `harness-gpu-geometry-before.js.map` | `bb4261a470264fe8d366c5b058ce5a64869f1c81bf14f9ba73f62785a29ccaf7` |
+| `harness-gpu-geometry-shared.js.map` | `f82e1d1f81733d25b1287d5e8999edd485d3142071974d2388dc215c063efd99` |
+| `harness-gpu-geometry-checks.js.map` | `0b169501fcc3c34a4d82c47a0162eceb9d5302e58674c172c72fb5ac714d648a` |
+| `harness-gpu-geometry-fixture-fix.js.map` | `85c6ff76d0c499b64c1b07105af81a2a8a4e2dfd68c92d0072337f08af7079af` |
+| `harness-gpu-geometry-surface-absolute.js.map` | `5c9d264c36bd0eb7bacd601775310d7e1156c562faf325b651f07e094ed171ee` |
+| `harness-gpu-geometry-final-guards.js.map` | `1bad03f33c711eb43cbf82d82b477ed3382131cbd80c678a212cd054d55a0c81` |

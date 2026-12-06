@@ -1,4 +1,3 @@
-import { hexCenter } from "@hello-terrain/hex/tsl";
 import { Fn, If, cross, int, ivec2, select, storage, uint, vec3, vec4 } from "three/tsl";
 import { IndirectStorageBufferAttribute, StorageBufferAttribute, type Node } from "three/webgpu";
 import { createMantleFlow } from "../behaviours/mantleFlow";
@@ -47,7 +46,7 @@ export function createMantleForcing(world: World) {
         int(slot.mod(world.width)).sub(world.n),
         int(slot.div(world.width)).sub(world.n),
       );
-      const center = hexCenter(cell, int(world.level)).toVar();
+      const center = world.geometry.center(cell).toVar();
       const angularDrive = vec3(0).toVar();
       If(world.uniforms.mantleEnabled, () => {
         const velocity = model.velocity(center.mul(outerRadiusKm), {
