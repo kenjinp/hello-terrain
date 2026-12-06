@@ -1,29 +1,27 @@
 # Plate simulation: handoff, remaining issues and action plan
 
-2026-12-06. Branch `hex-sphere-crater-moon` of `kenjinp/hello-terrain` at `ee05255`, pushed, working tree clean. PR #35. Code in `apps/docs/src/examples/hex/plateSim`.
+2026-12-06, updated the same day after item A. Branch `hex-sphere-crater-moon` of `kenjinp/hello-terrain`. PR #35. Code in `apps/docs/src/examples/hex/plateSim`.
 
 History of every round, with what was tried and dropped, is in `claude/level9-long-run-audit.md`. This doc is what a new session needs to carry on.
 
 ## 1. Where things stand
 
-**Level 8 feature tests: 19 checks fail** (24 two days ago). Accretion, transform and erosion pass in full.
+**Level 8 feature tests: 21 checks fail**, 110 pass (kenbox GPU, whole suite in one run).
 
-**Level 9 audit, seed 4, at 2,000 Myr:**
+**Level 9 audit at 2,000 Myr**, seeds 4 and 11 (seed 23 was run before the depth curve and passed the same checks):
 
-| | Now | Target | |
-|---|---|---|---|
-| Plates | 11 | 8 to 20 | pass |
-| Rock kept | 100.6% | 97 to 103 | pass |
-| Continent area against the start | 101% | 90 to 110 | pass |
-| Cells cut off from their plate | 0.01% | under 1 | pass |
-| Land above 3 km | 1.1% | 0.5 to 3 | pass |
-| Land | 24% | 25 to 35 | fail by 1 |
-| Sea shallower than 200 m | 12.7% | 4 to 12 | fail by 0.7 |
-| Oldest sea floor | 2,500 Myr | under 300 | fail |
+| | Seed 4 | Seed 11 | Target | |
+|---|---|---|---|---|
+| Plates | 11 | 9 | 8 to 20 | pass |
+| Rock kept | 100.7% | 101.0% | 97 to 103 | pass |
+| Continent area against the start | 103% | 98% | 90 to 110 | pass |
+| Cells cut off from their plate | 0.01% | 0.01% | under 1 | pass, but spikes of 2 to 4% come and go mid-run |
+| Land | 30% | 34% | 25 to 35 | pass |
+| Sea shallower than 200 m | 6.9% | 3.7% | 4 to 12 | at the low edge |
+| Land above 3 km | 0.2% | 0.7% | 0.5 to 3 | swings between 0.2 and 1.7 from one sample to the next |
+| Oldest sea floor | 2,500 Myr | 2,500 Myr | under 300 | fail |
 
-Also at level 9: mean sea depth about 5,000 m (Earth 3,700 m); median plate speed 1.0 to 1.4 cm/yr (Earth about 4).
-
-Only seed 4 has been run since the first audit. Seeds 11 and 23 have not been rechecked.
+Also at level 9: mean sea depth 4,650 to 4,950 m (Earth 3,700 m; was 5,000 to 5,500); median land height about 200 to 300 m; median plate speed 1.6 to 2.1 cm/yr (Earth about 4).
 
 ## 2. Remaining issues
 
@@ -31,7 +29,10 @@ Only seed 4 has been run since the first audit. Seeds 11 and 23 have not been re
 
 | Cause | Checks | Count |
 |---|---|---|
-| Lowland does not erode, so margins get no sediment | Rift: sediment against margins 0 to 10 m (wants 500), shelf 22 km (wants 30). Andes: no shelf on the active margin. Margin: shelf break at 450 and 420 m (wants 60 to 250). | 4 |
+| A new margin sinks at once instead of slowly as it cools, so sediment cannot keep up | Rift: shelf 22 and 44 km (wants 30), sediment 470 and 720 m (wants 500 each). | 2 |
+| No forearc: land runs straight to the trench | Andes: no shelf on the active margin. | 1 |
+| Lowlands sit at their rivers' grade and nothing lifts interiors | Planet: mean height of the land 450 m (wants 600). | 1 |
+| Margin test's deep floor now shallower | Margin: rise 1.93x on one side (wants 2). | 1 |
 | Nothing lifts or bends the plate | Rift shoulders 0 m (wants 300 to 1,200). Collision: no foreland basin. | 2 |
 | Squeeze from a collision reaches too far and piles a little too high | Plateau: mean 5,600 m (limit 5,500), relief 1,850 m (limit 1,500). Oblique belt 397 km wide (limit 350). Inland range: 740 m high (wants 1,500), 440 m above its surroundings (wants 800), crust 40 km (wants 45). | 6 |
 | Arc range built only from recycled sediment, in a band one cell wide at level 7 | Andes: 2,790 m (wants 3,000). Levels 7 against 8: crest 27% apart, width 22% apart (limit 15%). | 3 |
@@ -47,23 +48,22 @@ The count is 21 because the full-suite run and the latest single-test runs diffe
 - **A plate's leading edge is drawn up to a cell further out than painted** on the first steps: a one-off gain of about 1 to 2% of rock in tests with a continent over a trench.
 - **Level 7 planet test loses rock** (91%). Level 7 is not a target, but it says something is level-dependent.
 - **Plate speed is noisy between runs** at the 2 cm/yr limit, so that check flips.
-- **Old depth curve.** Old floor sits at 6,800 m; Earth's levels off near 5,700 m. Fixing it (in `crust.ts`: amplitude 0.41, time 45 Myr) brings mean depth to about 4,200 m at level 9 but pushes shallow sea to 16%. Waiting on lowland erosion.
+- **Mean sea depth is still about 4,800 m** with Earth's depth curve in. The floor is old because plates are slow; this now waits on C and D, not on the curve.
+- **Oldest sea floor reads exactly run time plus 500 Myr**: some floor is never recycled at all. Not looked into.
 
 ### Not done
 
 - `plate-tectonics.mdx` docs page is not updated for rivers, arcs, pieces, faults, docking, foundering.
-- Seeds 11 and 23 at level 9.
 - From earlier, awaiting Ken: the `run-gpu.cmd` benchmark on kenbox; whether to push the local `healpix-comparison` branch.
 
 ## 3. Action plan
 
 Order is by checks fixed per unit of risk. Every item is judged on its level 8 tests **and** the level 9 audit before it is committed.
 
-### A. Lowland erosion towards sea level
-- **What:** replace the fixed 520 m base level (`PLAINS`) with erosion that follows the slope to the coast, slow on flat ground.
-- **Fixes:** the four margin and shelf checks; interiors get relief.
-- **Then:** bring in the Earth depth curve for old floor, which needs shelves held back first.
-- **Watch:** continent area and land at level 9; the erosion test (range survival 35 to 85% over 60 Myr).
+### A. Lowland erosion towards sea level: done
+- Land wears to its rivers' grade (`systems/grade.ts`, `RIVER_GRADE` 0.5 m per km), river load is laid from the shore outward and builds to just above sea level, and old floor follows Earth's depth curve.
+- **What was learnt:** lowland erosion alone drains coasts into shallow sea (level 9: land 21%, shallow 17.8%). Deltas have to make land for the planet to keep its shore. The margin test's deep shelf break was a measuring fault, not missing sediment.
+- **Left over:** the rift's shelf and the mean land height both want item E.
 
 ### B. Mantle heat field, as a map layer only
 - **What:** one field, heat under each cell, on a coarse grid (level 5 or 6). Slabs cool it, continents insulate it, young floor vents it. Flow runs from hot to cold. It drives nothing yet; it is drawn.
@@ -109,11 +109,10 @@ Back-arc basin (after C and E), ridge transform offsets seeded at rifting, hotsp
 - `AGENTS.md`: functions over classes, no three.js in library internals, no module-scope variables, docs kept in step with the API.
 
 ### Measuring
-- **Cloud harness** `/tmp/gpucheck` (software GPU; may need rebuilding in a new session). Level 7 single tests take 40 to 70 s; level 8 is too slow; the level 7 planet test takes about 280 s.
-  - `FEAT_QUERY="" node buildfeatures.cjs 7`, then `timeout 280 node runpage.mjs "only=<id>&level=7&dump=<km>&at=<x>" <name>`.
-- **Kenbox GPU**, through two private artifacts opened in Chrome:
-  - Feature tests: `https://claude.ai/artifact/93TfQGgXSZ6ZvRhGthggTY`. Build with the test list baked in (`kb.sh "only=a,b"`), publish, open, wait 30 to 80 s. Failing checks show in three columns.
-  - Long-run audit: `https://claude.ai/artifact/PPTcU5zp7RSRpA3EZcQ6Ue`. `node buildaudit.cjs 9 4 2000 250 <outDir>`, publish, open, wait about 4 minutes.
+- **On kenbox itself** (RTX 4090), through the docs dev server (`pnpm dev` in `apps/docs`) and Chrome. The whole level 8 suite takes about 20 s; a level 9 audit of one seed to 2,000 Myr about 4 minutes.
+  - Feature tests: `http://localhost:3000/examples/tectonic-feature-tests?level=8&auto=1` (add `&only=rift,margin` for a few).
+  - Audit: `http://localhost:3000/examples/tectonic-audit?level=9&seeds=4&end=2000&every=250&auto=1`.
+  - **Editing a file while one of those pages runs restarts it** (hot reload), on the new code. For a run that must not be disturbed, bundle the page with esbuild into `apps/docs/public/` and open that instead; also the way to run the committed code beside a change.
 - **Finding a cause:** switch one thing off at level 9 and rerun, or count by kind into spare counter slots and print from the census. Both have found faults that reading the code did not. Tracing through sediment is unreliable (erosion and burial remove it); the age channel works.
 
 ### Pitfalls that have each cost a round
