@@ -4541,3 +4541,128 @@ remain open.
 | `hardware-membrane-normal-final-capacity-level-0.json` | `8c975ccb12515acab8c832734d09bd250d449d505187bddcf80c42968f45cb00` |
 | `hardware-membrane-normal-final-geometry-level-9.json` | `0b115b6926e072a22bd7bba8aca52138dd9bb9ccc3ac316eeef17d964cace5a5` |
 | `harness-gpu-membrane-normal-final.js.map` | `269b98c7b97b94c8ec64648b10cd87ae7e9b7870ab99e139ba0679cba47bb77c` |
+
+## GPU membrane force transaction
+
+The new isolated `systems/membraneForces` combines the tested projection,
+normal/tangential contact, internal/applied pressure and equilibrium builders.
+`gpu-membrane-forces-final` is the final frozen bundle; the task harness exposes
+`runMembraneForcesCheck(level,label,allocatedSlots,lifecycle,occupiedSlots)`.
+Source lists, geometry, all reductions, completion and publication run on GPU.
+Readback observes fixed submissions; it never selects a production work budget.
+The coefficient normalization and lifecycle contract are in `GPU_SYSTEMS.md`.
+These tests prescribe loads and material coefficients, not feature patterns.
+
+The final eight `runComputeDispatchGateCheck(label)` groups cover inactive and
+active dispatch, a partial final workgroup, multidimensional workgroup barriers,
+a producer changing its consumer's indirect size, repeated kernels under a
+second condition, zero length and restoration on disposal. The helper uses
+12 B per target and retains original invocation indexing. The four-target
+fixture uses 48 B. The initial numerical run passed; TypeScript declaration
+errors were then fixed and the final eight groups pass with typecheck/lint.
+
+The transaction passes 19 lifecycle/equilibrium groups at L3 with three occupied
+plates. The fully occupied 48-plate L3 witness also passes all 19 groups in
+`gpu-membrane-forces-terminal`; the final controller changes only source-dispatch
+restoration at disposal. At L5 the same checks additionally observe partially
+completed pressure assembly. Unequal areas, normal and tangent contact,
+complete-only output, reset, duplicate/pending requests, all 32 sequence bits,
+upstream/parameter/solver failures, zero loads and an empty world pass. All
+completed repeated outputs are bit-identical.
+
+For mixed prescribed mantle and pressure loads, an observer forms the physical
+unscaled equations from completed child matrices and solves them by independent
+double-precision pivoted elimination. Relative amplitude error is 2.020e-11 for
+three occupied L3 plates, 1.709e-11 at L5 and 2.071e-10 for 48 occupied plates.
+The original physical-equation residual and supplied/resistance power agreement
+also pass 1e-6. The component quadrature tests remain independent of this
+composition reference. Common rigid rotation with unequal areas has relative
+error about 4.44e-8, including normal contact.
+
+An initial 512-tick extreme-contact fixture at 48 occupied slots was still
+solving. Later cases then violated its immutable-source contract by changing
+fields; their cascaded failures are retained in the raw record. The corrected
+observer submits the full fixed 4,096-iteration contract and resets between
+cases. The same operator converges in 1,480 iterations, amplitude error
+4.390e-8, with unchanged internal 1e-10 and independent 1e-6 gates. This is a
+slow-convergence limitation, not a performance pass. Three occupied plates
+need 57 iterations in the same strong-contact test.
+
+All five full-grid groups pass with 48 occupied slots at L7/8/9. A separate
+single global plate tests the known continuum solution: rotation follows the
+prescribed mantle, while each deformation coefficient is
+`(m/5 - 2*q/5)/(1/5 + 0.2*11/5)` for degree-two pressure `r.Q.r` and membrane
+coefficient 0.2. Relative solution errors are 1.428232e-5 / 3.548533e-6 /
+2.923160e-6. Unused slots remain exactly zero. Fully occupied mixed loads in
+final timed runs converge in four/four/three iterations at L7/8/9 and every
+recorded timed transaction reaches a valid completed publication.
+
+| Configuration | Submitted batches | GPU ms, three samples |
+|---|---|---|
+| Initial all-indirect gating, L9, 48 allocated / 3 occupied | 512 | 512.714 / 514.175 / 512.900 |
+| Hybrid gating, same L9 fixture | 512 | 248.549 / 246.438 / 248.445 |
+| Final L7, 48 occupied | 152 | 336.336 / 321.406 / 286.696 |
+| Final L8, 48 occupied | 224 | 506.095 / 374.664 / 582.643 |
+| Final L9, 48 occupied | 512 | 789.364 / 811.737 / 741.879 |
+
+These budgets include completed idle batches; they are whole fixed submissions,
+not a per-active-iteration estimate. The hybrid uses indirect gating only for
+barrier kernels and opaque source producers, and ordinary shared body gates
+for the remaining owned kernels. It preserves every numerical result and
+reduces scratch by 320 B. Later fully occupied L9 runs varied from approximately
+771–796 ms to 1,375–1,587 ms before the final samples above. No outlier is
+silently removed: all raw records are retained. RTX4090 utilization remained
+93–95% after the task page completed during investigation and 77% after the
+final queue, with P0/2,685 MHz graphics; this task browser had only its completed
+diagnostic tab open. The workload behind that utilization was not identified
+or modified. These observations prevent attributing the timing variation solely
+to this change or claiming controlled final performance.
+
+Final L9 submission costs 23.6 / 22.0 / 23.7 ms CPU, queue completion
+807.3 / 835.4 / 763.5 ms, and maximum GPU batches 14.387200 / 18.033664 /
+11.676672 ms. Each maximum occurs in the first source/init/assembly batch.
+The final assembly/matrix/solver-initialization batch costs 4.026368 / 3.637248 /
+4.931584 ms. Per-batch GPU timestamps are included in the final raw records.
+There is no rendering in these measurements and no final pacing claim.
+
+The force system including child scratch uses 15,804 B for three slots or
+2,222,604 B for 48; the L9 diagnostic separately allocates 25,165,848 B for two
+edge lists and 16,811,568 B for prescribed input fields. Six storage bindings
+is the measured maximum of the composed system. No live pass or buffer changes.
+The unchanged 19 equilibrium, seven projection/equilibrium, eight combined
+boundary/equilibrium and 15 pressure groups all pass in the final bundle.
+Docs typecheck and focused lint pass.
+
+This checkpoint is isolated. It does not change the latest physical suite
+73/32/4, choose a column/thermal GPE model, evolve material deformation, localize
+or rupture plates, remove the live CPU bridge, or satisfy final interactive
+performance. Those gates and all expressly deferred physics remain open.
+
+| Force-transaction evidence | SHA-256 |
+|---|---|
+| `hardware-compute-dispatch-gate-level-0.json` | `825b714b853471966e82977ba1eb2fbf99b8629f728483ec53150385329086a3` |
+| `hardware-compute-dispatch-gate-final-level-0.json` | `4e5f0b8e41d6d9c2eeacdc0347a5dfea20f228954329f6906bcf43dfbdb8a851` |
+| `hardware-membrane-forces-level-3.json` | `fee4f18dfea6dbc34158428be273118fc4d03a3f13ec53f4f9b45e36fb59621f` |
+| `hardware-membrane-forces-capacity-level-3.json` | `e662819339ca1002d84081b5cc6756daed68d1cb9cca1eb9bc693b6773a9c77b` |
+| `hardware-membrane-forces-sphere-level-9.json` | `dc89c7dc6a0daacd1eeac39fe94a3a6318d4f90d3ef10bf166ad9210e57d040b` |
+| `hardware-membrane-forces-hybrid-level-9.json` | `1453efa7862b71ef7daa6a62e8563fb3ead749e66ad1a0d21d5ced45493287c4` |
+| `hardware-membrane-forces-occupied-level-3.json` | `bd3043b2f737f51fd1f516f7eb563b144af72e8ad80590cc852ac9c8f9d7bd2b` |
+| `hardware-membrane-forces-assembly-level-5.json` | `2c5dc4b59e6c50b40f3e7dde794c63a50e795f63ce20f8700deb25f7b8d3e876` |
+| `hardware-membrane-forces-occupied-level-9.json` | `7ea9e80c599a876fe5d76bc04562320498b84217089e58f7cd9be18ba7445d33` |
+| `hardware-membrane-forces-terminal-level-3.json` | `9e3bb138d20fb75bb0555cf52cc03ed2a80ff2160453526911dc599666dfd2af` |
+| `hardware-membrane-forces-timed-level-9.json` | `e38002cac5381a85dd5a9bec06b0e09e21c79d1d7e8f8495c6640a99072fd174` |
+| `hardware-membrane-forces-final-small-level-3.json` | `0d0c7af3ed21181638f4c03e269c32f236eb16a3f18bce884f2612f858b43d17` |
+| `hardware-membrane-forces-final-level-7.json` | `8d2bf3e77ffa8a47648836427b3951254889b7d7f4224c93adf66bc4e4d6bc5b` |
+| `hardware-membrane-forces-final-level-8.json` | `107e3d69973918495e011914e99cc337468932e592977aa59fe4cccb2022c996` |
+| `hardware-membrane-forces-final-level-9.json` | `5b87f78fc591334de06c6221057ffde1b1b77c34867bb6213a928a0f6605a540` |
+| `hardware-membrane-forces-balance-preservation-level-0.json` | `a6d9b91e3466bc470486e36c1eb0f3b6baac282a9f80b94fe40e649d7b1e041f` |
+| `hardware-membrane-forces-projection-preservation-level-9.json` | `f59bddc95afb0986539988e18ea4c66ae26135e4e5eae62ee239d51833e84edc` |
+| `hardware-membrane-forces-boundary-preservation-level-0.json` | `9a276defc753f1c85d2f367c5cca59db0313f9cd0b661fe1c27d40e8adffd498` |
+| `hardware-membrane-forces-pressure-preservation-level-0.json` | `f84496ad7fc23b7c143059a457fd11bccbbf31e5acac3b2c574191a0d9b64a3b` |
+| `hardware-membrane-forces-device-during-final.txt` | `9f218365f56df43dc76911320151931a63588c38c8f43ce20cf480e1cf5096a1` |
+| `hardware-membrane-forces-device-after-final.txt` | `9d884c6f753b3325ef3613aa755305f9075cdd7606727f8b4e5bd9eebf9355f7` |
+| `harness-gpu-membrane-forces.js.map` | `4ada8de5dfd41917ddd3dc65028e753020aebaad0c66139350e4b3079552c80c` |
+| `harness-gpu-membrane-forces-hybrid.js.map` | `900bd6452f0a32c843db28134f6577edc03cdba30d08f190f84afe8c2f34898f` |
+| `harness-gpu-membrane-forces-occupied.js.map` | `1faa58031a1dc243240da3394897802fc70c9d56b975ec215903fc1d510ffdc8` |
+| `harness-gpu-membrane-forces-terminal.js.map` | `dc876b68f38c6e31cc4beebe64e7ccdecb158da1bc5ec9711f17355183fd83f8` |
+| `harness-gpu-membrane-forces-final.js.map` | `fe0cdf05ccf8b6238f933ad52a38b7a9f66148df57877bef8f3b76ee9fc5b120` |
