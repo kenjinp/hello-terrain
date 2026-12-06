@@ -273,6 +273,7 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
         if (T % (EVERY * 2) === 0 && T > 0) {
           await photo("plates", `seed ${seed}, ${T} Myr, plates`);
           await photo("elevation", `seed ${seed}, ${T} Myr, height`);
+          await photo("mantle", `seed ${seed}, ${T} Myr, mantle heat`);
         }
         await new Promise((r) => setTimeout(r, 0));
       }

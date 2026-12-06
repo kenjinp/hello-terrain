@@ -88,3 +88,18 @@ export const elevationColor = ({ elevation, land }: Sample) =>
 /** Stress: how hard each place is being squeezed. */
 export const stressColor = ({ land, squeeze }: Sample) =>
   mix(select(land, rgb(0x3a3936), rgb(0x15171c)), rgb(0xff5a2a), clamp(squeeze, 0, 1));
+
+/**
+ * Mantle: the heat under the plates (`systems/mantle.ts`), from blue where
+ * it is cold and sinking through grey to orange where it is warm and
+ * rising, in bands so that the way it flows, from warm to cold across the
+ * bands, can be read. Land is a little lighter than sea.
+ */
+export function mantleColor({ land }: Sample, heat: Node): Node {
+  const cold = rgb(0x2b6cb0);
+  const even = rgb(0x4a4d55);
+  const warm = rgb(0xe8662a);
+  const ramp = mix(mix(cold, even, smoothstep(0.1, 0.5, heat)), warm, smoothstep(0.5, 0.9, heat));
+  const band = heat.mul(20).fract().mul(0.2).add(0.8);
+  return ramp.mul(band).mul(select(land, float(1.15), float(0.85)));
+}

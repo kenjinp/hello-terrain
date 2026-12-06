@@ -16,6 +16,7 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_VIEWS, type PlateSimView } from "../types";
+import type { Mantle } from "../systems/mantle";
 import type { World } from "../world";
 import { featuresColor } from "./features";
 import {
@@ -23,6 +24,7 @@ import {
   crustColor,
   elevationColor,
   landColor,
+  mantleColor,
   plateColor,
   stressColor,
   terrainColor,
@@ -53,6 +55,7 @@ export function mercatorDirection(u: number, v: number): [number, number, number
  */
 export function createColorNode(
   world: World,
+  mantle: Mantle,
   projection: "globe" | "mercator" | "window" = "globe",
 ): Node {
   return Fn(() => {
@@ -95,6 +98,7 @@ export function createColorNode(
       features: featuresColor(world, sample),
       land: landColor(sample),
       volcanism: volcanismColor(world, sample),
+      mantle: mantleColor(sample, mantle.heatAt(direction)),
     };
     const color = vec3(0).toVar();
     PLATE_SIM_VIEWS.forEach((name, index) => {

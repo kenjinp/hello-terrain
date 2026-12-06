@@ -65,10 +65,9 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - **What was learnt:** lowland erosion alone drains coasts into shallow sea (level 9: land 21%, shallow 17.8%). Deltas have to make land for the planet to keep its shore. The margin test's deep shelf break was a measuring fault, not missing sediment.
 - **Left over:** the rift's shelf and the mean land height both want item E.
 
-### B. Mantle heat field, as a map layer only
-- **What:** one field, heat under each cell, on a coarse grid (level 5 or 6). Slabs cool it, continents insulate it, young floor vents it. Flow runs from hot to cold. It drives nothing yet; it is drawn.
-- **Decide from it:** whether it organises into a few upwellings and downwellings. If not, stop.
-- **Cost:** small. New file `systems/mantle.ts`; one more map layer.
+### B. Mantle heat field, as a map layer only: done
+- `systems/mantle.ts`: heat on a level 5 grid fixed in space. Continents warm it, slabs and young floor cool it, it stirs sideways. Drawn as the `mantle` view; the audit photographs it.
+- **What it shows** (level 8, seed 4, 1,500 Myr): one broad warm region under the continents once they have gathered, the rest near even, and only faint cold rings at trenches. So it does organise, but as one upwelling under the supercontinent; the downwellings are weak because trenches are few and narrow against a 350 km cell. Enough to try C: flow from the warm region outward is what would break a supercontinent.
 
 ### C. Plates ride the mantle
 - **What:** each plate's drive is the flow added up under it, replacing the random drift in `plates/mantle.ts`. Keep the old drive behind a setting until the audit matches.

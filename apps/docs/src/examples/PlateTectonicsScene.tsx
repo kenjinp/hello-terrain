@@ -33,6 +33,7 @@ const VIEW_NOTES: Record<PlateSimView, string> = {
   land: "everything above sea level; all sea one blue",
   volcanism:
     "volcanic rock: violet where old, orange to white where erupting, hotspots ringed cyan",
+  mantle: "heat under the plates: orange where it is warm and rising, blue where cold and sinking",
 };
 
 function Hud({
@@ -194,6 +195,8 @@ function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
       return [squeeze, cause, kind];
     case "features":
       return [feature, squeeze, cause, kind];
+    case "mantle":
+      return [plate, speed, kind];
     case "volcanism":
       return [
         [
