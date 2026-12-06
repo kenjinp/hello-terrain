@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T16:06:40Z
+updated_at: 2026-12-06T16:48:59Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -224,3 +224,6 @@ Isolated finite-cell membrane energy products pass200 GPU cases against independ
 Isolated signed64 fixed-point/paired publication passes22 independent BigInt GPU cases: exact words, invalid-input exclusion, rounding boundaries, carries/cancellation and repeat; decoded error0. Synthetic32cycles median1.49504msGPU, <=2bindings, no live pass/storage change. Independent L9 one-cell matrix witness shows float32 soft-mode stiffness8.09times too large; paired entries preserve it. Typecheck/lint pass, hashes recorded. Coupled force matrix/solve, conservative deformation/localization/fracture and all physical/pacing/final gates remain open.
 
 Coupled8-mode GPU equilibrium passes19 analytic/manufactured/finite-cap/lifecycle groups, original14torque and22accumulator checks retained. Paired block LDL/PCG, internal1e-10 and independent1e-6 original-residual/correction gates,4096iteration failure limit. Strong-contact amplitude error0.2423%→3.76e-11;L9 onecell error9.88e-7.48plates/384modes converge87iterations, two128tick solves52.41–53.45msGPU, worstbatch.893ms;40,384Bscratch,<=3bindings. Rejected shader-loop/symmetry/stopping variants documented;typecheck/lintpass. No live force integration: matrix/load assembly, deformation/localization/rupture, feature targets and final interactive pacing remain open.
+
+
+Bounded finite-cell GPU matrix projection passes seven L8/9 fixture groups and full-grid L7/8/9 independent moment checks, error<9.61e-8. Direct GPU projection-to-equilibrium composition passes prescribed mantle drive, amplitude error<6.96e-7 and power error<8.06e-8. Leading unused-slot regression fixed; old200cap checks retained. L9 monolithic26.22ms becomes33 batches, worst1.72ms but total35–40ms; exact matrix equality, partial/reset/idle/failure preservation.77,004B,<=2 projection bindings, no live pass/storage. Typecheck/lintpass; equations, rejected variants and evidence hashes recorded. Boundary forces, conservative deformation/localization/rupture, physical73/32/4 failures and final interactive pacing remain open.

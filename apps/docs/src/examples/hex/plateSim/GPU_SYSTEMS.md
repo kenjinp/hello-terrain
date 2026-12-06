@@ -669,3 +669,41 @@ solves including idle tails take52.41–53.45msGPU, with worst individual iterat
 batch0.893ms in the final three samples. This is isolated algebra cost, not a
 live level-9 step or frame rate. Physical force assembly, conservative deformation,
 localization and rupture remain required before replacing the CPU fracture bridge.
+
+
+## Bounded finite-cell membrane projection (isolated)
+
+`systems/membraneProjection` assembles each plate's eight-mode basal and
+Newtonian sheet resistance from occupied spherical cells. It uses the factored
+cap Gram products above, paired arithmetic and Q60 signed-wide accumulation.
+The basal block is retained separately so a prescribed degree-two mantle mode
+vector supplies the consistent force `B*m`. The mean blocks divide by occupied
+cell count. A future coupled matrix must use symmetric area scaling
+`x'=sqrt(N)*x`, scaling contact blocks by `1/sqrt(N_i*N_j)` and loads consistently.
+Empty slots publish zero blocks; the solver adapter must remove their degrees
+of freedom or give them identity equations with zero loads.
+
+Inputs remain immutable from initialization through completion. Two setup
+passes clear the accumulators and count valid cells. Each subsequent fixed batch
+samples at most 32,768 slots, advances a GPU cursor and conditionally publishes.
+Only a complete, valid sum replaces the previous matrix. Reset discards partial
+work, invalid material preserves the prior result, and idle ticks do not publish
+again. Workgroup barriers are unconditional. The convenience `passes` array
+submits the entire transaction for diagnostics; interactive scheduling must use
+`stepPasses` and the GPU completion flag. No readback chooses a batch.
+
+At 48 plate slots, projection storage is 77,004 B and each kernel uses at most
+two storage bindings. Full-grid L7/8/9 results match independent cap-moment
+integration within 9.61e-8 normalized error and are bit-identical across bounded
+and monolithic accumulation. Small L8/9 fixtures also feed the GPU matrices
+straight into `membraneBalance`, with prescribed basal forcing: amplitude error
+is below 6.96e-7 against independent quadrature plus a double-precision solve;
+mechanical work and dissipation agree within 8.06e-8. These fixtures do not yet
+include boundary contacts, tractions, material deformation or rupture.
+
+On RTX4090, monolithic L9 assembly takes 26.22 ms. Batching yields a largest
+observed batch of 1.72 ms, with 35.21–40.22 ms total GPU work across 33 batches.
+This is a latency/throughput tradeoff, not a rendered-frame performance result.
+The projection adds no live pass or storage until its force transaction is wired
+into evolution. Physical feature mismatches and final interactive pacing remain
+open.
