@@ -14,16 +14,12 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import {
-  COUNTER_GRIP,
-  COUNTER_CONTACTS,
   COUNTER_PULL,
-  COUNTER_RESIST,
   COUNTER_TRENCH,
   FORCE_SCALE,
   OROGENY_STRESS,
   PLATE_SIM_MAX_RATE,
   PLANET_RADIUS_KM,
-  SEA_LEVEL_CRUST,
   TYPICAL_CLOSING,
 } from "../constants";
 import {
@@ -38,7 +34,6 @@ import { boundaryTag } from "../tags";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
 import { addTorque } from "./plateForces";
-import { accumulatePlateContact, PLATE_CONTACT_WORDS, plateContactPair } from "./plateContact";
 
 /**
  * Subduction: where two plates overlap, the one underneath is lost and the
@@ -73,7 +68,7 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
   const byRate = closing.div(PLATE_SIM_MAX_RATE * TYPICAL_CLOSING);
   // Colliding continents hold each other nearly still, so their speed says
   // little. What crumples them is the stress across the join: the load each
-  // plate is putting on its collisions (see `plates/forces.ts`), taken
+  // plate is putting on its collisions (see `systems/plateReactions.ts`), taken
   // across this boundary and averaged between the two.
   const stress = select(
     length(facing).greaterThan(world.cellAngle * 0.05),
@@ -118,38 +113,13 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
 
   // Rock crossing this boundary is counted and accreted by transportCrust.
 
-  // The forces this meeting puts on the two plates (see `plates/forces.ts`).
+  // The forces this meeting puts on the two plates (see `systems/plateReactions.ts`).
   // A cell stands for its own width of boundary, in thousands of km.
   const boundary = world.cellKm / 1000;
   If(squeeze.greaterThan(0), () => {
     If(lowerLand.and(upperLand), () => {
-      // Land pressed on land. The join is strong against sliding: each
-      // drags on the other in proportion to how fast they are moving past
-      // each other along it. Closing head on is not held back this way;
-      // that is the mountains' job, below.
-      const towards = facing.div(max(length(facing), 1e-6)).toVar();
-      const sliding = relative.sub(towards.mul(max(dot(relative, towards), 0)));
-      const grip = cross(center, sliding.div(PLATE_SIM_MAX_RATE)).mul(boundary).toVar();
-      addTorque(world, upperPlate, COUNTER_GRIP, grip);
-      addTorque(world, arrival.underPlate, COUNTER_GRIP, grip.negate());
-      if (world.gpuTime) {
-        // Sliding contact geometry for the coupled GPU force solver. The
-        // current CPU reaction is unchanged while its replacement is tested.
-        const pair = plateContactPair(upperPlate.sub(1), arrival.underPlate.sub(1));
-        const along = cross(center, towards).toVar();
-        accumulatePlateContact(
-          world.counters.node,
-          pair.mul(PLATE_CONTACT_WORDS).add(COUNTER_CONTACTS),
-          cross(center, along),
-        );
-      }
-      // And the belt pushes back: high ground bears outward on both plates
-      // with a force that goes as its height squared. This is what brings a
-      // collision to a halt, once the mountains are high enough.
-      const height = max(arrival.crust.x.sub(SEA_LEVEL_CRUST), 0);
-      const outward = cross(center, towards).mul(height.mul(height).mul(boundary)).toVar();
-      addTorque(world, upperPlate, COUNTER_RESIST, outward);
-      addTorque(world, arrival.underPlate, COUNTER_RESIST, outward.negate());
+      // Legacy overlap count remains a diagnostic. Continental traction is
+      // integrated over shared edges by boundaryForces, independently of closing speed.
       atomicAdd(world.counters.node.element(world.counterRow(upperPlate)), uint(1));
       atomicAdd(world.counters.node.element(world.counterRow(arrival.underPlate)), uint(1));
     }).ElseIf(lowerLand.not(), () => {

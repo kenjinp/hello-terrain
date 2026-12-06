@@ -3125,3 +3125,151 @@ Raw evidence remains in the task data directory:
 - `hardware-canonical-vertex-converging-level-8.json`: `c6f310b8586be5ef4c7aed3743cac4594d638fb00c84d0e3d9ef67cd75444667`
 
 - `hardware-canonical-vertex-max-full-level-8.json`: `6cb05a8786a57d47bc99b9e657f0430a9ca8825d25a2d7b1dd218206af8fb0e7`
+
+
+## Live GPU plate force balance and physical edge tractions (December 6)
+
+Intermediate implementation checkpoint after 546cb82; not feature completion.
+The live GPU clock now waits for converged plate torque balance after each
+completed movement/aging step. It then publishes angular velocity/load and
+clears that step's force observations. CPU force relaxation is removed.
+Prescribed flow is a separate input, and diagnostic snapshots read GPU motion.
+CPU mantle/fracture selection, outer clock polling and request clamps remain
+explicitly outside the final GPU-only contract.
+
+The model/units, primary references and unresolved constitutive approximations
+are in GPU_SYSTEMS.md. Contact length now comes from actual shared spherical
+edges, including stationary contacts. Normal repulsion comes from the actual
+column's integrated lithostatic pressure, replacing the empirical elevation
+squared force. Finite viscous slip resistance and spherical basal drag use
+physical Couette units. No target pattern or scenario-specific force is added.
+
+Same hardware: Windows Chrome 158, nonfallback RTX 4090/Lovelace, timestamp
+queries, driver 610.88. Full L8 before (`hardware-canonical-vertex-max-full`)
+**73 pass / 32 fail / 4 info**; after (`hardware-physical-edge-full`)
+**74 / 31 / 4**, 131.56 s runner time. Every prior pass is preserved. The ten
+scenarios other than collision and planet have bit-identical full verdicts
+(including sections, metrics and checks). These are harness timings, not frame
+pacing measurements.
+
+| Scenario | Pass | Fail | Info |
+|---|---:|---:|---:|
+| ridge | 5 | 2 | 0 |
+| andes | 9 | 4 | 0 |
+| island-arc | 8 | 1 | 0 |
+| collision | 11 | 0 | 0 |
+| rift | 6 | 3 | 0 |
+| margin | 7 | 4 | 1 |
+| hotspot | 6 | 2 | 1 |
+| transform | 5 | 2 | 1 |
+| accretion | 3 | 3 | 0 |
+| erosion | 6 | 1 | 1 |
+| levels | 3 | 2 | 0 |
+| planet | 5 | 7 | 0 |
+
+Collision at 40 Myr uses the original 4000–6000 m height, 300–1500 km width,
+55–80 km root, ≤9000 m point-peak and conservation/slowing targets.
+
+| Metric | Before L8 | After L8 | After L9 | Half dt L8 | Half dt L9 |
+|---|---:|---:|---:|---:|---:|
+| Mean belt height, m | 6108.70 | 5222.89 | 5992.65 | 5257.97 | 5984.98 |
+| Belt width, km | 1168.93 | 771.93 | 672.69 | 771.93 | 683.71 |
+| Maximum crust, km | 73.80 | 69.40 | 67.91 | 69.69 | 68.37 |
+| Point peak, m (rounded judge value) | 6520 | 5360 | 6960 | 5300 | 6630 |
+| Closing speed / initial | 10.4% | 17.6% | 16.3% | 17.5% | 16.5% |
+| Checks | 10/1 | 11/0 | 11/0 | 11/0 | 11/0 |
+
+Symmetric L8/L9 differences: height 13.73%, width 13.74%, root 2.18%, each
+within the existing 15% level-agreement criterion. Half dt means changing
+world.maxStepYears' 0.3 factor to 0.15, with all physical coefficients and final
+time unchanged. Height changes 0.67%/0.13%, width 0%/1.63%, root 0.42%/0.68%
+at L8/L9. The L9 height is close to the upper target; this is measured
+agreement, not a claim of convergence at all finer grids.
+
+Planet still has seven failing targets. Its maximum height worsens from
+9980 to 32390 m; land falls 23.0→21.7%, mean land rises 1720→1780 m,
+continental fraction falls 27.6→27.4%. Mean sea depth improves 5050→4500 m
+but still fails. Existing passes remain: bimodality 27.1%, submerged continental
+share 21.6%, solid inventory 98.4%, 12 plates, median speed 3.7 cm/yr.
+The high peak is an unresolved failure, not hidden by the aggregate pass gain.
+Erosion width remains 2.64× and the previously listed shelf, arc, accretion,
+transform, hotspot and Andes resolution failures remain unchanged.
+
+Independent evidence using the same live builders:
+
+- Nine layered lithostatic integrals pass; maximum absolute error 2.87e-5 TN/m.
+  The separate compensated 70 km Airy case is 7.6473409 TN/m, GPU error
+  4.63e-6 TN/m. Rigid uncompensated volcanic support explicitly retains
+  reference-depth dependence. Tiny-relief checks use absolute error and do
+  not establish high relative accuracy near zero pressure.
+- Six physical edge fixtures pass: 32/64/128-segment half-circle quadrature,
+  rotated axes, duplicate reversed edges, zero velocity and noncontinental
+  exclusion. Net internal torque is exactly zero. Tensor relative error
+  ≤5.28e-5; gravity quadrature error declines 4.01e-4→3.48e-5.
+- Seven reaction transaction fixtures pass with physical drag coefficients;
+  maximum spin/load error 2.40e-7 against independent equations.
+- Actual stationary/converging hemisphere fixtures at L8/9 pass with/without
+  provenance. All six tensor moments agree with separately sorted,
+  double-precision spherical polygon quadrature to 7.19e-7 / 6.56e-7 of
+  boundary length. Reset and provenance results are exact; positive
+  semidefiniteness, empty contacts and clearing also pass. The obsolete
+  nominal-overlap-count trace assertion is replaced by actual geometric
+  integration, retaining its 0.002 tolerance. Old assertion failures are kept
+  in `hardware-physical-edge-cost-level-9.json`, not reported as passes.
+- Actual GPU-driven free plate rotation at L8/9 passes rest-to-motion and
+  above-reference-speed cases. Maximum accumulated angle error is 7.22e-9
+  rad, relative column error 1.92e-6 and inventory error 7.81e-9; reset repeats.
+
+The geometry fixture's L9 frozen movement batches (64 dispatches) cost
+72.2842 / 72.8402 / 72.8279 ms GPU, median 1.1379 ms/dispatch. The earlier
+optimized transport baseline median was 1.1298 ms/dispatch; +0.0081 ms
+(+0.72%) is within the observed timing spread. This freezes inputs and excludes
+interactive rendering, completed force solves, river barriers and host pacing;
+it cannot establish the required stutter improvement. No extra movement
+binding/pass is added. Force integration adds 6980 B transaction state,
+4 B gate, 768 B input flow and 1536 B additional transitional observation.
+
+Rejected force experiments remain reproducible:
+
+| Frozen bundle | L8 collision | L9 collision | Reason not selected |
+|---|---|---|---|
+| gpu-plate-reactions-live-first | 8/3, height1390m | — | Legacy GRIP1500 fails instantaneous GPU equilibrium. |
+| gpu-plate-reactions-no-grip | 10/1, height6260m | — | No viscous shear; height still fails. |
+| gpu-plate-reactions-couette | 11/0, height5900m | 9/2, height7710m | Overlap contact is resolution dependent; L9 slowing also fails. |
+| gpu-couette-wide | 11/0, height5940m | 10/1, height7260m | Stronger effective resistance does not repair geometry. |
+| gpu-couette-strong | 11/0, height5750m | 10/1, height7030m | Same unresolved resolution failure. |
+| gpu-couette-persistent-contact | height8820m | height12390m | Persisting overlap-based loads alone destabilizes the belt. |
+| gpu-couette-edge-contact | height3250m | height3550m | Geometric contact improves agreement; old empirical pressure/drag scale underpredicts height. |
+
+The selected `gpu-physical-edge-forces` / `gpu-physical-edge-fixtures` bundles
+use shared edges, physical pressure units and spherical basal drag. Source maps
+freeze the implementations; `gpu-physical-edge-half-step` changes only dt.
+`gpu-physical-edge-geometry` adds the independent live polygon fixture. Harness
+calls: `runScenarios(8, [], label)`, `runScenarios(9, ["collision"], label)`,
+`runLithostaticForceCheck(label)`, `runBoundaryForcesCheck(label)`,
+`runPlateReactionsCheck(label)`, `runLiveReactionsCheck(level, label)` and
+`runLiveContactsCheck(level, label)`. All raw JSON/source maps and the exhaustive
+L0–9 geometric bound scan are in the task evidence directory. SHA-256:
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-physical-edge-full-level-8.json` | `81b719c672fbc4ffa2fccbe13fc2fb7f64ad6e66bf2b38b31a9ce27c6d7ab9e7` |
+| `hardware-physical-edge-forces-level-9.json` | `80d574a2d9e1362a2b626a9dcb9b225eec2351666c414ae688260cf290f5fd8a` |
+| `hardware-physical-edge-half-step-level-8.json` | `46535d86163d1af2a478b37883248b9fe5130bb7e1b8642ba447640b4934e1b9` |
+| `hardware-physical-edge-half-step-level-9.json` | `7918deb385efb27ef7995111f5774fa0eabde54a54f226d942efefc906b44017` |
+| `hardware-physical-lithostatic-force-level-0.json` | `b729f7116bf94f2bc8f325ac923c7611548274f5b53366dd0152484db60e4333` |
+| `hardware-physical-boundary-forces-level-0.json` | `78e3ea85130b8e522d0cdd1d43056ca774312ad502f614b966366a60ae3f0ab4` |
+| `hardware-physical-edge-geometry-level-8.json` | `0991c97c3a27069b627cd073ee63d16025753b1238979d5d09aeac516ee75894` |
+| `hardware-physical-edge-geometry-level-9.json` | `3380713ea27964f7e7035c5eda4100686f4e00ee7e01d9f447e319b7166388e5` |
+| `hardware-physical-edge-reactions-level-0.json` | `e0df90938a1e03559b183200a7e6baabe09bc9f2f504ead48d8839c7f48720d2` |
+| `hardware-physical-edge-live-reactions-level-8.json` | `239c52727d4cae75c574cdaeb46afd809d266fe87da23104beb3624548101fd8` |
+| `hardware-physical-edge-live-reactions-level-9.json` | `6fbe205499f67aabcd5089104ca6893fec9e8373cdb4139e583da8d4a2e8a3a7` |
+
+Final force-checkpoint preservation: 24 scheduler, five public-clock and five
+64-bit contact fixtures pass. The coupled reaction/clock fixture initially
+retained the old unit basal drag in its independent two-plate formula; applying
+the model’s spherical 2/3 projection fixes that reference, with the original
+1e-8 angular-error tolerance unchanged. Both cases now pass (maximum error
+1.0651332871258745e-09 rad). The rejected stale-reference run is preserved as
+`hardware-physical-edge-final-composition-level-0.json`. Corrected evidence
+`hardware-physical-edge-final-reference-composition-level-0.json`, SHA-256 `f64f15049869f77cec5904c1c6b4677e2be26ed9aec63e2e7f1a3bd73582fd2b`. Docs typecheck and focused lint pass.

@@ -22,7 +22,7 @@ cannot establish correctness of the live path. Grid construction is static input
 
 `systems/stepRuntime.ts` submits a fixed sequence: begin → rigid rotation/plume
 source → movement → GPU exchange-count calculation → a pair of exchanges →
-aging when exchanges finish → clock commit → river stages → GPU river completion. Each batch contains eight repetitions;
+aging when exchanges finish → clock commit → converged plate reaction → river stages → GPU river completion. Each batch contains eight repetitions;
 GPU state selects the work. The odd exchange count preserves buffer parity and
 includes the final exchange in aging. Time advances only after that aging pass.
 
@@ -47,10 +47,10 @@ pending time. Exact zero forcing bypasses the solver without touching columns.
 Reset is an explicit host input that clears the river controller before the next
 request. No river convergence readback chooses a physical stage or result.
 
-The public `advance` API still polls a 64-byte clock observation to fulfill its
-complete-request promise. CPU plate reactions, this outer scheduling dependency,
-request clamps and call-based reorganisation remain outside the final GPU-only
-contract. The interactive path must become bounded submission with retained time
+The public `advance` API still polls a 1600-byte clock/motion observation to
+fulfill its complete-request promise and refresh the legacy fracture mirror.
+CPU mantle/fracture, this outer scheduling dependency, request clamps and
+call-based reorganisation remain outside the final GPU-only contract. The interactive path must become bounded submission with retained time
 while plate forces and rifting migrate; this is not a completion claim.
 
 ## Behavior inventory
@@ -75,7 +75,7 @@ markers use each reservoir's normalized storage scale and physical solid km in s
 | Arc/hotspot volcanism | subduction/source flux, dt → V/C/T | GPU, live | Slab-depth source placement; source partition and caps remain; weathering conserves solid into porous bulk. |
 | River routing/incision/transport | surface, columns → drainage and C/S/V/Q | GPU, live | Shared physical builders and dimensional adapter; marine feature targets still fail. |
 | Census/ledger | running counters → time integrals, budget | GPU observer live; CPU consumer pending replacement | Per-step unsigned/signed wrap decoding and physical-time weighting; diagnostic budget never repairs material. |
-| Plate forces | census, mantle, P → spin/load | CPU | Overdamped torque balance with empirical gains and numerical relaxation; GPU update and physical cadence remain. |
+| Plate forces | census, mantle, contacts, P → spin/load | GPU, live | Converged overdamped torque balance after each physical step; viscous contact and integrated lithostatic pressure; reduced slab/load laws remain approximations. |
 | Mantle forcing | time, seed → flow/target | CPU | Prescribed stochastic flow is not a convection solution. |
 | Strain/fracture selection | stress/thermal state → strain, new ownership | CPU selection, GPU rewrite | Existing size/insulation thresholds and 24-plane scoring are heuristic; replace with a documented physical approximation. |
 
@@ -87,14 +87,14 @@ explicitly pending removal. River material columns are no longer read back to ev
 force observations against their actual duration. Its 6,912 B of state holds
 previous integer counters and five vec4 records per plate. Signed torques and
 unsigned inventories are decoded before float conversion; interval clearing
-preserves counter history and the diagnostic ledger. The CPU reaction path still
-consumes its old census until the GPU torque/fracture replacement is integrated.
+preserves counter history and the diagnostic ledger. The GPU force transaction consumes one completed physical step per window.
+The remaining CPU mantle/fracture/ledger bridge still reads the old counters.
 Independent wrap/unequal-step/idle/reset fixtures pass, and the real level-8/9
 clock fixtures have zero area, duration or step-count error. Isolated 1024-sample
 GPU cost is 21.4 ms; no physical result changes in collision/erosion preservation.
 
-`plateTorqueBalance` is an independently tested GPU replacement for the
-call-dependent half-relaxation in the current CPU force consumer. It solves
+`plateTorqueBalance` replaces the removed CPU force consumer and its
+call-dependent half-relaxation. It solves
 `d_i ω_i + Σ K_ij (ω_i − ω_j) = τ_i`, with positive angular mantle drag
 and symmetric positive-semidefinite contact tensors. This is the minimizer of
 the quadratic dissipation potential minus applied torque work; each contact
@@ -107,35 +107,86 @@ The 48-plate fixture reaches that gate in 226 iterations, uses 4640 B of solver
 state, and costs 12.60 ms GPU for 512 fixed scheduled iterations including idle
 work. Seven fixtures pass against independent double-precision elimination,
 including strongly locked and directional contacts, reset and inert completed
-work. It is not live yet: physical contact assembly, force cadence and atomic
-publication of spin/load must be integrated before removing the CPU consumer.
+work. The live physical-step barrier now waits for this solve and atomic publication
+before any further movement or due river.
 
-The live collision kernel now also records the geometry needed by that solver.
-For position r and along-boundary tangent t, its angular resistance tensor is
-`(r × t)(r × t)ᵀ` times observed boundary length. Quantizing the axis before
-forming its integer outer product preserves positive semidefiniteness before
-float conversion. Exact signed two-word atomics accumulate six symmetric
-components per unordered pair in the existing counter binding. A separate
-`plateContacts` pass consumes/clears those records after completed steps and
-integrates them in Myr. It adds 54144 B of counters and 36112 B of moments.
-No spin or load uses the new observer yet. Collision/erosion sections, metrics
-and checks remain exactly unchanged. Standalone signed-overflow/negative-quantum
-and composed torque fixtures pass; actual level-8/9 motion fixtures repeat
-exactly with/without provenance. This uses the existing nominal cell-width
-contact measure and overlap detection; it does not establish geometric
-resolution agreement or resolve their discretization error.
+The live `boundaryForces` behavior visits every shared continental edge once,
+using the same spherical triangle vertices as transport. For midpoint r and
+along-edge tangent t it accumulates `L (r × t)(r × t)ᵀ`, where L is the actual
+great-circle edge length. This replaces intermittent parcel-overlap contact
+counts; it persists at zero velocity and during unloading. Quantizing the
+weighted axis before its integer outer product preserves positive semidefiniteness.
+Exact signed two-word atomics hold six components per unordered pair; a separate
+`plateContacts` pass integrates/clears them after each step. Its existing 54144 B
+of counters and 36112 B of moments are reused, with no new movement binding.
+The axis scale uses the conservative bound L < 2 cell widths (exhaustively
+checked at levels 0–9; largest observed ratio 0.868). Static live L8/9 tensors
+agree with independent double-precision polygon quadrature to 7.19e-7 of total
+boundary length. Moving and stationary cases repeat exactly with either
+provenance mode. The previous trace-versus-overlap-count assertion is replaced
+by this geometric reference, retaining the 0.002 tolerance and all reset,
+positive-semidefinite, unused-slot and counter-clear checks.
 
-`plateReactions` now wraps the torque solver as a GPU transaction. It samples
-mean census/forcing inputs, retains the existing documented force coefficients,
-solves, then publishes spin/load only after original-equation convergence.
-Empty slots retire; failed solves preserve prior motion; repeated sequence
-numbers cannot apply twice. Collision tuning is frozen for the transaction.
-Its 48-slot state is 6980 B including the solver. Seven lifecycle/force fixtures
-and an actual reaction/clock composition pass. The optional clock reaction
-barrier precedes the next movement and any due river; failure retains backlog
-with error 4. All 24 standalone scheduler cases and five existing public-clock
-cases pass. These components are not yet connected to the live reaction path;
-CPU forcing/fracture ownership and final feature/pacing gates remain open.
+`plateReactions` freezes force inputs, solves, then publishes all spin/load
+records only after convergence. Empty slots retire; failed solves preserve
+prior motion; repeated sequence numbers cannot apply twice. Collision tuning
+is frozen for the transaction. The reaction state is 6980 B including the
+solver; live integration adds a 4 B observation-clear gate, 768 B of prescribed
+flow inputs and 1536 B to the transitional host observation. Seven transaction
+fixtures, the reaction/clock composition, 24 scheduler cases and five public
+clock cases pass. Free rotating-plate live fixtures at L8/9 also cover reset,
+zero initial speed and speed above the former reference maximum. GPU-selected
+dt shrinks for faster solved motion; motion is not artificially capped.
+
+### Force model and units
+
+Basal traction follows Couette shear, `eta_m (v-u)/h`, with reference mantle
+viscosity 1e20 Pa s and shear depth 200 km. This is an effective plate-drag
+approximation, consistent with the reference scale in
+[Iaffaldano (2014)](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2013gc005088).
+The angular drag uses the isotropic mean `I-rrᵀ = (2/3) I`, exact for a uniform
+hemisphere. Irregular plate shapes and continental roots still use this scalar
+approximation and the existing factor-three continental coupling; they are
+not a resolved mantle or full shape-dependent traction solve.
+
+Along-boundary slip uses a viscous zone: force per length is
+`eta_b H (v_i-v_j)/w`. Dividing by basal drag gives effective length
+`ell = (eta_b/eta_m) H h/w`. With eta_b=1e20 Pa s, H=100 km and w=30 km,
+ell=666.667 km. Areas are stored in million km² and contact lengths in thousand
+km, so `GRIP_GAIN=ell/1000`. The 30 km / 1e20 Pa s weak-zone reference follows
+[Goldberg and Holt (2024)](https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2023GC011134).
+Viscosity and width jointly specify effective resistance; neither is an
+independently measured literal global boundary property. The existing grip
+slider scales this resistance and the normal pressure traction together.
+
+Normal repulsion uses the depth-integrated lithostatic pressure anomaly of the
+actual C/S/V/water column relative to flat 35 km continental crust. The integral
+starts at a fixed depth 100 km below sea level, not at a surface-following base;
+see the fixed-depth thin-sheet construction in
+[Ghosh et al. (2006)](https://ceas.iisc.ac.in/~aghosh/Ghosh_geology06.pdf).
+`lithostaticForceTN` evaluates density jumps with factored square differences,
+returns TN/m, and includes sediment/water loading using the shared densities.
+For a compensated 70 km crustal column it gives 7.64734 TN/m, consistent in
+scale with the Tibetan plateau pressure contrasts discussed by
+[Macherel et al. (2024)](https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2023GC011356).
+The two incident anomalies are averaged at each face and clamped to repulsion;
+no cohesive tensile law is implied. Multiplying by physical edge length and
+opposite tangent-plane normals supplies exactly equal/opposite internal torques.
+`RESIST_GAIN` converts TN/m to the same normalized Couette balance, replacing
+the former empirical height-squared coefficient. Nine independent layered
+pressure-integral fixtures pass, including submerged columns, roots below the
+reference plane, tiny relief and a separate Airy analytic solution. Six contact
+fixtures verify rotated axes, quadrature refinement, duplicate suppression,
+noncontinental exclusion and zero net internal torque.
+
+Rigid volcanic support remains an explicit inherited approximation: an
+uncompensated volcanic load makes the pressure anomaly depend on reference
+depth. Compaction, volcanic flexure and the full lateral stress field remain
+unresolved. The existing reduced slab-pull gain and stress-to-shortening law
+are not validated by the new contact tests and remain visible approximations.
+Full L8 preservation improves from 73/32/4 to 74/31/4, with every previous pass
+retained. Collision passes all 11 checks at L8/9 and at half timestep; the
+planet peak-height failure worsens and the other feature gaps remain open.
 
 Uniform-column transport now uses canonical shared triangle vertices. Four
 axial/oblique high-spin fixtures at levels 8/9 fail before and pass after;

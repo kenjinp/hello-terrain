@@ -76,7 +76,7 @@ export function createWorld(
   const tag = pair();
 
   // Per plate: rotation quaternion, angular velocity, then the load it puts
-  // on its collisions (see `plates/forces.ts`).
+  // on its collisions (see `systems/plateReactions.ts`).
   // Plate motion and plume sources share one small buffer. Their own update
   // systems write it; aging reads it (or also writes optional provenance).
   // Aging
@@ -90,6 +90,11 @@ export function createWorld(
   const sourceData = new Float32Array(sourceFloats + (trackInitialVolcanic ? slotCount * 8 : 0));
   const plateData = sourceData.subarray(0, PLATE_SIM_MAX_PLATES * 12);
   const plateAttribute = new StorageBufferAttribute(sourceData, 4);
+  // Prescribed mantle flow is separate from evolving spin. The remaining
+  // legacy mantle provider may update this input without overwriting GPU motion.
+  const flowData = new Float32Array(PLATE_SIM_MAX_PLATES * 4);
+  const flowAttribute = new StorageBufferAttribute(flowData, 4);
+  const flowStorage = storage(flowAttribute, "vec4", PLATE_SIM_MAX_PLATES);
   const sourceStorage = storage(plateAttribute, "vec4", sourceData.length / 4);
   // A pass that writes poses and reads the shared clock must use one storage
   // view. Binding this same buffer as both read-only and writable in that pass
@@ -191,10 +196,16 @@ export function createWorld(
     crust,
     tag,
     plates: {
+      cpuCurrent: true,
       data: plateData,
       attribute: plateAttribute,
       /** Mutable pose/velocity/load records. Never upload stale CPU poses. */
       element: (row: Node) => sourceStorage.element(row),
+    },
+    plateFlow: {
+      data: flowData,
+      attribute: flowAttribute,
+      element: (plate: Node) => flowStorage.element(plate),
     },
     counters: { data: counterData, attribute: counterAttribute, node: counters },
     hotspots: {
@@ -205,6 +216,9 @@ export function createWorld(
     },
 
     uniforms: {
+      forcesEnabled: uniform(false),
+      slabPull: uniform(DEFAULT_PARAMS.slabPull),
+      collisionGrip: uniform(DEFAULT_PARAMS.collisionGrip),
       /** Length of the step being taken, in million years. */
       years,
       /** Prescribed interval start for standalone fixtures using host timing. */

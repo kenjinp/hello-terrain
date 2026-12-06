@@ -5,10 +5,8 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T11:26:31Z
+updated_at: 2026-12-06T12:01:56Z
 ---
-
-
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
 
@@ -185,3 +183,6 @@ GPU force transaction and optional clock barrier pass7publication/closed-form fi
 
 
 Shared triangle vertex precision correction eliminates spurious rigid-rotation divergence. Four direct L8/9 axial/oblique transport cases fail before and pass after; worst relative column error6.78e-4→4.18e-6 with unchanged2e-5gate. Existing uniform/mixed/converging inventory checks pass. Isolated fullL8 preserves73/32/4, all passing collision checks; optimized exact summation final full run73/32/4, allverdictsbit-identicaltofullsort. L9 median frozen move1.0878→1.1298ms, no buffers/passes. Typecheck/lintpass. GPU force integration still experimental; physical Couette contact candidate passes collision11/0L8, full/resolution pending; mantle/fracture/final pacing and existing feature gaps remain.
+
+
+Live GPU force transaction now replaces CPU relaxation at every physical step. Shared spherical edges, finite Couette resistance and actual lithostatic pressure pass independent9pressure/6contact/7transaction fixtures and liveL8/9reset/provenance/freeplate checks. FullL8 preserves all prior passes,73/32/4→74/31/4; ten nonforce verdicts bit-identical. Collision11/0 atL8/9 and halfdt; level height/width/root differences13.73%/13.74%/2.18%. L9frozenmovement1.1379ms, notinteractivepacing. Planet peak worsens9980→32390m and remains open; rejected force variants/evidencehashes documented. GPU mantle/fracture, bounded scheduling, remaining physical targets, final suites and publication still required.

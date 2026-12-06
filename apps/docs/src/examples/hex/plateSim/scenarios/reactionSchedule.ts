@@ -88,10 +88,16 @@ export async function checkReactionSchedule(renderer: WebGPURenderer) {
       const partial = await read();
       tick(128);
       const result = await read();
-      const k = (22 * GRIP_GAIN) / 1000,
+      // A uniform spherical plate contributes the angular projection 2/3
+      // of its area. Solve the two scalar torque equations independently.
+      const drag = 2 / 3,
+        k = (22 * GRIP_GAIN) / 1000,
         a = Math.fround(0.01),
         b = Math.fround(-0.005);
-      const velocities = [((1 + k) * a + k * b) / (1 + 2 * k), ((1 + k) * b + k * a) / (1 + 2 * k)];
+      const velocities = [
+        ((drag + k) * a + k * b) / (drag + 2 * k),
+        ((drag + k) * b + k * a) / (drag + 2 * k),
+      ];
       const rotationError = fail
         ? 0
         : Math.max(...velocities.map((v, plate) => Math.abs(result.field[plate * 8 + 20] - v))); // Four post-reaction quarter-Myr steps.

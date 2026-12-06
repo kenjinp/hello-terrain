@@ -1,4 +1,17 @@
-import { Fn, atomicLoad, atomicStore, float, max, storage, uint, uniform } from "three/tsl";
+import {
+  Fn,
+  If,
+  Loop,
+  atomicLoad,
+  atomicStore,
+  float,
+  length,
+  max,
+  storage,
+  uint,
+  uniform,
+  vec4,
+} from "three/tsl";
 import {
   StorageBufferAttribute,
   type IndirectStorageBufferAttribute,
@@ -11,6 +24,7 @@ import {
   MAX_CRUST_SCALE,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
+  PLATE_SIM_MAX_RATE,
 } from "../constants";
 import type { World } from "../world";
 import { createAgeCrust } from "./ageCrust";
@@ -19,6 +33,8 @@ import { createHotspotSources } from "./hotspotSources";
 import { createMoveCrust } from "./moveCrust";
 import { createPlateCensus } from "./plateCensus";
 import { createPlateContacts } from "./plateContacts";
+import { createPlateReactions } from "./plateReactions";
+import { createComputeGate } from "./computeGate";
 import { createPlateRotation } from "./plateRotation";
 import { createRiverErosion } from "./riverErosion";
 import { createStepSchedule } from "./stepSchedule";
@@ -43,14 +59,59 @@ export function createStepRuntime(world: World) {
     count: PLATE_SIM_MAX_PLATES,
     counterAttribute: world.counters.attribute,
     wordOffset: COUNTER_CONTACTS,
-    boundaryLengthKm: world.cellKm,
+    boundaryLengthKm: 2 * world.cellKm,
     enabled: world.clock.readElement(uint(1)).w.equal(3),
     years: world.years,
   });
+  const reactions = createPlateReactions({
+    count: PLATE_SIM_MAX_PLATES,
+    request: world.clock.readElement(uint(1)).w.equal(6),
+    sequence: world.clock.readElement(uint(2)).z,
+    cellAreaKm2: world.cellKm * world.cellKm,
+    cellWidthKm: world.cellKm,
+    slabPull: world.uniforms.slabPull,
+    collisionGrip: world.uniforms.collisionGrip,
+    active: (p) => world.plates.element(p.mul(3).add(1)).w.greaterThan(0),
+    flow: (p) => world.plateFlow.element(p).xyz,
+    statistics: (p) => {
+      const stats = census.mean(p, 0).toVar();
+      const front = float(0).toVar();
+      Loop(PLATE_SIM_MAX_PLATES, ({ i }) => {
+        const other = uint(i);
+        If(other.notEqual(p), () => {
+          const rows = contacts.rows(p, other);
+          front.addAssign(rows[0].x.add(rows[1].y).add(rows[2].z));
+        });
+      });
+      return vec4(front.div(world.cellKm), stats.yzw);
+    },
+    pull: (p) => census.mean(p, 1).xyz,
+    resistance: (p) => census.mean(p, 3).xyz,
+    contact: contacts.rows,
+    write: (p, spin, load, active) => {
+      world.plates.element(p.mul(3).add(1)).assign(vec4(spin, float(active)));
+      world.plates.element(p.mul(3).add(2)).assign(vec4(load, 0));
+    },
+  });
+  const maximumStepYears = Fn(() => {
+    // Keep the existing conservative dt when all speeds are below the old
+    // reference maximum, and shorten it on GPU if a solved plate is faster.
+    const speed = float(PLATE_SIM_MAX_RATE).toVar();
+    Loop(PLATE_SIM_MAX_PLATES, ({ i }) => {
+      speed.assign(max(speed, length(world.plates.element(uint(i).mul(3).add(1)).xyz)));
+    });
+    const step = float(world.maxStepYears).div(max(world.uniforms.mountainRate, 0).add(2)).toVar();
+    // Do not evaluate rate/rate on the unchanged path: hardware reciprocal
+    // approximations need not round that redundant division to exactly one.
+    If(speed.greaterThan(PLATE_SIM_MAX_RATE), () => {
+      step.mulAssign(float(PLATE_SIM_MAX_RATE).div(speed));
+    });
+    return step;
+  })();
   const schedule = createStepSchedule({
     state: world.clock,
     requestedYears,
-    maximumStepYears: float(world.maxStepYears).div(max(world.uniforms.mountainRate, 0).add(2)),
+    maximumStepYears,
     requiredExchanges: (years) =>
       requiredExchangeCount(
         world,
@@ -60,6 +121,11 @@ export function createStepRuntime(world: World) {
     clearMaximumCrust: () => atomicStore(world.counters.node.element(COUNTER_MAX_CRUST), uint(0)),
     riverDone: river.complete,
     riverFailed: river.failed,
+    reaction: {
+      required: world.uniforms.forcesEnabled,
+      complete: reactions.complete,
+      failed: reactions.failed,
+    },
     workgroups: {
       rotation: Math.ceil(PLATE_SIM_MAX_PLATES / 64),
       move: Math.ceil(world.slotCount / 64),
@@ -95,6 +161,12 @@ export function createStepRuntime(world: World) {
   dispatch(second, schedule.dispatch.exchange0to1);
   dispatch(age, schedule.dispatch.age);
   const p = schedule.passes;
+  const reactionGate = createComputeGate();
+  const clearObservations = reactionGate.group(
+    world.clock.readElement(uint(1)).w.equal(6).and(reactions.complete),
+    [census.passes.clearWindow, contacts.passes.clearWindow],
+    "plateSimReactionObservationClearGate",
+  );
   const batch = [
     p.begin,
     rotation.pass,
@@ -110,32 +182,53 @@ export function createStepRuntime(world: World) {
     census.passes.sample,
     contacts.passes.sample,
     p.finish,
+    ...reactions.passes,
+    ...clearObservations,
+    p.finishReaction,
     ...river.passes,
     p.finishRiver,
   ];
-  const observationAttribute = new StorageBufferAttribute(new Float32Array(16), 4);
-  const observation = storage(observationAttribute, "vec4", 4);
+  const observationAttribute = new StorageBufferAttribute(
+    new Float32Array(16 + PLATE_SIM_MAX_PLATES * 8),
+    4,
+  );
+  const observation = storage(observationAttribute, "vec4", 4 + PLATE_SIM_MAX_PLATES * 2);
   const copyClock = Fn(() => {
     for (let row = 0; row < 4; row++)
       observation.element(uint(row)).assign(world.clock.readElement(uint(row)));
+    Loop(PLATE_SIM_MAX_PLATES, ({ i }) => {
+      const plate = uint(i);
+      observation.element(plate.mul(2).add(4)).assign(world.plates.element(plate.mul(3).add(1)));
+      observation.element(plate.mul(2).add(5)).assign(world.plates.element(plate.mul(3).add(2)));
+    });
   })()
     .compute(1)
     .setName("plateSimObserveClock");
   return {
-    bytes: schedule.bytes + river.bytes + census.bytes + contacts.bytes + 64,
+    bytes:
+      schedule.bytes +
+      river.bytes +
+      census.bytes +
+      contacts.bytes +
+      reactions.bytes +
+      reactionGate.bytes +
+      observationAttribute.array.byteLength,
     riverBytes: river.bytes,
     census,
     contacts,
+    reactions,
     resetAuxiliaryState(renderer: WebGPURenderer) {
       river.reset(renderer);
       renderer.compute(census.passes.reset as never);
       renderer.compute(contacts.passes.reset as never);
+      reactions.reset(renderer);
     },
     request(renderer: WebGPURenderer, years: number) {
       requestedYears.value = years;
       schedule.request(renderer);
     },
     tick(renderer: WebGPURenderer, batches = 8) {
+      world.plates.cpuCurrent = false;
       for (let i = 0; i < batches; i++) renderer.compute(batch as never);
     },
 
@@ -148,6 +241,8 @@ export function createStepRuntime(world: World) {
       river.dispose();
       census.dispose();
       contacts.dispose();
+      reactions.dispose();
+      reactionGate.dispose();
       rotation.dispose();
       sources.dispose();
       for (const pass of [move, first, second, age, copyClock]) pass.dispose();

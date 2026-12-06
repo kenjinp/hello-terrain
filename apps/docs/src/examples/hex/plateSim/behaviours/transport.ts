@@ -23,6 +23,20 @@ import { CAUSE_UNDER_CONTINENT, elevationOf, isContinent, turn, unpackPush } fro
 import { CAUSE_RIFT, tagCause, tagClosing, tagDistance } from "../tags";
 import type { World } from "../world";
 import { triangleVertex } from "./triangleVertex";
+export type TransportEdge = {
+  slot: Node;
+  otherSlot: Node;
+  center: Node;
+  otherCenter: Node;
+  before: Node;
+  after: Node;
+  rest: Node;
+  crust: Node;
+  tag: Node;
+  otherRest: Node;
+  otherCrust: Node;
+  otherTag: Node;
+};
 
 /**
  * Deformation relative to a rigid plate, in its own frame (radians/Myr).
@@ -69,6 +83,7 @@ export function transportCrust(
   center: Node,
   destinationPlate: Node,
   subducting: Node,
+  visitEdge?: (edge: TransportEdge) => void,
 ) {
   const rest = world.rest.read[0].element(slot).toVar();
   const crust = world.crust.read[0].element(slot).toVar();
@@ -205,8 +220,38 @@ export function transportCrust(
       // through an edge is the difference at the edge's two vertices. These
       // differences telescope around a cell, so rigid rotation cannot change
       // a uniform column even where the spherical hexagons are distorted.
-      const face = triangleVertex(slot, center, theirSlot, theirCenter, afterSlot, after)
-        .sub(triangleVertex(slot, center, theirSlot, theirCenter, beforeSlot, before))
+      const vertexAfter = triangleVertex(
+        slot,
+        center,
+        theirSlot,
+        theirCenter,
+        afterSlot,
+        after,
+      ).toVar();
+      const vertexBefore = triangleVertex(
+        slot,
+        center,
+        theirSlot,
+        theirCenter,
+        beforeSlot,
+        before,
+      ).toVar();
+      visitEdge?.({
+        slot,
+        otherSlot: theirSlot,
+        center,
+        otherCenter: theirCenter,
+        before: vertexBefore,
+        after: vertexAfter,
+        rest,
+        crust,
+        tag,
+        otherRest: theirRest,
+        otherCrust: theirCrust,
+        otherTag: theirTag,
+      });
+      const face = vertexAfter
+        .sub(vertexBefore)
         .mul(world.cellCount / (4 * Math.PI))
         .toVar();
       const scale = years

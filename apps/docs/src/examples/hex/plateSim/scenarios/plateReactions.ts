@@ -52,7 +52,8 @@ export async function checkPlateReactions(
     ),
   });
   const expected = (collisionGrip: number) => {
-    const drag = [4, 3],
+    // Integral of the tangential projection over an isotropic sphere is 2/3 of its area.
+    const drag = [8 / 3, 2],
       front = [1, 1],
       drive: number[][] = [],
       mantle: number[][] = [];

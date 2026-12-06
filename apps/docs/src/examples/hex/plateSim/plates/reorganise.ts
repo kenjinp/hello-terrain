@@ -2,7 +2,6 @@ import type { WebGPURenderer } from "three/webgpu";
 import type { Clock, Dice, Plate } from "../types";
 import type { World } from "../world";
 import { takeCensus } from "./census";
-import { type ForceTuning, balanceForces } from "./forces";
 import { settleLedger } from "./ledger";
 import { stirMantle } from "./mantle";
 import { uploadPlates } from "./motion";
@@ -12,9 +11,10 @@ import { buildStrain, riftStrainedPlate } from "./rifting";
  * Let the plates react to what has happened to their crust.
  *
  * Reads the per-plate totals back from the GPU, which takes a frame or so,
- * then: the mantle shifts, each plate's speed is set by the forces on it,
- * strain builds, and a plate strained past its limit rifts. Meant to be
- * called a few times a second, one call at a time.
+ * then: prescribed mantle forcing shifts, the diagnostic ledger updates,
+ * strain builds, and a plate strained past its limit rifts. Force balance
+ * already runs on GPU after each physical step. This remaining CPU bridge
+ * must be replaced before the GPU-only migration is complete.
  */
 export async function reorganisePlates(
   world: World,
@@ -23,7 +23,6 @@ export async function reorganisePlates(
   plates: Plate[],
   clock: Clock,
   dice: Dice,
-  tuning: ForceTuning,
 ) {
   const stepped = clock.steps - clock.stepsAtLastRead;
   if (stepped <= 0) return;
@@ -37,10 +36,9 @@ export async function reorganisePlates(
   // A scenario can switch any of the plates' own behaviours off (see `Dynamics`).
   if (clock.dynamics.mantle) stirMantle(plates, clock, dice, years);
   settleLedger(world, census, clock, stepped);
-  if (clock.dynamics.forces) balanceForces(world, census, tuning);
   if (clock.dynamics.rifting) {
     buildStrain(world, census, years);
     await riftStrainedPlate(world, renderer, splitPass, plates, census, totals, clock, dice);
   }
-  uploadPlates(world, plates);
+  uploadPlates(world, plates, undefined, false);
 }
