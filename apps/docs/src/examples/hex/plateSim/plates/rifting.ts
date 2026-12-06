@@ -78,7 +78,8 @@ export function buildStrain(world: World, census: Census, years: number) {
     const insulation = (continent * cellArea) / (PLANET_AREA * 0.1) / 250;
     const stretch = Math.max(trench - Math.hypot(...pull), 0) / 10 / 200;
     const extent = (area * cellArea) / (PLANET_AREA * 0.25) / 500;
-    plate.strain += (insulation + stretch + extent + heavy / FOUNDERS_IN_MYR) * years;
+    plate.strain += (insulation + stretch + extent) * years;
+    plate.weight = (plate.weight ?? 0) + (heavy / FOUNDERS_IN_MYR) * years;
   }
 }
 
@@ -121,8 +122,9 @@ export async function riftStrainedPlate(
   let largest = -1;
   let most = 1;
   for (const { index, area, plate } of census.counts) {
-    if (area < world.cellCount * SMALLEST_TO_RIFT || plate.strain < most) continue;
-    most = plate.strain;
+    const strain = plate.strain + (plate.weight ?? 0);
+    if (area < world.cellCount * SMALLEST_TO_RIFT || strain < most) continue;
+    most = strain;
     largest = index;
   }
   if (largest < 0) return;
@@ -152,24 +154,34 @@ export async function riftStrainedPlate(
   }
 
   // Of the planes surveyed, keep the best.
-  let best: { normal: Vec3; score: number; anchors: [Vec3, Vec3] } | null = null;
-  const founders = heaviness(parentNow) > 0.5;
-  for (const { normal, far, farContinent, anchors } of survey.cuts) {
-    const balance = Math.min(far, survey.cells - far) / survey.cells;
-    if (balance < SMALLEST_HALF) continue;
-    const share =
-      survey.continentCells > survey.cells * 0.01
-        ? Math.min(farContinent, survey.continentCells - farContinent) / survey.continentCells
-        : 0;
-    if (share > TRIM && (founders || share < PROPER_SPLIT)) continue;
-    let draw = 0;
-    for (const at of plumes) {
-      const off = Math.abs(at[0] * normal[0] + at[1] * normal[1] + at[2] * normal[2]);
-      draw = Math.max(draw, 1 - Math.min(off / Math.sin(PLUME_DRAW_KM / PLANET_RADIUS_KM), 1));
+  type Cut = { normal: Vec3; score: number; anchors: [Vec3, Vec3] };
+  const bestCut = (throughContinent: boolean): Cut | null => {
+    let best: Cut | null = null;
+    for (const { normal, far, farContinent, anchors } of survey.cuts) {
+      const balance = Math.min(far, survey.cells - far) / survey.cells;
+      if (balance < SMALLEST_HALF) continue;
+      const share =
+        survey.continentCells > survey.cells * 0.01
+          ? Math.min(farContinent, survey.continentCells - farContinent) / survey.continentCells
+          : 0;
+      if (share > TRIM && (!throughContinent || share < PROPER_SPLIT)) continue;
+      let draw = 0;
+      for (const at of plumes) {
+        const off = Math.abs(at[0] * normal[0] + at[1] * normal[1] + at[2] * normal[2]);
+        draw = Math.max(draw, 1 - Math.min(off / Math.sin(PLUME_DRAW_KM / PLANET_RADIUS_KM), 1));
+      }
+      const score = balance + draw * 0.4 + dice.next() * 0.1;
+      if (!best || score > best.score) best = { normal, score, anchors };
     }
-    const score = balance + draw * 0.4 + dice.next() * 0.1;
-    if (!best || score > best.score) best = { normal, score, anchors };
-  }
+    return best;
+  };
+  // Old, heavy floor founders along a cut that misses the continents. A
+  // plate with continents all over it has no such cut, however old its
+  // floor; it can still tear through one of them and open like any other,
+  // but only once it is strained enough without counting the floor's weight.
+  const sinking = heaviness(parentNow) > 0.5 ? bestCut(false) : null;
+  const founders = sinking !== null;
+  const best = sinking ?? (parentNow.strain >= 1 ? bestCut(true) : null);
   if (!best) return;
 
   // The mantle wells up along the tear and flows away from it on both
@@ -182,7 +194,7 @@ export async function riftStrainedPlate(
   const opening: Vec3 = founders ? [-outward[0], -outward[1], -outward[2]] : outward;
   const flowFor = (
     sign: number,
-  ): Pick<Plate, "spin" | "load" | "flow" | "flowTarget" | "strain"> => {
+  ): Pick<Plate, "spin" | "load" | "flow" | "flowTarget" | "strain" | "weight"> => {
     const sway = randomDirection(dice);
     const axis = normalised([
       opening[0] * sign + sway[0] * 0.4,
@@ -191,7 +203,14 @@ export async function riftStrainedPlate(
     ]);
     const pace = PLATE_SIM_MAX_RATE * (0.3 + 0.3 * dice.next());
     const flow: Vec3 = [axis[0] * pace, axis[1] * pace, axis[2] * pace];
-    return { spin: [...flow], load: [0, 0, 0], flow, flowTarget: [...flow], strain: 0 };
+    return {
+      spin: [...flow],
+      load: [0, 0, 0],
+      flow,
+      flowTarget: [...flow],
+      strain: 0,
+      weight: 0,
+    };
   };
   plates[free] = {
     active: true,

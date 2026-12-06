@@ -45,6 +45,14 @@ export const SEA_SEDIMENT_SCALE = 4096;
 export const COUNTER_CRUST_LAID = 24;
 /** Sea-floor sediment taken back off to keep the books straight (see `behaviours/seaFloor.ts`), in `RIVER_SCALE` units. */
 export const COUNTER_SEA_FIXED = 25;
+/**
+ * After every plate's totals, one more for each pair of plates: cells where
+ * the continent of one pressed on the continent of the other
+ * (`plates/welding.ts`). The pair (a, b), a below b, is at
+ * `COUNTER_PAIRS + a * PLATE_SIM_MAX_PLATES + b`.
+ */
+export const COUNTER_PAIRS = PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE;
+export const COUNTERS_IN_ALL = COUNTER_PAIRS + PLATE_SIM_MAX_PLATES * PLATE_SIM_MAX_PLATES;
 /** Collision belts are counted in whole numbers of 1/`JOIN_SCALE` of a cell. */
 export const JOIN_SCALE = 256;
 /**

@@ -6,7 +6,7 @@ History of every round, with what was tried and dropped, is in `claude/level9-lo
 
 ## 1. Where things stand
 
-**Level 8 feature tests: 21 checks fail**, 110 pass (kenbox GPU, whole suite in one run).
+**Level 8 feature tests: 20 or 21 checks fail** (plate speed flips), 110 pass (kenbox GPU, whole suite in one run).
 
 **Level 9 audit at 2,000 Myr**, seeds 4 and 11 (seed 23 was run before the depth curve and passed the same checks):
 
@@ -75,10 +75,12 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - **Expected:** continents gathering and breaking up; trenches where floor is old. Plate speed is about even odds without item D.
 - **Watch:** every test moves. Budget three or four rounds at level 9.
 
-### D. Collided plates become one
-- **What:** two plates whose shared join has stopped closing merge.
-- **Why:** measured: plates are held by 70 to 350 cells of continent-on-continent join each, with grip up to five times the mantle's drive. Doubling slab pull changed nothing.
-- **Fixes:** plate speed; probably plate count stability.
+### D. Collided plates become one: done, but it did not fix plate speed
+- `plates/welding.ts`, `systems/mergePlate.ts`: a pair of plates with over 600 km of continent-on-continent join that has moved under 0.4 cm a year for 60 Myr becomes one. About 35 welds in 2,000 Myr at level 9, with rifting keeping pace: 12 to 20 plates throughout.
+- **What was learnt.** Welding alone ran away to a single plate within 500 Myr (level 9, seed 4), because a plate with old sea floor and continents all over it could never rift: foundering wants a cut that misses every continent, and it blocked ordinary rifting too. The floor's weight is now kept apart from ordinary strain (`plate.weight`), and a plate that cannot founder can still tear through a continent once strained in the ordinary way.
+- **Level 9, 2,000 Myr, seeds 4 and 11:** every check passes but oldest sea floor. Mean sea depth 4,400 to 4,700 m.
+- **Not fixed:** median plate speed is still 1.1 to 2.9 cm a year and the level 8 check still flips between runs (2.5 and 1.6 in two runs of the same code). Welding removes the grip between plates at rest, but most plates are slow for another reason; C is the next thing to try.
+- **Watch:** rock kept creeps up, 100.7% at 500 Myr to 101.8% at 2,000 on seed 4. Median land height falls all run, 330 m to 150 m.
 
 ### E. The surface lifts and sags
 - **What:** hot mantle lifts the surface, cold pulls it down (from B); a load bends the plate down beside it and unloading lifts the flanks (same smoothing technique as `systems/faults.ts`).

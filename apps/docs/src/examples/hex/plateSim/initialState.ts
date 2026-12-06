@@ -143,6 +143,8 @@ export function layOutPlanet(
 function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   world.counters.data.fill(0);
   clock.lastCounters.fill(0);
+  clock.joinHeld.fill(0);
+  clock.welds = 0;
   clock.time = 0;
   clock.steps = 0;
   clock.stepsAtLastRead = 0;

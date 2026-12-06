@@ -1,12 +1,26 @@
 import { hexCellCount } from "@hello-terrain/hex";
 import { hexCanonical, hexCellsEqual, hexNeighbor } from "@hello-terrain/hex/tsl";
-import { Fn, If, instanceIndex, int, ivec2, storage, uint, uniform, uniformArray } from "three/tsl";
+import {
+  Fn,
+  If,
+  instanceIndex,
+  int,
+  ivec2,
+  max,
+  min,
+  storage,
+  uint,
+  uniform,
+  uniformArray,
+} from "three/tsl";
 import { StorageBufferAttribute, Vector3, Vector4 } from "three/webgpu";
 import type { Node } from "three/webgpu";
 import { createHexJitter } from "../hexJitter";
 import {
   PLANET_RADIUS_KM,
   COLLAPSE_SPREAD,
+  COUNTERS_IN_ALL,
+  COUNTER_PAIRS,
   COUNTERS_PER_PLATE,
   CREEP_SPREAD,
   SEDIMENT_SPREAD,
@@ -73,17 +87,13 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   const plateRows = Array.from({ length: PLATE_SIM_MAX_PLATES * 3 }, () => new Vector4(0, 0, 0, 1));
   const plateInfo = uniformArray(plateRows, "vec4");
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
-  const counterData = new Uint32Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE);
+  const counterData = new Uint32Array(COUNTERS_IN_ALL);
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
   const repayByPlate = uniformArray(
     Array.from({ length: PLATE_SIM_MAX_PLATES }, () => 0),
     "float",
   );
-  const counters = storage(
-    counterAttribute,
-    "uint",
-    PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE,
-  ).toAtomic();
+  const counters = storage(counterAttribute, "uint", COUNTERS_IN_ALL).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
   // For each cell near a plate boundary: how head-on the plates there are
   // closing, from 1 through 0 (sliding past) to -1 (parting). See
@@ -206,6 +216,13 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
      */
     repayByPlate,
     plateRepay: (plate: Node) => repayByPlate.element(int(plate).sub(1)),
+    /** Where the running total for a pair of plates is in the counters (`plates/welding.ts`). */
+    counterOfPair: (plate: Node, other: Node) =>
+      uint(COUNTER_PAIRS).add(
+        uint(min(plate, other).sub(1))
+          .mul(uint(PLATE_SIM_MAX_PLATES))
+          .add(uint(max(plate, other).sub(1))),
+      ),
     /** Where a plate's running totals start in the counters. */
     counterRow: (plate: Node) => uint(plate.sub(1)).mul(uint(COUNTERS_PER_PLATE)),
 
