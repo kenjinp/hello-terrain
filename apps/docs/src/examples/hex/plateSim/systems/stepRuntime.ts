@@ -50,6 +50,8 @@ import { createSurfaceSpeed } from "./surfaceSpeed";
 export function createStepRuntime(world: World) {
   if (!world.gpuTime) throw new Error("Step runtime requires a world with GPU clock bindings");
   const requestedYears = uniform(0);
+  const requestedYearsLow = uniform(0);
+  const requestedAbsolute = uniform(false);
   const river = createRiverErosion(world);
   const census = createPlateCensus({
     count: PLATE_SIM_MAX_PLATES,
@@ -113,6 +115,8 @@ export function createStepRuntime(world: World) {
   const schedule = createStepSchedule({
     state: world.clock,
     requestedYears,
+    requestedYearsLow,
+    requestedAbsolute,
     maximumStepYears,
     requiredExchanges: (years) =>
       requiredExchangeCount(
@@ -225,6 +229,7 @@ export function createStepRuntime(world: World) {
     reactions,
     surface,
     resetAuxiliaryState(renderer: WebGPURenderer) {
+      schedule.resetEndpoint(renderer);
       river.reset(renderer);
       renderer.compute(census.passes.reset as never);
       renderer.compute(contacts.passes.reset as never);
@@ -232,8 +237,12 @@ export function createStepRuntime(world: World) {
       mantle.reset();
       surface.reset(renderer);
     },
-    request(renderer: WebGPURenderer, years: number) {
-      requestedYears.value = years;
+    request(renderer: WebGPURenderer, years: number, absolute = false) {
+      if (!Number.isFinite(years) || years < 0)
+        throw new Error("Requested time must be finite and nonnegative");
+      requestedYears.value = Math.fround(years);
+      requestedYearsLow.value = years - requestedYears.value;
+      requestedAbsolute.value = absolute;
       schedule.request(renderer);
     },
     tick(renderer: WebGPURenderer, batches = 8) {

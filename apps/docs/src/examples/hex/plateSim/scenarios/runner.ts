@@ -92,12 +92,21 @@ export function createRunner(renderer: WebGPURenderer) {
     const start = await sim.snapshot(renderer);
     let calls = 0;
     while (sim.status().time < test.years - 1e-6) {
-      await sim.advance(renderer, Math.min(2, test.years - sim.status().time));
+      if (test.years - sim.status().time <= 2) await sim.advanceTo(renderer, test.years);
+      else await sim.advance(renderer, 2);
       if (++calls % 3 === 0) {
         await sim.reorganise(renderer);
         onProgress(sim.status().time / test.years);
       }
     }
+    // The progress loop's tolerance must not omit a river at an integer-Myr
+    // endpoint. Submit the absolute endpoint to the compensated GPU clock.
+    await sim.advanceTo(renderer, test.years);
+    const targetHigh = Math.fround(test.years),
+      targetTime = targetHigh + Math.fround(test.years - targetHigh);
+    const finalClock = sim.status();
+    if (finalClock.time !== targetTime || finalClock.rivers.runs !== Math.floor(test.years))
+      throw new Error(`${test.id}: requested endpoint or final river barrier was not completed`);
     await sim.reorganise(renderer);
     const end = await sim.snapshot(renderer);
     const measured = await sim.measure(renderer);

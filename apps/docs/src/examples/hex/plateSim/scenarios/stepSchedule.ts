@@ -1,10 +1,129 @@
-import { Fn, If, float, storage, uint } from "three/tsl";
+import { Fn, If, float, select, storage, uint, uniform } from "three/tsl";
 import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
 import { createStepSchedule } from "../systems/stepSchedule";
 import { createWorld } from "../world";
 
 export async function checkStepSchedule(renderer: WebGPURenderer) {
   const fixtures = [
+    {
+      name: "relative request extends an in-flight absolute endpoint",
+      request: 0.125,
+      absolute: true,
+      laterRequests: [{ batch: 1, value: 0.125, absolute: false }],
+      maxStep: 0.3,
+      fixedExchanges: 9,
+      batches: 32,
+      expectedTime: 0.25,
+      expectedPending: 0,
+      expectedRivers: 0,
+      expectedSteps: 2,
+      precision: 1e-14,
+    },
+    {
+      name: "relative request during final-step exchanges requires another motion",
+      request: 0.125,
+      laterRequests: [{ batch: 1, value: 0.125, absolute: false }],
+      maxStep: 0.3,
+      fixedExchanges: 9,
+      batches: 32,
+      expectedTime: 0.25,
+      expectedPending: 0,
+      expectedRivers: 0,
+      expectedSteps: 2,
+      precision: 1e-14,
+    },
+    {
+      name: "absolute request during final-step exchanges cannot skip motion",
+      request: 0.125,
+      laterRequests: [{ batch: 1, value: 0.5, absolute: true }],
+      maxStep: 0.3,
+      fixedExchanges: 9,
+      batches: 32,
+      expectedTime: 0.5,
+      expectedPending: 0,
+      expectedRivers: 0,
+      expectedSteps: 3,
+      precision: 1e-14,
+    },
+    {
+      name: "extending an in-flight river endpoint preserves both barriers",
+      request: 1,
+      laterRequests: [{ batch: 1, value: 2, absolute: true }],
+      maxStep: 1,
+      fixedExchanges: 9,
+      batches: 32,
+      expectedTime: 2,
+      expectedPending: 0,
+      expectedRivers: 2,
+      expectedSteps: 2,
+      precision: 1e-14,
+    },
+    {
+      name: "earlier absolute request preserves unfinished later work",
+      request: 2.5,
+      subsequentTarget: 0.5,
+      maxStep: 0.3,
+      batches: 200,
+      expectedTime: 2.5,
+      expectedPending: 0,
+      expectedRivers: 2,
+      precision: 1e-14,
+    },
+    {
+      name: "later absolute request extends unfinished work exactly once",
+      request: 2.5,
+      subsequentTarget: 4.25,
+      maxStep: 0.3,
+      batches: 200,
+      expectedTime: 4.25,
+      expectedPending: 0,
+      expectedRivers: 4,
+      precision: 1e-14,
+    },
+    {
+      name: "request just below river stays below it",
+      request: 1,
+      requestLow: -(2 ** -30),
+      maxStep: 0.3,
+      batches: 100,
+      expectedTime: 1 - 2 ** -30,
+      expectedPending: 0,
+      expectedRivers: 0,
+      precision: 1e-14,
+    },
+    {
+      name: "request just above river retains the remainder",
+      request: 1,
+      requestLow: 2 ** -30,
+      maxStep: 0.3,
+      batches: 100,
+      expectedTime: 1 + 2 ** -30,
+      expectedPending: 0,
+      expectedRivers: 1,
+      precision: 1e-14,
+    },
+    {
+      name: "tiny first step preserves the exact requested river endpoint",
+      request: 1,
+      maxStep: 0.3,
+      firstStep: 2 ** -30,
+      batches: 100,
+      expectedTime: 1,
+      expectedPending: 0,
+      expectedRivers: 1,
+      precision: 1e-14,
+    },
+    {
+      name: "tiny first step preserves a nonbinary requested endpoint",
+      request: Math.fround(0.7),
+      maxStep: 0.3,
+      firstStep: 2 ** -30,
+      batches: 100,
+      expectedTime: Math.fround(0.7),
+      expectedPending: 0,
+      expectedRivers: 0,
+      precision: 1e-14,
+    },
     {
       name: "reaction barrier precedes each next movement and river",
       request: 2.5,
@@ -147,12 +266,36 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
         world.provenance!.data.fill(0.625);
       }
       const before = world ? new Float32Array(world.plates.attribute.array).slice() : undefined;
+      const changingRequest = uniform(fixture.request),
+        changingAbsolute = uniform(fixture.absolute ?? false);
       const schedule = createStepSchedule({
         state: world?.clock,
-        requestedYears: float(fixture.request),
-        maximumStepYears: float(fixture.maxStep),
+        requestedYears: fixture.laterRequests
+          ? changingRequest
+          : fixture.subsequentTarget === undefined
+            ? float(fixture.request)
+            : select(
+                counts.element(1).greaterThan(0),
+                float(fixture.subsequentTarget),
+                float(fixture.request),
+              ),
+        requestedYearsLow: float(fixture.requestLow ?? 0),
+        requestedAbsolute: fixture.laterRequests
+          ? changingAbsolute
+          : fixture.subsequentTarget === undefined
+            ? undefined
+            : counts.element(1).greaterThan(0),
+        maximumStepYears:
+          fixture.firstStep === undefined
+            ? float(fixture.maxStep)
+            : select(counts.element(1).equal(0), float(fixture.firstStep), float(fixture.maxStep)),
         initialTime: fixture.initialTime,
-        requiredExchanges: () => (fixture.invalidCount ? float(1e30) : counts.element(9).toFloat()),
+        requiredExchanges: () =>
+          fixture.invalidCount
+            ? float(1e30)
+            : fixture.fixedExchanges
+              ? float(fixture.fixedExchanges)
+              : counts.element(9).toFloat(),
         clearMaximumCrust: () => counts.element(9).assign(uint(0)),
         riverDone: counts.element(10).equal(uint(1)),
         riverFailed: float(fixture.failedRiver ? 1 : 0).greaterThan(0),
@@ -229,8 +372,16 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
       try {
         schedule.reset(renderer);
         schedule.request(renderer);
-        const repeatedRequests = fixture.name === "requests arriving during unfinished GPU work";
+        const repeatedRequests =
+          fixture.name === "requests arriving during unfinished GPU work" ||
+          fixture.subsequentTarget !== undefined;
         for (let batch = 0; batch < fixture.batches; batch++) {
+          for (const request of fixture.laterRequests ?? [])
+            if (request.batch === batch) {
+              changingRequest.value = request.value;
+              changingAbsolute.value = request.absolute;
+              schedule.request(renderer);
+            }
           if (repeatedRequests && (batch === 2 || batch === 7)) schedule.request(renderer);
           schedule.begin(renderer);
           renderer.compute(rotation as never, schedule.dispatch.rotation);
@@ -260,7 +411,12 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
           actualTime -
             (fixture.initialTime ?? 0) +
             pending -
-            Math.fround(fixture.request) * (repeatedRequests ? 3 : 1),
+            (fixture.laterRequests
+              ? fixture.expectedTime
+              : fixture.subsequentTarget === undefined
+                ? (Math.fround(fixture.request) + Math.fround(fixture.requestLow ?? 0)) *
+                  (repeatedRequests ? 3 : 1)
+                : Math.max(fixture.request, fixture.subsequentTarget)),
         );
         const parity = actualCounts[5] === 0 && actualCounts[2] === actualCounts[3];
         const accounting =
@@ -273,11 +429,12 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
           );
         const pass =
           sharedStatePreserved &&
-          Math.abs(actualTime - fixture.expectedTime) < 1e-8 &&
-          Math.abs(pending - fixture.expectedPending) < 1e-8 &&
-          timeBalanceError < 1e-8 &&
+          Math.abs(actualTime - fixture.expectedTime) < (fixture.precision ?? 1e-8) &&
+          Math.abs(pending - fixture.expectedPending) < (fixture.precision ?? 1e-8) &&
+          timeBalanceError < (fixture.precision ?? 1e-8) &&
           clock[13] === fixture.expectedRivers &&
           clock[14] === (fixture.expectedError ?? 0) &&
+          (fixture.expectedSteps === undefined || clock[10] === fixture.expectedSteps) &&
           (fixture.expectedReactions === undefined ||
             actualCounts[14] === fixture.expectedReactions) &&
           (fixture.expectedPhase === undefined || clock[7] === fixture.expectedPhase) &&
