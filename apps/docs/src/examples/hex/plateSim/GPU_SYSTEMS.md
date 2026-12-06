@@ -258,6 +258,49 @@ is not accepted for final publication. Legacy CPU fracture selection still
 injects arbitrary daughter velocities and must be replaced, then the combined
 physical scenarios and interactive pacing must be measured again.
 
+## Tested stress and rheology components (not yet live)
+
+`plateStress` integrates applied-traction moments. For a flat membrane in
+force equilibrium, integrating `div(N)+traction=0` against position gives
+`mean(N)=mean(sym((x-mean(x)) tensor traction))`, provided boundary loads are
+included in the supplied force density. Output is a symmetric stress resultant
+in N/m. `principalStress` projects it to a specified local tangent plane and
+returns principal values/direction. For a spherical plate this chord/tangent
+construction is a plate-average approximation; it does not resolve a shell
+stress field, local concentrations, bending or a fracture path. Missing slab,
+gravity or boundary tractions cannot be silently treated as a complete load.
+
+Twelve signed two-word moments plus count use 4996 B for 48 slots. Position
+quantum is 1e-7 radii; force/moment quantum 0.01 Pa. Invalid contributions fail
+publication and preserve prior output. Three passes have exact repeatability;
+empty slots clear. Analytic free-edge rectangular strips, rotated coordinates,
+compression/shear and uniform-force cancellation pass. Independent L8/9
+quadrature relative error is 1.92e-7 / 8.06e-8; warm GPU cost is 0.2104 /
+0.6455 ms per reduction. These costs exclude a live force-density adapter.
+
+`membraneRheology` is an isothermal incompressible Newtonian branch in series
+with a regularized Drucker–Prager plastic branch. The explicit convention is
+`plastic strain-rate invariant = max(tauII-Y,0)/(2 eta_p)`. Rate-dependent
+plastic regularization follows the approach discussed by
+[Duretz et al. (2020)](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GL086027);
+this reduced builder omits their elastic and thermal/power-law branches.
+Yield strength interpolates between strong/weak Drucker–Prager values over
+accumulated plastic strain. This differs from linearly interpolating friction
+angle itself. Friction/cohesion weakening is a constitutive approximation used
+in, for example, [Heron et al. (2021)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8329282/).
+No parameter has yet been selected for a live fracture model.
+
+For held stress/pressure, the plastic ODE is piecewise constant/exponential and
+integrated across its weakening breakpoints. Compensated strain history and a
+separately accumulated increment preserve small dissipative work. All 240
+independent RK4/reference, compression/extension, pressure, no-weakening,
+zero-duration, unit-scaling and timestep-subdivision cases pass. Maximum
+relative work error is 2.59e-6 and one-versus-32-substep error 1.30e-5, with
+nonnegative dissipation and zero volume strain within 1.03e-7. The builder owns
+no buffer/pass; a future consumer owns history and loads. These fixtures do
+not establish a fracture criterion, thermal thickness, spatial localization,
+conservative splitting, feature preservation or interactive performance.
+
 ## Tested GPU river components
 
 These builders compose in `riverEvolution`, whose GPU stage controller owns

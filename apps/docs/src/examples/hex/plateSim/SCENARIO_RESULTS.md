@@ -3382,3 +3382,65 @@ These composition checks do not establish interactive L9 pacing or completion.
 | `hardware-mantle-live-full-level-8.json` | `7b89a7db548ad942723741b84fb856eb7390d4556fca5f5657c04fd1a75e1ca6` |
 | `hardware-mantle-live-fixtures-level-8.json` | `5e04af33b661d1a8018e342b4073361e352363345c11eaaa63deea73a1519d79` |
 | `hardware-mantle-live-fixtures-level-9.json` | `b4943ebb576ed77fadb10e0b737fc14be537e69881c62b2fe77fa463df62141a` |
+
+
+## Isolated GPU stress / rheology checkpoint
+
+Same RTX 4090 hardware; current live scenario physics is unchanged from the
+mantle candidate above. Three new physical builders are described with their
+assumptions in GPU_SYSTEMS. No claim of live fracture or resolved planetary
+margin regression is made.
+
+Stress reduction: four fixture groups pass at L8/9. Six manufactured traction
+fields cover extension, compression, shear, antisymmetric loading, uniform
+translation force and coordinate rotation. The free-edge strip analytic
+mean is `k L²/3`; midpoint quadrature differs by `1/33²`, reproduced within
+2e-6. Maximum discrete stress error is 4.20e-7 relative; principal-direction
+error 5.93e-8. Invalid input retains the previous output, and both repeats are
+bit-identical. All 44 unused spherical slots clear exactly.
+
+| Spherical traction moments | L8 | L9 |
+|---|---:|---:|
+| Independent covariance/eigen error | 1.915e-7 | 8.051e-8 |
+| Warm GPU milliseconds, 32 reductions | 6.7533 / 6.7338 / 6.7287 | 20.6531 / 20.6551 / 20.6746 |
+| Median milliseconds per reduction | 0.210432 | 0.645472 |
+| Persistent reduction state | 4996 B | 4996 B |
+
+Three passes, two storage bindings per test pipeline. The caller owns output
+storage. The continuum identity is exact for the stated flat equilibrium;
+these spherical tests verify numerical quadrature only, not a curved-shell
+stress solution or complete live force assembly.
+
+Rheology: 120 loads/history/duration combinations, each with and without
+weakening, are checked against independent 32768-step RK4 integration of the
+original overstress ODE. Strong/weak reference cohesion is 20/5 MPa, friction
+30/7.5 degrees, weakening interval 0.5–1.5, ductile viscosity 1e23 Pa s and
+plastic damper viscosity 1e21 Pa s. These are test inputs, not tuned live
+fracture parameters. Stress-resultant/thickness scaling is exact; compression
+and extension dissipate nonnegative work and preserve volume strain.
+
+The first version lost sub-ulp plastic increments when calculating new-minus-old
+strain, causing up to 52.48% relative work error. The preserved failing raw file
+is `hardware-membrane-rheology-level-0.json`. Accumulating the increment directly
+and storing history as a compensated float pair fixes the same checks:
+maximum relative work error 2.588e-6, independent strain error 1.180e-6,
+one-versus-32-substep error 1.292e-5 and trace error 1.021e-7. Exact repeat,
+zero-duration and unit scaling pass. Tolerances remain 2e-5 strain/subdivision,
+2e-6 trace and 2e-4 work. The rheology builder adds no state or dispatch itself.
+Typecheck and focused five-file lint pass.
+
+Reproduce selected checks from frozen `gpu-membrane-rheology` (stress, whose
+only subsequent edits were unrelated rheology/type/lint fixes) and
+`gpu-membrane-rheology-paired` (rheology), using
+`runPlateStressCheck(level,label)` and `runMembraneRheologyCheck(label)`.
+Initial stress output and the later typed fixture have identical physical
+results. Source maps and raw results are in the task evidence directory.
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-plate-stress-level-8.json` | `e3d6ef0f314004ba90c2977847dd965da273a0ee5c400e04b539ac8cf0d6420a` |
+| `hardware-plate-stress-level-9.json` | `338b04fb5b23cda001cb3adc046f0ccff3205c5a74caa860a49456199f34b297` |
+| `hardware-plate-stress-types-level-8.json` | `209878ca156a42e3d955d1028526246fd374115779a29caaa761b9b17492ab10` |
+| `hardware-plate-stress-types-level-9.json` | `0f4e0b0fbb37ca9d423e8a169f19dff1c4d159ae99dbd6ab821000495dc852cd` |
+| `hardware-membrane-rheology-level-0.json` | `a5cfbcc506ab8358aa3652f2f1e8de21bd08c09d4a8d8c4d8bfdad49632c688e` |
+| `hardware-membrane-rheology-paired-level-0.json` | `0d835fe159132bdf8b7ed31aea8126dcee1287e64f9e07d522c053265345e149` |
