@@ -488,3 +488,34 @@ Like the transitional `advance` API, this completion API still polls an
 observation. It is intended for diagnostics, not the planned bounded interactive
 submission path. The relative `advance` request clamp and CPU fracture bridge
 remain explicitly pending removal.
+
+
+## Curved deformation kinematics (isolated, not yet live)
+
+The earlier centered-force moment and principal stress components are only a
+local-plane estimate; projecting them at a plate centroid is not a curved-shell
+force solution. `behaviours/sphericalMembrane` instead evaluates an explicit
+spherical velocity basis. For unit position r, tangent projection P=I-rrᵀ,
+rigid rotation w and symmetric trace-free E,
+
+`v/R = w × r + P E r`, `D = P E P - (rᵀ E r) P`.
+
+D is the covariant surface strain rate. Incompressibility gives vertical strain
+`-trace(D)`. A Newtonian plane-stress thin sheet dissipates
+`2 eta H [D:D + trace(D)^2]` per area when rates are expressed per second.
+This follows the thin viscous-sheet approximation discussed by
+[England et al. (2016)](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2016JB013382);
+the five global deformation modes are a chosen reduced basis, not that paper's
+finite-element solver. They retain spherical curvature, have an isotropic null
+mode, and do not introduce a preferred geographical direction. They cannot
+represent a local fault field by themselves.
+
+Five hardware fixture groups pass over593 input samples: geodesic finite
+differences, rigid/isotropic null modes, coordinate rotation, independent
+Gauss-Legendre spherical quadrature and exact repetition. Maximum normalized
+velocity/strain errors are1.77e-7/2.25e-7. Spherical orthonormal mode integrals
+agree with `<v_i·v_j>/R² = delta_ij/5` and
+`<D_i:D_j + tr(D_i)tr(D_j)> = 11 delta_ij/5` to1.16e-8 and6.29e-8.
+The component adds no live pass or storage. It does not yet determine E:
+force balance, coupled rigid/deforming dissipation, conservative material
+transport, localization and a physical rupture criterion remain open.
