@@ -127,11 +127,10 @@ export async function checkRiverReadback(renderer: WebGPURenderer, level = 5) {
     });
     const column = snapshot.at(direction);
     const inspected = await sim.inspect(renderer, sim.pick(direction));
-    // Inspect's displayed elevation subtracts the plains offset. Compare
-    // physical crust and sediment on this emerged peak instead.
     const difference = Math.max(
       Math.abs(column.crustKm - inspected.crustKm),
       Math.abs(column.sediment - inspected.sedimentMetres),
+      Math.abs(column.elevation - inspected.elevationMetres),
     );
     return {
       level,

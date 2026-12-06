@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T02:53:58Z
+updated_at: 2026-12-06T03:06:42Z
 ---
+
 
 
 
@@ -106,3 +107,6 @@ Browser restarted around02:42UTC, losing unsaved concurrent jobs; savedpartialre
 
 
 Level8 passive provenance nowpassesallfourprobes: transport2.09e-10,exchange1.08e-6,conversion1.20e-6,magma0 inventoryerror; physicaldifference0,negative/excessmarker0. Measurement/readbackcheckpointreadytocommit; sourcecurrentaccretionrunning,whole-arccandidateandpreservation/fullremainderqueued. No feature-completionclaim.
+
+
+Inspection units now match snapshots, including sea-level elevation and submerged surface-column thickness. Live final-river witness has zero elevation/crust/sediment difference; docs typecheck and focused lint pass. Traced current accretion3/3; whole-column capture candidate6/0 atL8 (57.8% original island solid retained,122km growth,34km root), pending preservation and level agreement. New delivery steering: retain history from718db80; validate without rebasing onto advanced original branch; publish only origin/fm/terrain-plate-scenarios. No publication or completion claim.

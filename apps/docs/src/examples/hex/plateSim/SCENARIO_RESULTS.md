@@ -1401,3 +1401,13 @@ Corrected final-river readback passes: the snapshot and uploaded GPU probe both 
 
 
 Level-8 passive provenance verification now passes all four probes (`provenance-v4-level-8.json`): transport inventory error2.094e-10, exchange/weathering/rivers1.075e-6, cover conversion1.199e-6, new unmarked magma0. Physical differences between tracked and untracked runs are exactly0 for every probe; all marker reservoirs are nonnegative with maximum excess0. Exchange remains7storage bindings, movement/aging8. The final-river readback and source-accounting implementation is validated as a measurement checkpoint; traced accretion and candidate preservation continue, and feature completion is still open.
+
+## Inspection units and traced accretion follow-up
+
+Inspection used to subtract the 520m plains elevation from land and scale submerged sediment/volcanic columns with the ocean-depth unit. Its labels say elevation above sea level and column thickness, so inspection now uses the same sea-level reference and surface-column units as snapshots. The live level5 final-river witness compares elevation, crust and sediment: all differences are exactly0 (`inspection-consistent-level-5.json`). This changes display values only. Docs typecheck and focused lint pass.
+
+The current traced accretion baseline is3/3 (`provenance-current-v4-level-8.json`,218.33s/405steps): original island solid rock retained3.8%, lower-plate remainder0.1%, growth−11km, ocean consumption86.5%, old continent retained98.9%, no welded root. Direct source accounting leaves the physical accretion failure visible.
+
+The whole-column capture candidate passes all six level8 checks (`traced-arc-whole-v2-level-8.json`,223.45s/405steps): island retention57.8%, lower-plate remainder1.1%, growth122km, ocean consumption97.6%, old continent99.0%, welded root34km. It carries volcanic material origin after drowning and converts trapped arc cover at a compressive continental contact. No initial topography or target changed. This candidate retains the existing equivalent-height conversion convention; it does not establish density-resolved mass conservation. Cross-resolution and other-scenario preservation are still required before selection. Neither duration is a warmed performance benchmark.
+
+Delivery steering now retains this branch's history from718db80 and publishes only a validated `origin/fm/terrain-plate-scenarios`, without rebasing onto the advanced original branch. No publication has occurred.
