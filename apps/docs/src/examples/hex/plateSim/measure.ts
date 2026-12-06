@@ -6,7 +6,7 @@ import {
   PLANET_RADIUS_KM,
   SEA_METRES,
 } from "./constants";
-import { elevationCpu } from "./crust";
+import { elevationCpu, trenchBendCpu } from "./crust";
 import type { Clock, Measurements, Plate } from "./types";
 import type { World } from "./world";
 
@@ -51,7 +51,13 @@ export async function measurePlanet(
     const continental = crust[slot * 4];
     const sediment = rest[slot * 4 + 2];
     const volcanic = tag[slot * 4 + 3];
-    const elevation = elevationCpu(continental, crust[slot * 4 + 3], sediment, volcanic);
+    const elevation = elevationCpu(
+      continental,
+      crust[slot * 4 + 3],
+      sediment,
+      volcanic,
+      trenchBendCpu(tag[slot * 4], crust[slot * 4 + 1]),
+    );
     crustSum += continental;
     sedimentSum += sediment;
     volcanicSum += volcanic;

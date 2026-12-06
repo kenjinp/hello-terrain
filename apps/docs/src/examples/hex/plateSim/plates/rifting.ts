@@ -1,15 +1,14 @@
 import type { WebGPURenderer } from "three/webgpu";
 import {
-  CONTINENT_MIN,
   COUNTERS_PER_PLATE,
   PLANET_RADIUS_KM,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   PLATE_SIM_MAX_RATE,
 } from "../constants";
-import { unpackDirectionCpu } from "../crust";
 import { randomDirection } from "../random";
 import type { Clock, Dice, Plate } from "../types";
+import type { SurveyPlate } from "../systems/surveyPlate";
 import type { World } from "../world";
 import type { Census } from "./census";
 import { uploadPlates } from "./motion";
@@ -21,9 +20,7 @@ const PLANET_AREA = (4 * Math.PI * PLANET_RADIUS_KM * PLANET_RADIUS_KM) / 1e6;
 /** A plate smaller than this share of the planet does not rift, however strained. */
 const SMALLEST_TO_RIFT = 0.08;
 /** A hotspot under a continent draws the rift to within this of itself (km). */
-const PLUME_DRAW_KM = 450;
-/** Cuts tried per rift; the best is kept. */
-const CANDIDATE_CUTS = 24;
+export const PLUME_DRAW_KM = 450;
 /** A cut must leave each half at least this share of the plate. */
 const SMALLEST_HALF = 0.25;
 /** A cut may trim this share of the plate's continent, or split it properly, but nothing between. */
@@ -76,8 +73,9 @@ export function buildStrain(world: World, census: Census, years: number) {
  * two, and the mantle wells up along the tear and carries the halves apart
  * so that an ocean opens between them.
  *
- * Where to cut is chosen by looking at the plate's crust. Of a couple of
- * dozen planes through the plate's middle, the one kept leaves two halves of
+ * Where to cut is chosen by looking at the plate's crust, which is added
+ * up on the GPU (`systems/surveyPlate.ts`). Of a couple of dozen planes
+ * through the plate's middle, the one kept leaves two halves of
  * similar size and either misses the plate's continents or splits them into
  * proper pieces; a cut that would shave a ribbon off a continent is never
  * taken. A cut that runs through a hotspot sitting under one of the plate's
@@ -92,6 +90,7 @@ export async function riftStrainedPlate(
   world: World,
   renderer: WebGPURenderer,
   splitPass: unknown,
+  surveyor: SurveyPlate,
   plates: Plate[],
   census: Census,
   totals: Uint32Array,
@@ -100,12 +99,10 @@ export async function riftStrainedPlate(
 ) {
   if (clock.time < clock.nextSplit) return;
   let largest = -1;
-  let largestArea = 0;
   let most = 1;
   for (const { index, area, plate } of census.counts) {
     if (area < world.cellCount * SMALLEST_TO_RIFT || plate.strain < most) continue;
     most = plate.strain;
-    largestArea = area;
     largest = index;
   }
   if (largest < 0) return;
@@ -115,34 +112,10 @@ export async function riftStrainedPlate(
   // Whatever happens next, do not look again for a while.
   clock.nextSplit = clock.time + 20;
 
-  // The plate's crust, as rest positions, and which of it is continent.
-  const [restBytes, crustBytes] = await Promise.all([
-    renderer.getArrayBufferAsync(world.rest.attributes[0]),
-    renderer.getArrayBufferAsync(world.crust.attributes[0]),
-  ]);
-  const rest = new Float32Array(restBytes);
-  const crust = new Float32Array(crustBytes);
-  const stride = Math.max(1, Math.floor(largestArea / 40000));
-  const points: number[] = [];
-  const continental: boolean[] = [];
-  let seen = 0;
-  for (let slot = 0; slot < world.slotCount; slot++) {
-    if (Math.round(rest[slot * 4 + 3]) !== largest + 1) continue;
-    if (seen++ % stride !== 0) continue;
-    points.push(...unpackDirectionCpu(rest[slot * 4], rest[slot * 4 + 1]));
-    continental.push(crust[slot * 4] > CONTINENT_MIN);
-  }
-  const count = continental.length;
-  if (count < 16) return;
-  const sum = [0, 0, 0];
-  let continentCount = 0;
-  for (let n = 0; n < count; n++) {
-    sum[0] += points[n * 3];
-    sum[1] += points[n * 3 + 1];
-    sum[2] += points[n * 3 + 2];
-    if (continental[n]) continentCount++;
-  }
-  const middle = normalised(sum);
+  // What the plate is made of and where, added up on the GPU.
+  const survey = await surveyor.run(renderer, largest + 1, randomDirection(dice) as Vec3);
+  if (survey.cells < 16) return;
+  const { middle } = survey;
 
   // Lit hotspots under this plate's continents, in its rest frame.
   const parentNow = plates[largest];
@@ -152,54 +125,20 @@ export async function riftStrainedPlate(
     -parentNow.rotation[2],
     parentNow.rotation[3],
   ];
-  const near = Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM);
   const plumes: Vec3[] = [];
   for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
     const [x, y, z, lit] = world.hotspots.data.subarray(h * 4, h * 4 + 4);
-    if (lit < 0.5) continue;
-    const at = turned(back, [x, y, z]);
-    for (let n = 0; n < count; n++) {
-      if (!continental[n]) continue;
-      if (points[n * 3] * at[0] + points[n * 3 + 1] * at[1] + points[n * 3 + 2] * at[2] > near) {
-        plumes.push(at);
-        break;
-      }
-    }
+    if (lit > 0.5 && survey.underContinent[h]) plumes.push(turned(back, [x, y, z]));
   }
 
-  // Try planes through the middle, turned a step at a time.
-  const across = normalised(cross(middle, randomDirection(dice) as Vec3));
-  const along = cross(middle, across);
+  // Of the planes surveyed, keep the best.
   let best: { normal: Vec3; score: number; anchors: [Vec3, Vec3] } | null = null;
-  for (let c = 0; c < CANDIDATE_CUTS; c++) {
-    const angle = (c / CANDIDATE_CUTS) * Math.PI;
-    const normal: Vec3 = [
-      across[0] * Math.cos(angle) + along[0] * Math.sin(angle),
-      across[1] * Math.cos(angle) + along[1] * Math.sin(angle),
-      across[2] * Math.cos(angle) + along[2] * Math.sin(angle),
-    ];
-    let far = 0;
-    let farContinent = 0;
-    const sums = [
-      [0, 0, 0],
-      [0, 0, 0],
-    ];
-    for (let n = 0; n < count; n++) {
-      const x = points[n * 3];
-      const y = points[n * 3 + 1];
-      const z = points[n * 3 + 2];
-      const side = x * normal[0] + y * normal[1] + z * normal[2] > 0 ? 1 : 0;
-      far += side;
-      if (continental[n]) farContinent += side;
-      sums[side][0] += x;
-      sums[side][1] += y;
-      sums[side][2] += z;
-    }
-    const balance = Math.min(far, count - far) / count;
+  for (const { normal, far, farContinent, anchors } of survey.cuts) {
+    const balance = Math.min(far, survey.cells - far) / survey.cells;
     if (balance < SMALLEST_HALF) continue;
     const share =
-      continentCount > count * 0.01
-        ? Math.min(farContinent, continentCount - farContinent) / continentCount
+      survey.continentCells > survey.cells * 0.01
+        ? Math.min(farContinent, survey.continentCells - farContinent) / survey.continentCells
         : 0;
     if (share > TRIM && share < PROPER_SPLIT) continue;
     let draw = 0;
@@ -208,8 +147,7 @@ export async function riftStrainedPlate(
       draw = Math.max(draw, 1 - Math.min(off / Math.sin(PLUME_DRAW_KM / PLANET_RADIUS_KM), 1));
     }
     const score = balance + draw * 0.4 + dice.next() * 0.1;
-    if (!best || score > best.score)
-      best = { normal, score, anchors: [normalised(sums[0]), normalised(sums[1])] };
+    if (!best || score > best.score) best = { normal, score, anchors };
   }
   if (!best) return;
 

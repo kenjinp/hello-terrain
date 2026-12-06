@@ -1,15 +1,46 @@
-import { If, atomicAdd, dot, float, floor, fract, select, sin, uint, vec3 } from "three/tsl";
+import {
+  If,
+  atomicAdd,
+  dot,
+  float,
+  floor,
+  fract,
+  select,
+  sin,
+  smoothstep,
+  uint,
+  vec3,
+} from "three/tsl";
+import type { Node } from "three/webgpu";
 import { COUNTER_ARC_LAID, COUNTER_ARC_SITES, RIVER_SCALE, SEA_LEVEL_CRUST } from "../constants";
 import { CAUSE_UNDER_CONTINENT, CAUSE_UNDER_SEA_FLOOR } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
-/** Squeeze over a sinking slab above which a continent's margin is part of its arc. */
-const ARC_SQUEEZE = 0.2;
+/**
+ * Where an arc stands: over the part of the slab that has sunk deep enough
+ * to melt, some 100 to 200 km in from the trench. Squeeze over a slab going
+ * down at a usual speed is 0.7 at the trench (`subduction.ts`) and fades
+ * with distance (`squeeze.ts`), so the arc is a band of squeeze: 1 inside
+ * it, 0 outside, with soft edges.
+ */
+const ARC_NEAR = 0.48;
+const ARC_FAR = 0.32;
+export const arcBand = (squeeze: Node) =>
+  smoothstep(ARC_FAR - 0.04, ARC_FAR + 0.04, squeeze).mul(
+    float(1).sub(smoothstep(ARC_NEAR - 0.04, ARC_NEAR + 0.04, squeeze)),
+  );
 /** Arc crust is not stacked higher than this, as a height: about 5,500 m. */
 const HIGHEST = 0.85;
-/** An arc's ridge on sea floor is built to this, as a height: about 500 m under water. */
-const RIDGE_TOP = -0.06;
+/**
+ * Under water an arc is built to this, as a height: a ridge whose top is
+ * about 2,000 m down, over some 24 km of crust, as under the Marianas or
+ * the Aleutians. Crust that thick does not sink again, so in time an arc
+ * is swept against a continent and becomes part of it.
+ */
+const RIDGE_TOP = -0.25;
+/** Crust standing higher than this is a continent's margin, and the arc on it builds a range. */
+const MARGIN = -0.05;
 
 /**
  * Arcs: what goes down a trench comes back up behind it.
@@ -30,13 +61,14 @@ const RIDGE_TOP = -0.06;
 export function growArc(world: World, parcel: Parcel) {
   const cause = floor(parcel.tag.x);
   const overSlab = cause.equal(CAUSE_UNDER_CONTINENT).or(cause.equal(CAUSE_UNDER_SEA_FLOOR));
-  // Under a continent the arc builds a range. On sea floor it builds a
-  // ridge that stops short of the surface: the islands along it are the
+  // On a continent's margin the arc builds a range. Under water it builds
+  // a ridge that stops short of the surface: the islands along it are the
   // volcanoes that stand on the ridge (`volcanism.ts`), not the ridge.
-  const room = parcel.continental
-    .sub(SEA_LEVEL_CRUST)
-    .lessThan(select(parcel.continent.greaterThan(0.5), float(HIGHEST), float(RIDGE_TOP)));
-  If(overSlab.and(parcel.squeeze.greaterThan(ARC_SQUEEZE)).and(room), () => {
+  const height = parcel.continental.sub(SEA_LEVEL_CRUST);
+  const room = height.lessThan(
+    select(height.greaterThan(MARGIN), float(HIGHEST), float(RIDGE_TOP)),
+  );
+  If(overSlab.and(arcBand(parcel.squeeze).greaterThan(0.5)).and(room), () => {
     const row = world.counterRow(parcel.plate);
     atomicAdd(world.counters.node.element(row.add(uint(COUNTER_ARC_SITES))), uint(1));
     const chance = fract(
