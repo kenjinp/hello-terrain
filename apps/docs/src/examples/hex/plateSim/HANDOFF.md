@@ -6,7 +6,7 @@ History of every round, with what was tried and dropped, is in `claude/level9-lo
 
 ## 1. Where things stand
 
-**Level 8 feature tests: 11 checks fail**, 120 pass (kenbox GPU, whole suite in one run).
+**Level 8 feature tests: 10 checks fail**, 121 pass (kenbox GPU, whole suite in one run).
 
 **Level 9 audit at 2,000 Myr**, seeds 4 and 11 (seed 23 was run before the depth curve and passed the same checks):
 
@@ -27,7 +27,7 @@ Also at level 9: mean sea depth 4,650 to 4,950 m (Earth 3,700 m; was 5,000 to 5,
 
 ### Failing checks at level 8, by cause
 
-As of the commit for item F (11 fail, 120 pass).
+As of the commit for the back-arc basin in item H (10 fail, 121 pass).
 
 | Cause | Checks | Count |
 |---|---|---|
@@ -38,7 +38,7 @@ As of the commit for item F (11 fail, 120 pass).
 | One sample over | Oblique belt 353 km wide (limit 350). | 1 |
 | Arc range in a band one cell wide at level 7 (G) | Levels 7 against 8: crest 37% apart (limit 15%). | 1 |
 | Floor not recycled fast enough | Planet: mean sea depth about 4,500 m (wants 3,300 to 4,100). | 1 |
-| One each (H) | Island arc: no back-arc basin. Ridge: no transform offsets (5 km, wants 100). Stretching: crust thins to 17 km (wants 22). Hotspot: 419 km of unbroken volcano (limit 400). | 4 |
+| One each (H) | Ridge: no transform offsets (5 km, wants 100). Stretching: crust thins to 17 km (wants 22). Hotspot: 419 km of unbroken volcano (limit 400). | 3 |
 
 The planet's checks wander between runs: median plate speed 2.2 to 2.9 cm a year (wants 2), highest ground 4,640 to 5,520 m (wants 5,000), land above 3 km 0.7 to 4.1% (wants 0.5 to 5).
 
@@ -118,8 +118,18 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - **Where the difference is:** the crust under the range is 50 km at level 8 and 45 km at level 7, over 154 km and 176 km. That is 15 km of extra crust against 10: about a quarter less crust in the range at level 7, not the same crust spread wider. So look at what feeds the arc (sediment counted off the sinking floor, `plates/arcs.ts`) and at how fast the range spreads and wears at each level, not at the band. The bend of the plate adds to it: a range two cells wide at level 7 is hardly narrower than the plate's reach, so it is lifted less.
 - If still short after that, the missing physics is shortening of the upper plate.
 
-### H. Singles
-Back-arc basin (after C and E), ridge transform offsets seeded at rifting, hotspot pulsing. Stretching limit: raising it to 24 km was tried and broke two other checks.
+### H. Singles: back-arc basin done; three left
+Left: ridge transform offsets seeded at rifting, hotspot pulsing. Stretching limit: raising it to 24 km was tried and broke two other checks.
+
+**Back-arc basin: done** (`plates/backArc.ts`, `systems/splitArc.ts`, the suction counters in `behaviours/subduction.ts`). Where floor older than 60 Myr sinks under sea floor, the GPU adds up a turning force on the upper plate towards the trench, and where those trenches are. At a census the plate with the most (at least 1,500 km of it) has its arc split off as a plate of its own: every parcel tagged "over a slab of sea floor" with squeeze above 0.12 (450 km from the trench) that lies ahead of a line 1,600 km behind the trenches. The strip gets its parent's spin plus 2 cm a year towards the trench, spreading fills the gap, and after 25 Myr it is merged back. Island-arc test: youngest floor behind the arc 70 → 11 Myr, a basin about 500 km wide.
+
+What was learned on the way:
+- **A parcel's recorded push keeps its line, not its sign** (`packPush` folds it into z ≥ 0). Testing the sign took 72 cells instead of 7,700. Testing the line alone takes the arcs on both sides of a plate. Hence the line behind the trenches.
+- **A plate's `anchor` is not its middle** (in scenarios both plates have the pole), so it cannot tell the sides apart either.
+- **Up to three strips at once put the level 9 planet over 20 plates** (21 and 22) and doubled its scattered pieces. One at a time: plates 16 and 12, all checks but oldest floor pass on seeds 4 and 11.
+- **Level 9 high land is too noisy to judge one run by.** With back-arcs off, the same build gave land above 3 km of 5.9% and 3.5% and plates 16 and 20 in one run; with them on 3.0/3.6 and then 1.5/2.8. Level 8 planets fail it on or off. A change needs two runs each way before it is blamed for this number.
+- Two test measures changed with it, both in the island-arc test only. The swallowed share is now of the greater of the closing and what the two plates actually changed by, since rollback takes more of the lower plate than closing alone. The volcanic line may be 300 km wide (was 250): the strip closes on its trench at 8 cm a year instead of 6 and loses a cell of forearc, so the line reads 287 km against 243.
+- Not done: the strip is cut at a fixed squeeze, not along the arc's own weak line, so no remnant arc is left behind; and a basin stops by the clock, not because the pull has gone.
 
 ## 4. How to work on it
 

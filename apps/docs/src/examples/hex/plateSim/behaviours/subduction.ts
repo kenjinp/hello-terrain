@@ -22,6 +22,8 @@ import {
   COUNTER_GRIP,
   COUNTER_PULL,
   COUNTER_RESIST,
+  COUNTER_SUCTION,
+  COUNTER_SUCTION_AT,
   COUNTER_SEA_SEDIMENT_MOVED,
   COUNTER_TRENCH,
   FORCE_SCALE,
@@ -189,6 +191,21 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       // Sea floor going under: the sinking slab pulls the rest of its plate
       // towards the trench, harder the older and denser it is.
       const sinking = clamp(arrival.underCrust.w.div(80), 0.3, 1.5).mul(boundary).toVar();
+      // Old floor sinks straight down as well, so its hinge backs away and
+      // draws the edge of the plate above after it. Where that edge is
+      // sea floor it can give (`plates/backArc.ts`).
+      If(upperContinent.not(), () => {
+        const rollback = clamp(arrival.underCrust.w.sub(60).div(60), 0, 1).mul(boundary);
+        addTorque(
+          world,
+          upperPlate,
+          COUNTER_SUCTION,
+          cross(center, facing.div(max(length(facing), 1e-6)))
+            .mul(rollback)
+            .negate(),
+        );
+        addTorque(world, upperPlate, COUNTER_SUCTION_AT, center.mul(rollback));
+      });
       addTorque(
         world,
         arrival.underPlate,

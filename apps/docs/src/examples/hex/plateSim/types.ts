@@ -90,6 +90,8 @@ export type Dynamics = {
   mantle: boolean;
   /** Strained plates rift. */
   rifting: boolean;
+  /** Arcs over old sinking floor break off and basins open behind them. */
+  backArcs: boolean;
 };
 
 /** What a scenario puts at one place on the planet. Thicknesses are in metres of height they add. */
@@ -337,6 +339,9 @@ export type Plate = {
   /** The age its place among the plates was last decided from, and that place: higher rides over lower (`plates/buoyancy.ts`). */
   rankAge?: number;
   rank?: number;
+  /** For an arc that has broken off to open a basin behind it: the plate it broke from, and when it joins it again (`plates/backArc.ts`). */
+  arcOf?: number;
+  arcUntil?: number;
   /** A rest position somewhere inside the plate, used to aim splits. */
   anchor: [number, number, number];
 };
@@ -352,6 +357,8 @@ export type Clock = {
   nextTurn: number;
   /** When the plates are next looked over for pieces adrift. */
   nextTidy: number;
+  /** The earliest the next arc may break off to open a basin behind it. */
+  nextBackArc: number;
   /** Every counter total at the last readback, and the step it was taken at. */
   lastCounters: Float64Array;
   /** When the forces on the plates were last balanced, in million years. */

@@ -170,7 +170,13 @@ export function boundaries(samples: Sample[]): number[] {
  * under loses. So the difference in what the two have gained is the area
  * swallowed: 1 if plate 0 went under everywhere, -1 if plate 1 did.
  */
-export function swallowedShare(start: Snapshot, end: Snapshot, closingKmPerMyr: number): number {
+export function swallowedShare(
+  start: Snapshot,
+  end: Snapshot,
+  closingKmPerMyr: number,
+  /** The plate on top may break off an arc that follows its trench (`plates/backArc.ts`). */
+  arcFollows = false,
+): number {
   const count = (snapshot: Snapshot) => {
     const cells = [0, 0];
     snapshot.forEachCell((column) => {
@@ -182,7 +188,12 @@ export function swallowedShare(start: Snapshot, end: Snapshot, closingKmPerMyr: 
   const after = count(end);
   // The closing speed falls off towards the poles of the turning, as the cosine of latitude.
   const expected = (closingKmPerMyr * (end.time - start.time) * 2 * R) / end.cellAreaKm2;
-  return (after[1] - before[1] - (after[0] - before[0])) / Math.max(expected, 1e-9);
+  // An arc that breaks off and follows its trench takes more of the plate
+  // going under than the closing alone, and the basin behind it gives the
+  // plate on top as much again: the share is of whichever is the greater.
+  const changed = Math.abs(after[0] - before[0]) + Math.abs(after[1] - before[1]);
+  const all = arcFollows ? Math.max(expected, changed) : expected;
+  return (after[1] - before[1] - (after[0] - before[0])) / Math.max(all, 1e-9);
 }
 
 /** A parcel's rock as one thickness: continental crust plus sediment, in the simulation's own unit. */
