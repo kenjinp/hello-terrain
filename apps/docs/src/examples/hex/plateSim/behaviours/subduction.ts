@@ -180,6 +180,11 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       addTorque(world, arrival.underPlate, COUNTER_RESIST, outward.negate());
       atomicAdd(world.counters.node.element(world.counterRow(upperPlate)), uint(1));
       atomicAdd(world.counters.node.element(world.counterRow(arrival.underPlate)), uint(1));
+      // And for the pair of them, to tell when a join has set (`plates/welding.ts`).
+      atomicAdd(
+        world.counters.node.element(world.counterOfPair(upperPlate, arrival.underPlate)),
+        uint(1),
+      );
     }).ElseIf(lowerLand.not(), () => {
       // Sea floor going under: the sinking slab pulls the rest of its plate
       // towards the trench, harder the older and denser it is.

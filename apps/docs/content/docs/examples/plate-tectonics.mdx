@@ -221,6 +221,10 @@ Rifting follows from the same picture. Each plate builds **strain** from three t
 - **How.** The mantle wells up along the tear and flows away on both sides, so the halves part and an ocean opens. The new plate starts with its parent's rotation, so its crust keeps the rest positions it already has.
 - **Retiring.** A plate that has been swallowed whole frees its slot.
 
+A plate whose sea floor is old and heavy builds a second kind of strain, and breaks the other way: along a cut that misses its continents, one side starts to sink under the other and a new trench begins in the middle of an old ocean.
+
+The opposite of rifting is **welding**. A collision ends: the belt rises until it holds the plates off, they stop closing, and the join sets. The GPU counts, for every pair of plates, the cells where the continent of one presses on the continent of the other. A pair with more than 600 km of such join that has moved at under 0.4 cm a year for 60 million years becomes one plate. The smaller plate's parcels are handed to the larger without moving, and the one plate is then driven by the mantle and the slabs of both. Without this, plates that have collided go on gripping each other for good and the whole planet slows. With it a planet keeps a dozen or so plates over billions of years, welding in one place and rifting in another.
+
 ## How the code is organised
 
 The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sits in one place, and each rule is a function of it in its own file:
@@ -230,9 +234,9 @@ The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sit
 | `world.ts` | The shared state: the grid, the GPU buffers, the uniforms |
 | `crust.ts` | The crust column: what a parcel is made of, how it is packed, and how height and kind follow from it |
 | `measure.ts` | The planet in numbers (volumes of crust and sediment, land area, heights, plate speeds), for checking a change |
-| `systems/` | The three compute passes: `moveCrust`, `ageCrust`, `splitPlate` |
+| `systems/` | The compute passes. A step is `moveCrust` then `ageCrust`; `faults`, `grade` and `mantle` keep what those read up to date; `splitPlate`, `mergePlate`, `capturePieces` and `surveyPlate` run when the plates reorganise |
 | `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `surroundings`, `hotspots`, `volcanism`, `relief`, `mountains`, `seaFloor` |
-| `plates/` | What the plates do, on the CPU: `motion`, `census`, `ledger`, `forces`, `mantle`, `rifting` |
+| `plates/` | What the plates do, on the CPU: `motion`, `census`, `ledger`, `forces`, `mantle`, `rifting`, `welding`, `buoyancy`, and the `rivers` and `arcs` accounts |
 | `views/` | Turning the state into colours: one function per view |
 | `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |
 | `initialState.ts` | Laying out a new planet, or a scenario set up by hand |

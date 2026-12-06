@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import { pulseHotspots } from "./behaviours/hotspots";
-import { COUNTERS_PER_PLATE, PLANET_RADIUS_KM, PLATE_SIM_MAX_PLATES } from "./constants";
+import { COUNTERS_IN_ALL, PLANET_RADIUS_KM, PLATE_SIM_MAX_PLATES } from "./constants";
 import { layOutPlanet, layOutScenario } from "./initialState";
 import { describeTile, pickCell } from "./inspect";
 import { turnPlates, uploadPlates } from "./plates/motion";
@@ -11,6 +11,7 @@ import { createMoveCrust } from "./systems/moveCrust";
 import { createProbe } from "./systems/probe";
 import { createCapturePieces } from "./systems/capturePieces";
 import { createFaults } from "./systems/faults";
+import { createMergePlate } from "./systems/mergePlate";
 import { createGrade } from "./systems/grade";
 import { createMantle } from "./systems/mantle";
 import { createSplitPlate } from "./systems/splitPlate";
@@ -84,6 +85,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
+  const mergePass = createMergePlate(world);
   const faults = createFaults(world);
   const grade = createGrade(world);
   const surveyor = createSurveyPlate(world, Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM));
@@ -105,7 +107,9 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     nextSplit: 0,
     nextTurn: 0,
     nextTidy: 0,
-    lastCounters: new Float64Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE),
+    lastCounters: new Float64Array(COUNTERS_IN_ALL),
+    joinHeld: new Float32Array(PLATE_SIM_MAX_PLATES * PLATE_SIM_MAX_PLATES),
+    welds: 0,
     lastBalance: 0,
     owed: 0,
     riverOwed: 0,
@@ -186,7 +190,18 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       }
     },
     reorganise: (renderer) =>
-      reorganisePlates(world, renderer, splitPass, surveyor, pieces, plates, clock, dice, tuning),
+      reorganisePlates(
+        world,
+        renderer,
+        splitPass,
+        mergePass,
+        surveyor,
+        pieces,
+        plates,
+        clock,
+        dice,
+        tuning,
+      ),
     pick: (direction) => pickCell(world, direction, world.uniforms.jitter.value > 0.5),
     setHover(cell) {
       world.uniforms.hoverSlot.value = cell ? cell.slot : -1;
@@ -197,6 +212,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     status: () => ({
       time: clock.time,
       plates: plates.filter((plate) => plate.active).length,
+      welds: clock.welds,
       steps: clock.steps,
       land: clock.landShare,
       accounts: { crust: clock.owed, rivers: clock.riverOwed, arcs: clock.arcOwed },
@@ -209,6 +225,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     dispose() {
       for (const pass of [movePass, agePass, splitPass]) pass.dispose();
       pieces.dispose();
+      mergePass.dispose();
       faults.dispose();
       grade.dispose();
       mantle.dispose();

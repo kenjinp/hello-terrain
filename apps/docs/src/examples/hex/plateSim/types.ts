@@ -116,6 +116,8 @@ export type PlateSimStatus = {
   /** Simulated time, in millions of years. */
   time: number;
   plates: number;
+  /** How many times two plates have become one since the planet was laid out. */
+  welds: number;
   steps: number;
   /** Share of the surface that is continental crust, 0 to 1 (updated now and then). */
   land: number;
@@ -316,6 +318,8 @@ export type Plate = {
   flowTarget: [number, number, number];
   /** How close the plate is to tearing: it rifts at 1. */
   strain: number;
+  /** How close its old, heavy sea floor is to giving way, on the same scale; it adds to the strain for foundering only. */
+  weight?: number;
   /** Continental crust its moves have lost and not yet been handed back, and how much each unit of its collision belt is handed back a step. */
   owed?: number;
   repaying?: number;
@@ -339,7 +343,7 @@ export type Clock = {
   nextTurn: number;
   /** When the plates are next looked over for pieces adrift. */
   nextTidy: number;
-  /** Per-plate counter totals at the last readback, and the step it was taken at. */
+  /** Every counter total at the last readback, and the step it was taken at. */
   lastCounters: Float64Array;
   /** When the forces on the plates were last balanced, in million years. */
   lastBalance: number;
@@ -352,6 +356,9 @@ export type Clock = {
   /** What is being handed back per step to a cell of collision belt at full squeeze. */
   repaying: number;
   stepsAtLastRead: number;
+  /** For each pair of plates, how long their join has been still, in million years; and how many pairs have been merged. */
+  joinHeld: Float32Array;
+  welds: number;
   dynamics: Dynamics;
 };
 
