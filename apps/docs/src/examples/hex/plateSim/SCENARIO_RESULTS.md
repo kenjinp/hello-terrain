@@ -5204,3 +5204,76 @@ Reproduce `runMembraneRelaxationCheck(level,label)` in frozen bundle
 | `hardware-membrane-units-corrected-level-8.json` | `eb0635add101c1ad641fbe12c1a25c3cc00d9acdebbe093a1e2a1170da0ac6dd` |
 | `hardware-membrane-units-corrected-level-9.json` | `7536ef767a33cae8bb8093196bccb77f9890ea9dd22e50e416a7a636d67c18ec` |
 | `harness-gpu-membrane-units-corrected.js.map` | `7ba99a9fa2b207cf6fa7e4d2aa4c956b6c9977d5c48f4fdb453da49accc45b2e` |
+
+
+## Compatible local pressure, volume flux and basal drag (isolated)
+
+`triangleMembraneLoads` uses the same planar P1 triangle geometry as local
+membrane strain. Pressure load at each node is `-A*grad(Pi)/3`; lumped basal
+action is `beta_i*A*v_i/3`. For unit-sphere angular velocities, beta is physical
+basal drag timesR², while the membrane coefficient remains eta*H. The algebraic
+central volume flux from i to j is
+`A/3 * mean(v) dot (grad(N_j)-grad(N_i))`. Its paired transfers give pressure
+work `sum_edges (Pi_i-Pi_j)*flux_ij`, equal to load work in real arithmetic.
+Pressure differences remove the gauge before multiplication. No thermal,
+compositional, viscosity or rupture parameters are chosen by this helper.
+
+112 element groups (110 inputs) pass independent frame-gradient and barycentric
+dual-segment references: rotated/scaled geometry, weak pressure differences,
+exact uniform pressure offsets, zero drag/velocity, repeat and eight invalid
+inputs/overflow. Maximum relative/scaled errors: load2.837e-7, basal1.421e-7,
+flux1.637e-7, pressure work9.615e-8, basal work9.741e-8, area1.533e-7. Storage
+24,640B, two bindings,8,941shader characters. Typecheck initially caught a Node
+component-key/reduce type error; fixing the types leaves every GPU case value
+identical. Initial128-evaluation GPU trials.761/.732/4.829ms include contention.
+
+`plateMembranePressure` assembles tangent pressure forces and unit-column
+volume inflow by gathering the mesh's incident triangles. A canonical cyclic
+vertex order makes each face flux identical at its three incident nodes.
+Two-word subtraction/accumulation retains small net inflows. Initial float32
+accumulation failed the unchanged3e-5 relative conservation criterion under
+nearly divergence-free rigid rotation: L8/L9 errors.002275/.000656. Paired
+accumulation reduces these to0/7.24e-14. Those failures remain in the evidence.
+
+All seven whole-sphere groups pass L3/L8/L9: pressure work converges to the
+independent degree-two integral-8*pi/5, with errors.0500796/5.04292e-5/1.27077e-5;
+pressure/volume work agrees; transfers close; constant pressure gives exactly
+zero force without changing flux; uninitialized/invalid sources reject and
+reset recovers exactly. The L9 pressure builder uses16,810,008B, three passes,
+five bindings and38,814shader characters. Three16-application trials cost
+5.695488/13.237248/16.159744ms GPU under shared contention, not rendered pacing.
+
+Optional nodal basal drag is also composed with the local viscous operator.
+Its diagonal action is added after summing internal membrane forces, so weak
+nodal drag is not rounded into larger cancelling face actions. Superposition
+error drops from1.361e-6 to2.531e-8 at L9 without changing the3e-6 criterion.
+All12 operator groups pass L3/L8/L9, including the independent spherical rigid
+rotation drag integral, zero/negative drag and positive work. L9 integral error
+3.134e-6. No new persistent storage or bindings; its shader is18,189characters.
+Final16-application trials12.143/13.854/16.248ms GPU are not paired speed evidence.
+
+These are compatible weak-form building blocks, not a force-balance solver or
+an authoritative material update. Central unit-column flux must be combined
+with reconstructed/upwind columns and a GPU positivity interval before use.
+The facet interpolation is not an exact spherical rigid-motion interpolant:
+rigid rotation still produces local absolute inflow.02637/.0001043/.0001917 at
+L3/L8/L9 (the finest level reaches float32 flux noise), despite a closed total.
+Preserving the existing rigid-motion transport behavior remains an explicit
+integration gate. No live feature checks, physical targets or deferred physics
+were changed. Local solve, thermal state, yielding/rupture,32 physical mismatches
+and final interactive level-9 pacing remain open. Typecheck/focused lint pass.
+
+Reproduce the element fixture with `runTriangleMembraneLoadsCheck(label)` in
+`gpu-local-membrane-loads`; final whole-sphere fixtures use
+`runPlateMembranePressureCheck(level,label)` and
+`runPlateMembraneOperatorCheck(level,label)` in `gpu-local-loads-paired`.
+The final source map matches all193 included plate-simulation files.
+
+| Artifact | SHA-256 |
+|---|---|
+| `local-loads-artifacts.json` | `2f8118d3d0fece45aefac9967d2e22946cbd72d301b3b63e753306eec361f493` |
+| `hardware-triangle-loads-complete-level-0.json` | `1cc2dad77233cffe119e9cb533594a2a8e3974f3e3dc3cadcfec61842a4f9e57` |
+| `hardware-local-pressure-level-9.json` | `3545dfb606e50f8df2bba800ac0eb4b91c9ddd83fa1be82062c1683ccdf0c7a0` |
+| `hardware-local-pressure-paired-level-9.json` | `093a370616a7b4673aa268aad10bcc0dab175bbfe099bffe8d8ac81b0e65f445` |
+| `hardware-local-basal-paired-level-9.json` | `be1ee3ca3e436b2b31a00259d078c0155cea1db0f15b434a6ca2ec745ceca17c` |
+| `harness-gpu-local-loads-paired.js.map` | `f3d83d75dcd21a4d5baf3a48a62bd4bc288a450787e198d3972fa26d8c5dc06a` |

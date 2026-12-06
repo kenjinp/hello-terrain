@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T21:01:52Z
+updated_at: 2026-12-06T21:14:09Z
 ---
+
 
 
 
@@ -305,3 +306,6 @@ Local spherical triangle mesh and viscous operator are verified: topology L0/L3/
 
 
 Corrected an isolated feedback-fixture SI normalization bug: projection expects2*etaH while the fixture suppliedetaH and reused it in its analytic reference. Current independent physical-work reference giveslambda.005247034/Myr ateta1e23Pa s. SixgroupsL5/8/9 retain all limits and pass; old results are explicitly relabelled as5e22Pa s. Live mechanics and feature targets remain untouched/open.
+
+
+Local pressure/basal/volume coupling verified:112 element groups,7 pressure groups and12 membrane/basal groupsL3/8/9. Independent continuum/gauge/work/invalid checks pass. Canonical paired flux accumulation fixes near-rigid conservation failures without weakening checks; adding basal action after internal-force summation improves linearity. Facet rigid local inflow still exists (documented), so this is not live transport. All feature/local-solve/thermal/rupture/interactive gates remain open.

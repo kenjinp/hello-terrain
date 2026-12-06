@@ -31,6 +31,7 @@ export async function checkPlateMembraneOperator(
     read = storage(attribute, "vec4", mesh.slots).toReadOnly(),
     mode = uniform(0, "int"),
     viscosity = uniform(1),
+    drag = uniform(0),
     variation = uniform(0);
   const seed = Fn(() => {
     const slot = uint(instanceIndex),
@@ -65,6 +66,7 @@ export async function checkPlateMembraneOperator(
   const operator = createPlateMembraneOperator({
     mesh,
     velocity: (slot) => read.element(slot).xyz,
+    basal: () => drag,
     etaH: (a, b, c) =>
       float(viscosity).mul(
         float(1).add(
@@ -84,9 +86,10 @@ export async function checkPlateMembraneOperator(
     });
     renderer.compute(mesh.passes as never);
     const positions = new Float32Array(await renderer.getArrayBufferAsync(mesh.attribute));
-    const sample = async (sampleMode: number, weight = 1) => {
+    const sample = async (sampleMode: number, weight = 1, basal = 0) => {
       mode.value = sampleMode;
       viscosity.value = weight;
+      drag.value = basal;
       renderer.compute(seed);
       renderer.compute(operator.passes as never);
       const [raw, vel, state] = await Promise.all([
@@ -247,6 +250,42 @@ export async function checkPlateMembraneOperator(
         weightedReciprocityError < 3e-5,
     });
     variation.value = 0;
+    const draggedRotation = await sample(3, 1, 1),
+      expectedDragPower = ((8 * Math.PI) / 3) * (0.2 ** 2 + 0.3 ** 2 + 0.7 ** 2),
+      dragPowerError = Math.abs(draggedRotation.power / expectedDragPower - 1);
+    cases.push({
+      name: "basal drag has the independent spherical rotation integral",
+      power: draggedRotation.power,
+      expected: expectedDragPower,
+      relativeError: dragPowerError,
+      pass: draggedRotation.flags[1] === 0 && dragPowerError < 4 / (n * n) + 1e-6,
+    });
+    const basalOnly = await sample(1, 0, 1),
+      both = await sample(1, 1, 1),
+      negativeDrag = await sample(1, 1, -1);
+    let superpositionDifference = 0,
+      superpositionScale = 0;
+    for (let i = 0; i < a.actions.length; i++) {
+      superpositionDifference += (both.actions[i] - a.actions[i] - basalOnly.actions[i]) ** 2;
+      superpositionScale += both.actions[i] ** 2;
+    }
+    const superpositionError = Math.sqrt(superpositionDifference / superpositionScale),
+      basalWorkError = Math.abs(basalOnly.work / basalOnly.power - 1);
+    cases.push({
+      name: "basal and membrane actions add with positive work",
+      superpositionError,
+      basalWorkError,
+      pass:
+        both.flags[1] === 0 &&
+        basalOnly.flags[1] === 0 &&
+        basalOnly.power > 0 &&
+        basalWorkError < 3e-6 &&
+        superpositionError < 3e-6,
+    });
+    cases.push({
+      name: "negative basal resistance rejects",
+      pass: negativeDrag.flags[1] === 1 && negativeDrag.actions.every((v) => v === 0),
+    });
     // Restore the same uniform-viscosity input for comparable timing.
     await sample(1);
     const timings = [];
