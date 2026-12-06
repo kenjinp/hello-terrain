@@ -3,7 +3,6 @@ import { hexCenter } from "@hello-terrain/hex";
 import { locateJittered } from "../hexPlayground";
 import {
   LAND_METRES,
-  PLAINS,
   PLANET_RADIUS_KM,
   PLATE_SIM_MAX_HOTSPOTS,
   SEA_METRES,
@@ -104,18 +103,16 @@ export function describeTile(
     plate: Math.round(plateWord),
     plateSpeedCmPerYear: speed * PLANET_RADIUS_KM * 0.1,
     kind,
-    elevationMetres: land
-      ? Math.max(elevation - PLAINS, 0.002) * LAND_METRES
-      : Math.min(elevation, -0.0001) * SEA_METRES,
+    elevationMetres: elevation * (land ? LAND_METRES : SEA_METRES),
     ageMillionYears: age,
     heat,
     squeeze,
     cause,
     feature,
     hotspot,
-    volcanicPileMetres: pile * (land ? LAND_METRES : SEA_METRES),
+    volcanicPileMetres: pile * LAND_METRES,
     crustKm: continental * CRUST_KM_PER_HEIGHT,
-    sedimentMetres: sediment * (land ? LAND_METRES : SEA_METRES),
+    sedimentMetres: sediment * LAND_METRES,
     erupting: pile > 0.03 && heat > 0.6,
   };
 }
