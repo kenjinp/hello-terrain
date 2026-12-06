@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T12:01:56Z
+updated_at: 2026-12-06T12:26:31Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -186,3 +186,6 @@ Shared triangle vertex precision correction eliminates spurious rigid-rotation d
 
 
 Live GPU force transaction now replaces CPU relaxation at every physical step. Shared spherical edges, finite Couette resistance and actual lithostatic pressure pass independent9pressure/6contact/7transaction fixtures and liveL8/9reset/provenance/freeplate checks. FullL8 preserves all prior passes,73/32/4→74/31/4; ten nonforce verdicts bit-identical. Collision11/0 atL8/9 and halfdt; level height/width/root differences13.73%/13.74%/2.18%. L9frozenmovement1.1379ms, notinteractivepacing. Planet peak worsens9980→32390m and remains open; rejected force variants/evidencehashes documented. GPU mantle/fracture, bounded scheduling, remaining physical targets, final suites and publication still required.
+
+
+Isolated spherical-shell Stokes flow and GPU basal-flow projection pass hardware physical-equation, boundary/scaling and L8/9 quadrature checks. Degree-two prescribed buoyancy, constant viscosity and omitted feedback/thermal evolution are explicit. L9 projection1540B/threepasses,0.1836ms medianGPU; maxdiscreteerror1.87e-10rad/Myr,continuumerror0.3912%,exactreset/failurepreservation. Typecheck/lintpass; compiler/diagnostic failed variants recorded. Notliveyet; connect GPU mantle then replace CPU fracture and request polling, preserve physical scenarios and measure actual pacing.
