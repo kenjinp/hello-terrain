@@ -1671,3 +1671,88 @@ recorded outgoing fraction 11.36085 exceeds the proved 0.5 limit, with 5,913
 exchange substeps in one step by 38.06 Myr. It was interrupted without a final
 verdict and is not selected. `hardware-gauge-stability-observation.json` preserves
 the progress evidence. The hardware dimensional candidate's full suite is next.
+
+
+### Full dimensional candidate: not selected
+
+The hardware full level-8 run completed **75 pass / 30 fail / 4 deferred**, 109
+checks, in 112.2894 s. The earlier 80/25/4 before-run used SwiftShader; its wall
+clock cannot serve as a performance comparison with this hardware run. Full raw:
+`hardware-physical-dimensions-full-level-8.json`, SHA256
+`443ce14bb1f4e166d58dc55badd2f60b73b3496cb25ca4bb94df2fdd22c38d33`.
+`hardware-physical-dimensions-checks.json` preserves every check without maps.
+
+| Scenario | Pass / fail / deferred |
+|---|---|
+| Ridge | 5 / 2 / 0 |
+| Andes | 10 / 3 / 0 |
+| Island arc | 8 / 1 / 0 |
+| Collision | 10 / 1 / 0 |
+| Rift | 7 / 2 / 0 |
+| Margin | 7 / 4 / 1 |
+| Hotspot | 6 / 2 / 1 |
+| Transform | 5 / 2 / 1 |
+| Accretion | 3 / 3 / 0 |
+| Erosion | 6 / 1 / 1 |
+| Level agreement | 3 / 2 / 0 |
+| Planet | 5 / 7 / 0 |
+
+Collision height 6060 m exceeds its unchanged 6000 m maximum; range width remains
+1.64× versus 1.60×. Planet sea depth remains 4960 m, mean continental coverage
+28.4%, and maximum elevation 10950 m. The physically consistent unit conversion
+is still required, but this candidate does not preserve passing features and is
+not selected as a completed fix. No threshold was changed.
+
+### GPU drainage routes and measured component costs
+
+`systems/drainageRoutes.ts` solves the minimax spill-elevation equation with
+parallel relaxation. Shortest physical distance resolves flats; equal labels
+choose the steepest gradient, then slot identity only for equal gradients. This
+is a numerical drainage approximation, not a rainfall/runoff or shallow-water
+simulation. The filled surface is temporary routing state and never modifies
+bedrock. The depression-filling formulation is consistent with
+[Barnes, Lehman and Mulla's priority-flood problem](https://arxiv.org/abs/1511.04463);
+this implementation uses relaxation rather than their CPU priority queue.
+
+A GPU convergence counter writes the indirect dispatch size. The host submits a
+fixed schedule without reading intermediate convergence. Once solved, additional
+rounds dispatch zero cells. All 6 small fixtures pass: downhill chain, spill rim,
+flat nearest-coast drainage, no-outlet boundary, steepest gradient, and a changed
+receiver when physical edge lengths differ. No cycles, incorrect receivers or
+reachability errors occurred. The area builder now accepts GPU field callbacks,
+so route output feeds accumulation directly without a receiver readback/copy.
+Its existing 4 fixtures still pass. At most 5 storage bindings are used.
+
+A spherical cap fixture then runs both actual builders, with analytic height
+`4(z - 0.25)` km, real spherical neighbours/edge lengths and ocean outlets. The
+fixture is authored initial data; the simulation has no cap-specific rule.
+Levels 7/8/9 all converge, leave the analytic surface unchanged, have no unreachable
+real cells, and exactly conserve contributing cell counts at outlets.
+
+| Level | Actual route iterations | Route GPU ms | Route submit CPU ms | Route completion ms | Area GPU ms | Area completion ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 7 | 112 | 25.829 | 2.433 | 43.333 | 0.329 | 4.767 |
+| 8 | 223 | 34.301 | 4.033 | 69.833 | 0.872 | 5.967 |
+| 9 | 445 | 31.207 | 7.667 | 87.233 | 0.697 | 4.433 |
+
+Values are means of three warm repetitions following initialization/compilation.
+GPU time sums actual timestamp pairs; completion includes host submission and
+queue completion, while result readback is afterwards. Timing is not monotonic
+across levels; these three samples are a component measurement, not a broad
+hardware performance guarantee. The level-9 fixture submits 1028 route rounds,
+with zero-cell dispatch after convergence; a live scheduler must spread bounded
+batches across frames. Submitting a whole solve in one frame is not acceptable
+frame-pacing evidence.
+
+Level-9 new GPU storage is **33,620,020 B routing + 16,810,000 B area**. No per-cell
+host simulation arrays or behavior readbacks are used by these builders. Their
+small single-thread preparation passes and extra buffers are now measured, not
+assumed free. The 31.2 ms aggregate route GPU cost and 87.2 ms completion mean
+runtime scheduling/optimization remains necessary. These builders are still not
+wired into the live river path.
+
+Proof: `hardware-gpu-drainage-routes-gradient-level-0.json`,
+`hardware-gpu-drainage-area-functions-level-0.json`,
+`hardware-gpu-drainage-benchmark-level-{7,8,9}.json`, and reproducible task source
+`gpu-drainage-benchmark.ts`. Docs typecheck and four-file lint pass. The full
+feature/interactive before-after validation remains open.

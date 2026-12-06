@@ -29,7 +29,11 @@ export const DRAINAGE_OUTLET = 0xffffffff;
  * The copy and scatter dispatches are separate global synchronization points.
  * They cannot be fused: a receiver's copy would race an upstream atomic add.
  */
-export function createDrainageArea(receiver: Node, weight: Node, count: number) {
+export function createDrainageArea(
+  receiver: (slot: Node) => Node,
+  weight: (slot: Node) => Node,
+  count: number,
+) {
   if (!Number.isSafeInteger(count) || count < 1 || count > 0x7fffffff)
     throw new Error("Drainage area requires 1..2^31-1 slots");
   const attributes = [0, 1].map(() => new StorageBufferAttribute(new Uint32Array(count * 2), 1));
@@ -37,8 +41,8 @@ export function createDrainageArea(receiver: Node, weight: Node, count: number) 
   const rounds = Math.ceil(Math.log2(count));
   const initialize = Fn(() => {
     const slot = uint(instanceIndex);
-    atomicStore(fields[0].element(slot), receiver.element(slot));
-    atomicStore(fields[0].element(slot.add(count)), weight.element(slot));
+    atomicStore(fields[0].element(slot), receiver(slot));
+    atomicStore(fields[0].element(slot.add(count)), weight(slot));
   })()
     .compute(count)
     .setName("plateSimDrainageAreaInitialize");
