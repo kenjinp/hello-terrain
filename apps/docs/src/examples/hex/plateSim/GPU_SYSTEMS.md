@@ -137,6 +137,13 @@ with error 4. All 24 standalone scheduler cases and five existing public-clock
 cases pass. These components are not yet connected to the live reaction path;
 CPU forcing/fracture ownership and final feature/pacing gates remain open.
 
+Uniform-column transport now uses canonical shared triangle vertices. Four
+axial/oblique high-spin fixtures at levels 8/9 fail before and pass after;
+worst relative column error falls from 6.78e-4 to 4.18e-6. No new buffer/pass
+is added. Full isolated level-8 checks preserve 73/32/4; collision-height and
+erosion-width gaps remain. Warm level-9 movement median rises from 1.0878 to
+1.1298 ms per dispatch; this is not an interactive pacing result.
+
 ## Tested GPU river components
 
 These builders compose in `riverEvolution`, whose GPU stage controller owns

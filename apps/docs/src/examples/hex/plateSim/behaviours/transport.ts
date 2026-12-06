@@ -22,6 +22,7 @@ import { PLATE_SIM_MAX_RATE, PLANET_RADIUS_KM, WEDGE_SHARE } from "../constants"
 import { CAUSE_UNDER_CONTINENT, elevationOf, isContinent, turn, unpackPush } from "../crust";
 import { CAUSE_RIFT, tagCause, tagClosing, tagDistance } from "../tags";
 import type { World } from "../world";
+import { triangleVertex } from "./triangleVertex";
 
 /**
  * Deformation relative to a rigid plate, in its own frame (radians/Myr).
@@ -163,6 +164,7 @@ export function transportCrust(
     const edge = at.sub(center).toVar();
     return {
       cell: neighbour.xy,
+      slot: world.slotOfCell(neighbour.xy).toVar(),
       valid: neighbour.z.equal(1),
       at,
       edge,
@@ -180,6 +182,8 @@ export function transportCrust(
       const edge = neighbour.edge;
       const before = center.toVar();
       const after = center.toVar();
+      const beforeSlot = slot.toVar();
+      const afterSlot = slot.toVar();
       const beforeScore = float(-2).toVar();
       const afterScore = float(-2).toVar();
       for (const beside of neighbours) {
@@ -188,10 +192,12 @@ export function transportCrust(
         const side = dot(cross(edge, beside.edge), center).toVar();
         If(beside.valid.and(side.greaterThan(0)).and(score.greaterThan(afterScore)), () => {
           after.assign(beside.at);
+          afterSlot.assign(beside.slot);
           afterScore.assign(score);
         });
         If(beside.valid.and(side.lessThan(0)).and(score.greaterThan(beforeScore)), () => {
           before.assign(beside.at);
+          beforeSlot.assign(beside.slot);
           beforeScore.assign(score);
         });
       }
@@ -199,8 +205,8 @@ export function transportCrust(
       // through an edge is the difference at the edge's two vertices. These
       // differences telescope around a cell, so rigid rotation cannot change
       // a uniform column even where the spherical hexagons are distorted.
-      const face = normalize(center.add(theirCenter).add(after))
-        .sub(normalize(center.add(theirCenter).add(before)))
+      const face = triangleVertex(slot, center, theirSlot, theirCenter, afterSlot, after)
+        .sub(triangleVertex(slot, center, theirSlot, theirCenter, beforeSlot, before))
         .mul(world.cellCount / (4 * Math.PI))
         .toVar();
       const scale = years
