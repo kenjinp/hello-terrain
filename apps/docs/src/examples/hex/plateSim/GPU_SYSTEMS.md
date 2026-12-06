@@ -137,3 +137,11 @@ singularity are GPU state. At L9 it contracts in16rounds, with1.43e-6km maximum
 manufactured-solution error; 19.866ms GPU and201,720,028bytes scratch are measured
 costs before integration/reuse. Nonlinear sediment positivity, conservation,
 markers and marine transport remain separate required gates.
+
+
+`systems/plateRotation.ts` is an isolated quaternion-exponential pose update with
+20hardware checks. Small-angle sinc evaluation avoids measured GPU sine loss;
+worst quaternion error3.58e-7 over256steps. It is not integrated while CPU plate
+uploads/reorganisation remain authoritative. Nonlinear transport is still open:
+a potential-based obstacle prototype violates sill blocking, and a fixed-bed
+active-set prototype cycles on branching fixtures. Neither is selected.
