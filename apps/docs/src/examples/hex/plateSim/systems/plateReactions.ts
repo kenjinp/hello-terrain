@@ -34,6 +34,12 @@ export type PlateReactionsInputs = {
   collisionGrip: Node;
   active: (plate: Node) => Node;
   flow: (plate: Node) => Node;
+  /** Optional shape-integrated basal resistance and applied mantle torque, in
+   * the same normalized torque units as the scalar legacy convention. */
+  basal?: {
+    resistance: (plate: Node) => [Node, Node, Node];
+    drive: (plate: Node) => Node;
+  };
   /** Physical-time mean (front length / cell width, cells, continental cells, weighted trench). */
   statistics: (plate: Node) => Node;
   pull: (plate: Node) => Node;
@@ -57,9 +63,10 @@ export type PlateReactionsInputs = {
 export function createPlateReactions(inputs: PlateReactionsInputs) {
   const { count } = inputs;
   // drive/drag, mantle+pull/contact length in 1000km, present flag.
-  const attribute = new StorageBufferAttribute(new Float32Array(count * 12), 4);
-  const data = storage(attribute, "vec4", count * 3);
-  const row = (plate: Node, offset: number) => data.element(plate.mul(3).add(offset));
+  const rowsPerPlate = inputs.basal ? 6 : 3;
+  const attribute = new StorageBufferAttribute(new Float32Array(count * rowsPerPlate * 4), 4);
+  const data = storage(attribute, "vec4", count * rowsPerPlate);
+  const row = (plate: Node, offset: number) => data.element(plate.mul(rowsPerPlate).add(offset));
   const initial = new Float32Array([0, -1, 0, 0, 0, 0, 0, 0]);
   const controlAttribute = new StorageBufferAttribute(initial, 4);
   const control = storage(controlAttribute, "vec4", 2),
@@ -94,9 +101,9 @@ export function createPlateReactions(inputs: PlateReactionsInputs) {
         .add(stats.z.mul(CONTINENT_DRAG - 1))
         .mul((inputs.cellAreaKm2 * BASAL_ANGULAR_DRAG_FACTOR) / 1e6)
         .toVar();
-      const mantleAndPull = inputs
-        .flow(plate)
-        .mul(drag)
+      const mantleAndPull = (
+        inputs.basal ? inputs.basal.drive(plate) : inputs.flow(plate).mul(drag)
+      )
         .add(
           inputs
             .pull(plate)
@@ -115,13 +122,24 @@ export function createPlateReactions(inputs: PlateReactionsInputs) {
       row(plate, 0).assign(vec4(select(present, drive, vec3(0)), select(present, drag, float(1))));
       row(plate, 1).assign(vec4(mantleAndPull, stats.x.mul(inputs.cellWidthKm / 1000)));
       row(plate, 2).assign(vec4(float(present), 0, 0, 0));
+      if (inputs.basal) {
+        const basal = inputs.basal.resistance(plate);
+        for (let k = 0; k < 3; k++)
+          row(plate, 3 + k).assign(
+            vec4(
+              select(present, basal[k], vec3(k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0)),
+              0,
+            ),
+          );
+      }
     });
   })()
     .compute(count)
     .setName("plateSimReactionsPrepare");
   const solve = createPlateTorqueBalance({
     count,
-    drag: (plate) => row(plate, 0).w,
+    drag: (plate) =>
+      inputs.basal ? [row(plate, 3).xyz, row(plate, 4).xyz, row(plate, 5).xyz] : row(plate, 0).w,
     drive: (plate) => row(plate, 0).xyz,
     links: (plate, visit) => {
       Loop(count, ({ i }) => {
@@ -154,11 +172,14 @@ export function createPlateReactions(inputs: PlateReactionsInputs) {
       const front = row(plate, 1).w.toVar(),
         load = vec3(0).toVar();
       If(front.greaterThan(0), () => {
-        load.assign(
-          row(plate, 1)
-            .xyz.sub(spin.mul(row(plate, 0).w))
-            .div(front.mul(PLATE_SIM_MAX_RATE)),
-        );
+        const resistance = inputs.basal
+          ? vec3(
+              row(plate, 3).xyz.dot(spin),
+              row(plate, 4).xyz.dot(spin),
+              row(plate, 5).xyz.dot(spin),
+            )
+          : spin.mul(row(plate, 0).w);
+        load.assign(row(plate, 1).xyz.sub(resistance).div(front.mul(PLATE_SIM_MAX_RATE)));
       });
       const present = row(plate, 2).x.greaterThan(0);
       inputs.write(plate, spin, select(present, load, vec3(0)), present);

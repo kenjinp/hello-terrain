@@ -144,10 +144,12 @@ Basal traction follows Couette shear, `eta_m (v-u)/h`, with reference mantle
 viscosity 1e20 Pa s and shear depth 200 km. This is an effective plate-drag
 approximation, consistent with the reference scale in
 [Iaffaldano (2014)](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2013gc005088).
-The angular drag uses the isotropic mean `I-rrᵀ = (2/3) I`, exact for a uniform
-hemisphere. Irregular plate shapes and continental roots still use this scalar
-approximation and the existing factor-three continental coupling; they are
-not a resolved mantle or full shape-dependent traction solve.
+Angular drag now integrates `I-rrᵀ` over the plate's actual ownership and
+factor-three continental coupling. Each finite cell is approximated by an
+equal-area spherical cap; its analytic second moment gives finite axial drag
+even for a one-cell plate, without an artificial damping floor. The GPU torque
+solver uses the resulting symmetric positive-definite 3×3 matrix. This retains
+plate shape but still uses a prescribed background mantle and fixed coupling.
 
 Along-boundary slip uses a viscous zone: force per length is
 `eta_b H (v_i-v_j)/w`. Dividing by basal drag gives effective length
@@ -217,8 +219,10 @@ expected density/gravity/viscosity/radius scaling. Factoring the radial
 polynomial by both shell boundaries preserves impermeability in float32.
 Maximum normalized momentum residual is 5.10e-4 and divergence 1.02e-4.
 
-`systems/plateFlow` projects a spatial basal flow into the existing isotropic
-rotational-drag approximation: `omega_m = sum(w r×u/R) / ((2/3) sum(w))`.
+`systems/plateFlow` stores a spatial basal flow's equivalent torque using the
+legacy convention `omega_m = sum(w r×u/R) / ((2/3) sum(w))`. This quantity is
+not the solved angular velocity for a plate with anisotropic resistance.
+The live adapter also integrates the full shape-dependent resistance tensor.
 Ownership and positive integer coupling weights are explicit inputs. Equal
 cell area cancels. Local workgroup sums and global signed 64-bit accumulation
 at a 1e-9 rad/Myr quantum make the reduction deterministic. Invalid input
@@ -226,7 +230,7 @@ sets a GPU failure flag and preserves every previous output. Reset, sample and
 publish are separate passes, intended to share a GPU phase gate. Publication
 of an incomplete/failed projection must not allow later physical advancement.
 
-The 48-slot system uses 1540 B, excluding the caller's existing flow output.
+The initial scalar-only 48-slot system used 1540 B, excluding flow output.
 Actual degree-two Stokes fields on L8/9 spherical grids match independent
 quadrature within 1.87e-10 rad/Myr; continuum quarter-sphere error halves
 0.7834%→0.3912%. Partial workgroups, signed carry/cancellation, empty plates,
@@ -235,8 +239,11 @@ repetitions cost median 2.4330 ms at L8 and 5.8737 ms at L9, or 0.0760/0.1836 ms
 per projection. These isolated costs do not establish interactive frame pacing.
 The live candidate uses this builder after completed aging and before the force
 transaction, with a phase-controlled indirect dispatch (workgroup barriers must
-remain unconditional). The gate adds three 12 B indirect buffers, totaling
-1576 B. Projection failure blocks force publication and further movement while
+remain unconditional). Its current tensor form uses 3844 B of sums, 2304 B of
+resistance output and 36 B of indirect buffers, totaling 6184 B. The force
+transaction additionally freezes 2304 B of tensor coefficients. When prescribed
+mantle evolution is disabled, the same tensor multiplies the prescribed rigid
+flow, so a free plate still attains exactly that flow. Projection failure blocks force publication and further movement while
 retaining pending time. Fifteen composed checks pass independently at L8/9,
 including changed buoyancy, disabled forcing, poisoned host flow uploads, failed
 projection and exact reset. Maximum angular error is 3.0e-10 rad/Myr.
@@ -416,3 +423,13 @@ the first inactive slot and inherits motion without a separating impulse. Thirte
 L8/9 fixture groups preserve every material/coordinate bit, handle lifecycle and
 failure cases, and repeat exactly. State is 64 B; a full L9 split plus fixture
 restoration costs 0.371 ms GPU. It is not connected to the live CPU fracture bridge.
+
+
+The shape-dependent basal checkpoint retains every L8 outcome (73/32/4) and
+restores all eleven L9 collision checks at nominal and half timestep. Height is
+5957/5989 m, still close to the 6000 m limit. Planet peak is 15510 m and drowned
+margins 12.6%, both failing. Full planet evolution requires 6304 physical steps
+versus 3453 before because the fastest angular speed constrains the global dt;
+the full-suite elapsed sum rises 131.2 to 201.8 s. These scenario runtimes are
+not interactive frame times. Conservative surface-speed bounds and bounded
+frame submission remain performance work; no speed or accuracy gate is relaxed.

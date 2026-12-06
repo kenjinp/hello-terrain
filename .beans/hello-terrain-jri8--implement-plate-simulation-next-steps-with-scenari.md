@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T13:31:00Z
+updated_at: 2026-12-06T13:49:37Z
 ---
+
 
 
 
@@ -209,3 +210,6 @@ Corrected actual-face pressure torque and quantized shared vertex potentials: co
 
 
 GPU ownership transaction passes13 lifecycle/conservation/failure groups atL8/9. Exact unchangedrock/coordinates/metadata and inheritedmotion; noimpulse/noise/readbackdecisions.64B;L9fullsplitplusfixturerestore0.3706msGPU. Typecheck/lintpass,evidencehashesrecorded. Notlive: physicalselector/deformation integration and remainingphysics/pacinggates open. Checking shape-dependent basal resistance before using complete tractions for deformation.
+
+
+Live shape-dependent basal resistance now uses finite-cell spherical moments and full3x3GPUtorquebalance.14torque/7geometry groups and15liveL8/9compositionchecks pass; <=8bindings, residual1e-6unchanged, motionerror<9e-10rad/Myr. FullL8preserves73/32/4;collision11/0L8/9andhalfdt, restoringpreviousheightregression(5957/5989m). Planetpeak15.51km anddrownedmargins12.6% stillfail. +6912B;isolatedL9tensorprojection0.6036ms. Fullscenarioelapsed131.2→201.8s, largely3453→6304planetsteps underglobalangularCFLbound; performanceworkexplicitlyopen. Quarterdtwitnesspending; physicalfracture/deformation,CPUbridgeremoval,framepacingandfinalgatesstillrequired.

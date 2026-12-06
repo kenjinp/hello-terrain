@@ -7,6 +7,7 @@ type Fixture = {
   drag: number[];
   drive: number[];
   tensors: number[];
+  basal?: number[];
   invalid?: boolean;
 };
 
@@ -20,7 +21,10 @@ function reference(fixture: Fixture) {
   );
   for (let i = 0; i < n; i++)
     for (let axis = 0; axis < 3; axis++) {
-      matrix[3 * i + axis][3 * i + axis] += drag[i];
+      if (fixture.basal)
+        for (let k = 0; k < 3; k++)
+          matrix[3 * i + axis][3 * i + k] += fixture.basal[i * 9 + axis * 3 + k];
+      else matrix[3 * i + axis][3 * i + axis] += drag[i];
       for (let j = 0; j < n; j++)
         for (let k = 0; k < 3; k++) {
           const value = tensors[(i * n + j) * 9 + axis * 3 + k];
@@ -112,11 +116,47 @@ function fixtures() {
   const invalid = make("ungrounded drag fails before applying motion", [0, 1], [1, 0, 0, 0, 0, 0]);
   link(invalid, 0, 1, [1, 0, 0], 1);
   invalid.invalid = true;
-  return [isolated, pair, anisotropic, chain, graph, zero, invalid].map((fixture) => ({
+  const shaped = make(
+    "shape-dependent basal resistance with coupled plates",
+    [1, 1],
+    [1, -2, 3, -6, 3, 1],
+  );
+  shaped.basal = [
+    2, 0.3, -0.2, 0.3, 1, 0.4, -0.2, 0.4, 3, 0.1, 0.03, 0.02, 0.03, 0.5, -0.04, 0.02, -0.04, 0.8,
+  ];
+  link(shaped, 0, 1, [1, 2, -1], 1000);
+  const thin = make("small spherical-cap radial resistance", [1], [0.1, -0.2, 0.000003]);
+  thin.basal = [1, 0, 0, 0, 1, 0, 0, 0, 0.000003];
+  const rotated = make("rotated anisotropic basal matrix", [1], [0.1, -0.2, 0.3]);
+  rotated.basal = [0.68, 0.24, 0.16, 0.24, 0.82, -0.12, 0.16, -0.12, 0.92];
+  const invalidBasal = [
+    [1, 0, 0, 0, 1, 0, 0, 0, 0],
+    [1, 2, 0, 2, 1, 0, 0, 0, 1],
+    [1, 0.2, 0, 0.1, 1, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1, 0, 0, 0, NaN],
+  ].map((basal, i) => ({
+    ...make(`invalid basal matrix ${i}`, [1], [1, 2, 3]),
+    basal,
+    invalid: true,
+  }));
+  return [
+    isolated,
+    pair,
+    anisotropic,
+    chain,
+    graph,
+    zero,
+    invalid,
+    shaped,
+    thin,
+    rotated,
+    ...invalidBasal,
+  ].map((fixture) => ({
     ...fixture,
     drag: fixture.drag.map(Math.fround),
     drive: fixture.drive.map(Math.fround),
     tensors: fixture.tensors.map(Math.fround),
+    basal: fixture.basal?.map(Math.fround),
   }));
 }
 
@@ -142,9 +182,22 @@ export async function checkPlateTorqueBalance(
       tensorAttribute = new StorageBufferAttribute(tensor, 4),
       source = storage(inputAttribute, "vec4", n).toReadOnly(),
       contacts = storage(tensorAttribute, "vec4", n * n * 3).toReadOnly();
+    const basalData = new Float32Array(n * 12);
+    if (fixture.basal)
+      for (let p = 0; p < n; p++)
+        for (let k = 0; k < 3; k++)
+          basalData.set(fixture.basal.slice(p * 9 + k * 3, p * 9 + k * 3 + 3), p * 12 + k * 4);
+    const basal = storage(new StorageBufferAttribute(basalData, 4), "vec4", n * 3).toReadOnly();
     const solve = createPlateTorqueBalance({
       count: n,
-      drag: (plate) => source.element(plate).w,
+      drag: (plate) =>
+        fixture.basal
+          ? [
+              basal.element(plate.mul(3)).xyz,
+              basal.element(plate.mul(3).add(1)).xyz,
+              basal.element(plate.mul(3).add(2)).xyz,
+            ]
+          : source.element(plate).w,
       drive: (plate) => source.element(plate).xyz,
       links: (plate, visit) => {
         Loop(n, ({ i }) => {
