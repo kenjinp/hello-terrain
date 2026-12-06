@@ -35,11 +35,17 @@ export function sampleWorld(world: World, direction: Node): Sample {
   const crustRead = world.crust.read[0];
   const restRead = world.rest.read[0];
   const tagRead = world.tag.read[0];
+  const faultRead = world.fault.node.toReadOnly();
   // (elevation, heat, age) of a cell, from its column.
   const smooth = (cellSlot: Node) => {
     const crust = crustRead.element(cellSlot).toVar();
     return vec3(
-      elevationOf(restRead.element(cellSlot), crust, tagRead.element(cellSlot)),
+      elevationOf(
+        restRead.element(cellSlot),
+        crust,
+        tagRead.element(cellSlot),
+        faultRead.element(cellSlot).z,
+      ),
       crust.z,
       crust.w,
     );

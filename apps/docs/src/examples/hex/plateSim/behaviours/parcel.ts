@@ -34,8 +34,8 @@ export type Parcel = {
   tag: Node;
 };
 
-/** Read a parcel from the in-between state, one step older and a little cooler. */
-export function readParcel(world: World, slot: Node): Parcel {
+/** Read a parcel from the in-between state, one step older and a little cooler. `flex` is how far the plate is bent where it lies. */
+export function readParcel(world: World, slot: Node, flex: Node | number = 0): Parcel {
   const { years } = world.uniforms;
   const rest = world.rest.read[1].element(slot).toVar();
   const crust = world.crust.read[1].element(slot).toVar();
@@ -54,8 +54,8 @@ export function readParcel(world: World, slot: Node): Parcel {
     volcanism,
     age,
     elevation: () =>
-      elevationFrom(continental, age, sediment, volcanism, trenchBend(tag.x, squeeze)),
-    seen: elevationOf(rest, crust, tag).toVar(),
+      elevationFrom(continental, age, sediment, volcanism, trenchBend(tag.x, squeeze)).add(flex),
+    seen: elevationOf(rest, crust, tag, flex).toVar(),
     continent: one(isContinent(crust)).toVar(),
     squeeze,
     heat: crust.z.mul(exp(years.div(-HEAT_FADE_YEARS))).toVar(),

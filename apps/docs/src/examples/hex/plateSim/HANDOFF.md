@@ -6,7 +6,7 @@ History of every round, with what was tried and dropped, is in `claude/level9-lo
 
 ## 1. Where things stand
 
-**Level 8 feature tests: 21 checks fail** (plate speed passes at 2.3 since C; highest ground on the young planet misses by 100 m), 110 pass (kenbox GPU, whole suite in one run).
+**Level 8 feature tests: 17 checks fail**, 114 pass (kenbox GPU, whole suite in one run).
 
 **Level 9 audit at 2,000 Myr**, seeds 4 and 11 (seed 23 was run before the depth curve and passed the same checks):
 
@@ -87,10 +87,15 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - **Not fixed:** median plate speed is still 1.1 to 2.9 cm a year and the level 8 check still flips between runs (2.5 and 1.6 in two runs of the same code). Welding removes the grip between plates at rest, but most plates are slow for another reason; C is the next thing to try.
 - **Watch:** rock kept creeps up, 100.7% at 500 Myr to 101.8% at 2,000 on seed 4. Median land height falls all run, 330 m to 150 m.
 
-### E. The surface lifts and sags
-- **What:** hot mantle lifts the surface, cold pulls it down (from B); a load bends the plate down beside it and unloading lifts the flanks (same smoothing technique as `systems/faults.ts`).
-- **Fixes:** rift shoulders, foreland basin; gives back-arc basins a cause.
-- **Note:** an earlier attempt to lift warm *crust* by its heat channel failed (Andes +40 m, plateau over its limit). This is a different source: the mantle field, not crust heat.
+### E. The surface lifts and sags: the plate now bends; shoulders and foreland basin still fail
+- **What is in:** `systems/flex.ts`. Each cell keeps how far the plate under it is bent (third number of `world.fault`, added by every reading of elevation: `elevationOf`, snapshot, measure, probe). The load is what a continent of ordinary thickness has gained or lost; it is spread over 100 km a little each step, and a column stands above or below by 0.6 of its difference from that.
+- **Level 8 feature tests: 17 fail** (21 before). Now pass: height of the Andes range (3,040 m), the rift's shelf (44 km each side), the rise, sediment against each margin. Nothing else changed state but the young planet's highest ground, which wanders (4,450 to 5,300 m over four runs; wants 5,000).
+- **Level 9, 2,000 Myr, four runs (seeds 4, 11, 11 again, 23):** two pass everything but oldest sea floor. One ended with 21 plates (limit 20) and 0.4% of land above 3 km (wants 0.5); one with 0.2% above 3 km. Since C that share swings between 0.1% and 2% within a run, as continents collide and part, so a single reading at the end can land either side. Land 25 to 28%, shallow sea 7.9 to 9.7%, rock 101.4 to 101.6%.
+- **Tried:** reach 150 km puts the collision belt over its limit (6,130 m; 5,930 at 100 km), reach 250 km more so (6,500 m).
+- **Rift shoulders still fail (-80 m), and the bending cannot fix them.** The margin thins smoothly over 350 km, three times the plate's reach, so the hinge is lifted by under 100 m; and land within 500 km of a coast wears down to its rivers' grade (item A), 300 m to 230 m in the test's 50 Myr. Real shoulders are mostly heat: the flank of a young rift is warm. That needs the crust's heat to lift it, which the note below says failed once.
+- **Foreland basin still fails (0 m), for a different reason than was thought.** No sediment is ever laid on land: everything rivers take goes to one account and is laid in the sea at coasts. The plate is pressed down by 540 m at the belt's foot, but the foot is itself thickened crust standing at 400 to 1,100 m, above its rivers' grade, so it is a slope, not a hollow. A basin needs rivers that lay their load where the ground flattens, which means routing them (`behaviours/rivers.ts` says as much), and squeeze that stops at the belt's foot (F).
+- **Not done:** hot mantle lifting the surface and cold pulling it down. The mantle's heat is on a 350 km grid with a 100 Myr response; the flex pass could read `mantle.heatAt`.
+- **Note:** an earlier attempt to lift warm *crust* by its heat channel failed (Andes +40 m, plateau over its limit).
 
 ### F. Squeeze that reaches the right distance
 - **What:** scale collision squeeze by how head-on the boundary is; let old thick belts take squeeze first; retune the strength limit in the same change.

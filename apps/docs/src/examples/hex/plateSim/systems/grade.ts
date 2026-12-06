@@ -1,4 +1,4 @@
-import { If, float, min, storage, uniform, vec2 } from "three/tsl";
+import { If, float, min, storage, uniform, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
 import { LAND_METRES, RIVER_GRADE } from "../constants";
 import { elevationOf } from "../crust";
@@ -41,6 +41,7 @@ export function createGrade(world: World) {
         world.rest.read[0].element(slot),
         world.crust.read[0].element(slot),
         world.tag.read[0].element(slot),
+        world.fault.node.element(slot).z,
       );
       const lowest = float(UNREACHED).toVar();
       world.forEachNeighbour(cell, (neighbour) => {
@@ -55,7 +56,7 @@ export function createGrade(world: World) {
       });
       to.element(slot).assign(grade);
       const kept = world.fault.node.element(slot);
-      kept.assign(vec2(kept.x, grade));
+      kept.assign(vec4(kept.x, grade, kept.zw));
     });
   const there = tracing(first, second).setName(`plateSimGradeThere${world.level}`);
   const back = tracing(second, first).setName(`plateSimGradeBack${world.level}`);

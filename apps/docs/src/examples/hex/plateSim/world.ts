@@ -100,8 +100,12 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   // `systems/faults.ts`.
   // Beside it, for every cell: how low rivers can cut the land there
   // (`systems/grade.ts`).
-  const faultAttribute = new StorageBufferAttribute(new Float32Array(slotCount * 2).fill(1), 2);
-  const fault = storage(faultAttribute, "vec2", slotCount);
+  // And third: how far the plate there is bent up or down by the loads
+  // around it (`systems/flex.ts`).
+  const faultData = new Float32Array(slotCount * 4);
+  for (let slot = 0; slot < slotCount; slot++) faultData.fill(1, slot * 4, slot * 4 + 2);
+  const faultAttribute = new StorageBufferAttribute(faultData, 4);
+  const fault = storage(faultAttribute, "vec4", slotCount);
   // Hotspots: where each is and how strongly it burns. A handful of
   // numbers, so they go as uniforms too.
   const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
@@ -169,7 +173,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     plates: plateRows,
     counters: { data: counterData, attribute: counterAttribute, node: counters },
     hotspots: { data: hotspotData, upload: uploadHotspots, node: hotspots },
-    fault: { node: fault },
+    fault: { node: fault, attribute: faultAttribute },
 
     uniforms: {
       /** Length of the step being taken, in million years. */
