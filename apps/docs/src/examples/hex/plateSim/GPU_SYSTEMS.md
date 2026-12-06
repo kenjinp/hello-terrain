@@ -733,8 +733,8 @@ pressure load `f_i/sqrt(N_i)` to the area-scaled right-hand side.
 
 Slip coefficients are `(eta_b/eta_a)*H*h*R/(w*A_cell)`; pressure coefficients
 are `T*secondsPerMyr/((eta_a/h)*A_cell)`, before edge-angle integration. The
-contact resists tangential slip only. It supplies neither normal cohesion nor a
-rupture criterion. Coefficients, distinct unit endpoints and plate IDs are
+default contact resists tangential slip only. Optional normal viscous resistance
+is described below; neither option supplies cohesion or a rupture criterion. Coefficients, distinct unit endpoints and plate IDs are
 validated before assembly; invalid input preserves prior publication. A fixed
 batch samples at most 256 edges. GPU phase/cursor state owns completion, reset
 abandons a partial sum, and idle ticks do not republish.
@@ -854,3 +854,47 @@ require a complete physical adapter. Existing continental-only pressure must
 not be silently extended to an ocean whose cooling density is absent. The
 latest physical suite remains 73/32/4; all feature and final interactive gates
 remain open.
+
+
+## Normal viscous boundary resistance (isolated)
+
+`behaviours/membraneNormal` integrates normal relative motion along the same
+curved edge. For `r=m*cos(s)+t*sin(s)`, normal speed is `U*cos(s)+V*sin(s)`,
+where `U=(omega×m+E*m)·n` and `V=(omega×t+E*t)·n`. The symmetric normal Gram
+product is `theta*(U_i*U_j*(1+sinc(theta))/2 + V_i*V_j*(1-sinc(theta))/2)`.
+Paired coefficients retain the positive small-angle sine weight and its
+order-theta³ weak mode. Isotropic strain remains an exact null mode.
+
+For a narrow incompressible Newtonian boundary strip, assume velocity varies
+linearly across its width `w` and neglect variation along the strip in the
+constitutive reduction. A normal jump has `Dnn=un/w` and `Dzz=-Dnn`; a
+tangential jump has `Dnt=ut/(2*w)`. Substituting these into viscous dissipation
+and integrating through thickness `H` and across the width gives
+`eta*H/w*(4*un²+ut²)` per unit edge length. Thus normal resistance is four times
+tangential resistance for this particular strip model. This is derived from
+the incompressible thin-sheet constitutive relation in
+[Lamb (2015), equations B1–B2](https://academic.oup.com/gji/article/201/2/552/570539).
+It assumes a thin strip and supplies viscous compression/extension, not stored
+elastic energy, cohesive strength or a fracture threshold.
+
+`membraneBoundary` accepts optional `maximumNormalResistance` and per-edge
+`normalResistance`. Both default to zero. Its SI coefficient for this strip is
+`4*(eta_b/eta_a)*H*h*R/(w*A_cell)`; material values remain caller inputs. The
+existing matrix, lifecycle and failure rules apply to the sum of tangential
+and normal Gram terms. This adds arithmetic, with no new pass or storage.
+A negative or out-of-bound coefficient prevents publication.
+
+All 171 normal quadrature/weak-mode cases pass (maximum normalized error
+4.22e-7), as do eight normal-only and combined assembly/unequal-area solver
+groups. The original tangential checks remain passing. Actual GPU edge lists
+and combined forces pass all nine groups at L3/8/9, including exact pressure
+closure and repeat-identical matrices. The final L9 fixture has 6,171 edges
+and 25 active batches, totaling 3.104 / 3.104 / 3.105 ms GPU including the list
+and initialization; the largest active batch is 0.122880 ms. Storage remains
+913,088 B at 48 slots with GPU-sized inputs (913,076 B for fixed sources), and
+actual composition uses at most three bindings. These are isolated compute
+measurements, not live frame pacing.
+
+Live material parameters, consistent column GPE, conservative deformation,
+localization and a physical rupture model are still required. No live force
+consumer changes in this checkpoint; the physical suite remains 73/32/4.

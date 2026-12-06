@@ -5,6 +5,7 @@ import {
   membraneEdgeMode,
   membraneEdgeProduct,
 } from "../behaviours/membraneEdge";
+import { membraneNormalMode, membraneNormalProduct } from "../behaviours/membraneNormal";
 
 /** Independent quadrature of the physical velocity on an oriented great-circle
  * segment. Small zero-mean slip fixtures expose cancellation of finite-edge
@@ -12,6 +13,7 @@ import {
 export async function checkMembraneEdge(
   renderer: WebGPURenderer,
   timed?: (run: () => void) => Promise<unknown>,
+  direction: "tangent" | "normal" = "tangent",
 ) {
   const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0);
   const cross = (a: number[], b: number[]) => [
@@ -37,14 +39,17 @@ export async function checkMembraneEdge(
   ];
   const samples: Sample[] = [];
   for (const angle of [0.0001, 0.001, 0.002, 0.01, 0.1, 0.5, 1, 1.99, 2.01, 2.8]) {
-    const weak = {
-      rotation: [0, 0, -1],
-      rate: [
-        [0, 1, 0],
-        [1, 0, 0],
-        [0, 0, 0],
-      ],
-    };
+    const weak =
+      direction === "normal"
+        ? { rotation: [1, 0, 0], rate: zero() }
+        : {
+            rotation: [0, 0, -1],
+            rate: [
+              [0, 1, 0],
+              [1, 0, 0],
+              [0, 0, 0],
+            ],
+          };
     samples.push({
       name: `weak finite edge ${angle}`,
       before: [Math.cos(angle / 2), -Math.sin(angle / 2), 0],
@@ -122,13 +127,27 @@ export async function checkMembraneEdge(
       ]);
     const first = mode(2),
       second = mode(6);
-    output.element(i.mul(4)).assign(membraneEdgeProduct(edge, first, second));
     output.element(i.mul(4).add(1)).assign(first.pressure);
-    output.element(i.mul(4).add(2)).assign(membraneEdgeProduct(edge, first, first));
-    output.element(i.mul(4).add(3)).assign(membraneEdgeProduct(edge, second, first));
+    if (direction === "normal") {
+      const mode = (offset: number) =>
+        membraneNormalMode(edge, input.element(base.add(offset)), [
+          input.element(base.add(offset + 1)),
+          input.element(base.add(offset + 2)),
+          input.element(base.add(offset + 3)),
+        ]);
+      const a = mode(2),
+        b = mode(6);
+      output.element(i.mul(4)).assign(membraneNormalProduct(edge, a, b));
+      output.element(i.mul(4).add(2)).assign(membraneNormalProduct(edge, a, a));
+      output.element(i.mul(4).add(3)).assign(membraneNormalProduct(edge, b, a));
+    } else {
+      output.element(i.mul(4)).assign(membraneEdgeProduct(edge, first, second));
+      output.element(i.mul(4).add(2)).assign(membraneEdgeProduct(edge, first, first));
+      output.element(i.mul(4).add(3)).assign(membraneEdgeProduct(edge, second, first));
+    }
   })()
     .compute(samples.length)
-    .setName("plateSimMembraneEdgeCheck");
+    .setName(direction === "normal" ? "plateSimMembraneNormalCheck" : "plateSimMembraneEdgeCheck");
   // Gauss-Legendre32 generated independently, including enough nodes for the
   // almost-antipodal case. The reference evaluates velocities, not modal factors.
   const quadrature = Array.from({ length: 32 }, (_, i) => {
@@ -178,8 +197,8 @@ export async function checkMembraneEdge(
           rotation = cross(mode.rotation, r);
         return er.map((v, k) => v - r[k] * radial + rotation[k]);
       });
-      const first = dot(v[0], tangent),
-        second = dot(v[1], tangent),
+      const first = dot(v[0], direction === "normal" ? normal : tangent),
+        second = dot(v[1], direction === "normal" ? normal : tangent),
         w = (weight * theta) / 2;
       product += w * first * second;
       self += w * first * first;
