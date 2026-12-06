@@ -4160,3 +4160,75 @@ The original1e-6 validation and all amplitude thresholds remain intact.
 | `hardware-membrane-balance-wide-preservation-level-0.json` | `91455321eee987777aa17a5d6d6371bc9790ddf1184219d94d09e355a3c62b68` |
 | `hardware-membrane-balance-torque-preservation-level-0.json` | `ace8ee88a189602513cb499ef4f243f4b43b9cabfb1855d9085c1c44320b8389` |
 | `harness-gpu-membrane-balance-final.js.map` | `bee16cbe4b24d03116e2cb28f5c4fa19818932e573c72e89006ed83531758334` |
+
+
+## GPU finite-cell projection and bounded assembly
+
+Frozen `gpu-membrane-projection-composed`, `runMembraneProjectionCheck(8/9)`:
+all seven groups pass at both levels. Independent 80-point cap quadrature checks
+axial and oblique one-cell weak modes, leading unused slots, heterogeneous
+material and mixed ownership, partial workgroups, failed publication, reset and
+coefficient scaling. The weakest L9 eigenvalue is 1.819e-9; relative eigenvalue
+error is 1.04e-6 or less, with no stiffness floor. Existing 200 cap checks pass.
+Typecheck and focused lint pass.
+
+The same fixture sends the assembled GPU blocks directly to `membraneBalance`.
+A prescribed degree-two mantle velocity supplies `B*m` on the GPU. Independent
+quadrature and double-precision Gaussian elimination give maximum amplitude
+error 6.96e-7 and power/work discrepancy 8.06e-8. Every solve completes in one
+block-preconditioned iteration. This is cell projection plus equilibrium, not
+live contact/traction integration or deformation. No feature check was changed.
+
+Frozen `gpu-membrane-projection-bounded`,
+`runMembraneProjectionSphereCheck(7/8/9)`:
+
+| Level | Occupied cells | Batches | Matrix relative error | GPU total, three samples (ms) | Largest batch, three samples (ms) |
+|---|---:|---:|---:|---|---|
+| 7 | 65,538 | 3 | 8.192e-8 | 4.173 / 4.169 / 4.163 | 1.734 / 1.714 / 1.703 |
+| 8 | 262,146 | 9 | 9.600e-8 | 14.374 / 14.306 / 14.330 | 1.718 / 1.719 / 1.724 |
+| 9 | 1,048,578 | 33 | 9.121e-8 | 40.217 / 35.205 / 35.519 | 1.721 / 1.094 / 1.338 |
+
+Reference integration independently sums second/fourth moments of every
+canonical cell and uses analytic cap moments. Counts, positive definiteness,
+empty blocks, exact repeats, partial-result preservation, reset during a partial
+sum and idle preservation all pass. Each bounded matrix is bit-identical to its
+monolithic `gpu-membrane-projection-hoisted` counterpart. The monolithic L9
+samples took 26.222592 / 26.223616 / 26.220544 ms. Batching reduces individual
+GPU occupancy while adding total work. Storage is 77,004 B for 48 plate slots,
+with two bindings per projection kernel; the composed fixture uses at most four.
+Hardware remains Chrome158, NVIDIA RTX4090/Lovelace, nonfallback WebGPU.
+No cold-render or final frame-pacing claim follows from these timings.
+
+Rejected assembly attempts are retained. Three's installed runtime lacks the
+`setCount` method advertised by its declarations; explicit multidimensional
+`dispatchSize` is used. Implicit arrow-function returns of `atomicStore` emitted
+invalid WGSL and were replaced with braced void bodies. The first numerically
+running assembly passed small tests and L6 but failed L7/8/9 (errors 0.008528,
+0.001462 and 0.000652). Instrumented per-cell output isolated the issue from
+exact atomic reduction: TSL cached a rotation expression inside its first
+conditional use. A folded first slot left later valid slots without that mode.
+Hoisting the rotation variable before all cell guards fixes it. A dedicated
+leading-unused-slots case fails before the fix (0.9303 matrix error) and passes
+after it (2.64e-8). Equal-area caps remain an explicit approximation to distorted
+hex polygons; no target pattern or artificial damping was introduced.
+
+The latest full physical suite remains 73 pass / 32 fail / 4 not modelled.
+No live consumer changed in this checkpoint. Boundary-force assembly,
+conservative deformation/localization, physical rupture and final rendered
+level-9 pacing remain required before completion.
+
+| Projection evidence | SHA-256 |
+|---|---|
+| `hardware-membrane-projection-holes-before-level-9.json` | `d631c9f8de98244ab342c343a8e7b2ba62668de0a1d5d2e313941b60eb3c7f1d` |
+| `hardware-membrane-projection-cap-preservation-level-0.json` | `9a368fa7a4b2d66344eaf9c1b0e23273e370ed39f6a1c4441859ba23483da238` |
+| `hardware-membrane-projection-composed-cap-preservation-level-0.json` | `ec53b6d30db0f32a61b18804e476a3deb416b6f69a9edbba084304bad23bf8af` |
+| `harness-gpu-membrane-projection-composed.js.map` | `e680c432b29fc035b46395b3737ed7ad96d69293ea4baff24548a1cfbc9bd2a9` |
+| `harness-gpu-membrane-projection-bounded.js.map` | `5a05f0b1ddbc6b0c2b9a74891956ab52dfbea161ba99cb2be1dea3cc589e9b31` |
+| `hardware-membrane-projection-composed-level-8.json` | `22443a232c6d7c82f84387c6341ace9080c9e535a555ad444d5783200809b9b9` |
+| `hardware-membrane-projection-composed-level-9.json` | `114f7ddb6051b7dc540a892a89ecb5494073e821bd7142e999030467c8328044` |
+| `hardware-membrane-projection-hoisted-sphere-level-7.json` | `1373436b54e2821390afe130e0c21bedfd8a5566a9844ee6ab7a04c14b00cd32` |
+| `hardware-membrane-projection-hoisted-sphere-level-8.json` | `c928e3f0886f5c06ee4bf333a192ff683b28abd25b98aca8ce0996b9cf964df1` |
+| `hardware-membrane-projection-hoisted-sphere-level-9.json` | `3536f191034c2f7662aa4402b676e633b35a9fed643774f015449a351db7991d` |
+| `hardware-membrane-projection-bounded-sphere-level-7.json` | `9e1fdaea46eba0af65e341e5546ff4c230da325c8fd9393348357f92721c08a7` |
+| `hardware-membrane-projection-bounded-sphere-level-8.json` | `57595a6a731c299365ef984f4235cc6da58439e6feb16a0aedd33e9def88a0ae` |
+| `hardware-membrane-projection-bounded-sphere-level-9.json` | `10c75a896fc21052a8436b1b1675c06c8911175796590f017599e2f6544b068f` |

@@ -1,5 +1,6 @@
-import { cross, float, vec3 } from "three/tsl";
+import { cross, float, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { addFloatPair, multiplyFloatPair } from "./pairedFloat";
 
 /** Exact averages on an equal-area spherical cell cap, including the point
  * limit. Rates use the same five trace-free modes as sphericalMembrane.
@@ -29,6 +30,43 @@ export function membraneCapWeights(solidAngle: number) {
 
 export type MembraneCapMode = { rotation: Node; rate: [Node, Node, Node] };
 
+function decompose(
+  n: Node,
+  { rotation, rate }: MembraneCapMode,
+  weights: ReturnType<typeof membraneCapWeights>,
+) {
+  const mean = rate[0].x.add(rate[1].y).add(rate[2].z).div(3).toVar();
+  const rows = rate.map((row, k) =>
+    row.sub(vec3(k === 0 ? mean : 0, k === 1 ? mean : 0, k === 2 ? mean : 0)).toVar(),
+  );
+  const en = vec3(rows[0].dot(n), rows[1].dot(n), rows[2].dot(n)).toVar();
+  const normal = n.dot(en).toVar(),
+    tangent = en.sub(n.mul(normal)).toVar();
+  const coordinates = [n.x, n.y, n.z],
+    products = [en.x, en.y, en.z];
+  const shear = rows.map((row, k) =>
+    row
+      .sub(n.mul(products[k]))
+      .sub(en.mul(coordinates[k]))
+      .add(n.mul(normal.mul(coordinates[k]).mul(0.5)))
+      .add(
+        vec3(
+          k === 0 ? normal.mul(0.5) : 0,
+          k === 1 ? normal.mul(0.5) : 0,
+          k === 2 ? normal.mul(0.5) : 0,
+        ),
+      )
+      .toVar(),
+  );
+  return {
+    normal,
+    tangent,
+    shear,
+    rotationNormal: rotation.dot(n).toVar(),
+    coupled: cross(rotation, n).add(tangent.mul(weights.rotationDeformation)).toVar(),
+  };
+}
+
 /** Surface averages of v_a·v_b/R² and D_a:D_b+tr(D_a)tr(D_b), for
  * v/R=omega×r+(I-rrᵀ)E r. Decompose E into its normal scalar, tangent vector
  * and trace-free tangent tensor about the unit cap normal. Axisymmetry makes
@@ -42,40 +80,8 @@ export function membraneCapProducts(
   second: MembraneCapMode,
   weights: ReturnType<typeof membraneCapWeights>,
 ) {
-  const decompose = ({ rotation, rate }: MembraneCapMode) => {
-    const mean = rate[0].x.add(rate[1].y).add(rate[2].z).div(3).toVar();
-    const rows = rate.map((row, k) =>
-      row.sub(vec3(k === 0 ? mean : 0, k === 1 ? mean : 0, k === 2 ? mean : 0)).toVar(),
-    );
-    const en = vec3(rows[0].dot(n), rows[1].dot(n), rows[2].dot(n)).toVar();
-    const normal = n.dot(en).toVar(),
-      tangent = en.sub(n.mul(normal)).toVar();
-    const coordinates = [n.x, n.y, n.z],
-      products = [en.x, en.y, en.z];
-    const shear = rows.map((row, k) =>
-      row
-        .sub(n.mul(products[k]))
-        .sub(en.mul(coordinates[k]))
-        .add(n.mul(normal.mul(coordinates[k]).mul(0.5)))
-        .add(
-          vec3(
-            k === 0 ? normal.mul(0.5) : 0,
-            k === 1 ? normal.mul(0.5) : 0,
-            k === 2 ? normal.mul(0.5) : 0,
-          ),
-        )
-        .toVar(),
-    );
-    return {
-      normal,
-      tangent,
-      shear,
-      rotationNormal: rotation.dot(n).toVar(),
-      coupled: cross(rotation, n).add(tangent.mul(weights.rotationDeformation)).toVar(),
-    };
-  };
-  const a = decompose(first),
-    b = first === second ? a : decompose(second);
+  const a = decompose(n, first, weights),
+    b = first === second ? a : decompose(n, second, weights);
   const normal = a.normal.mul(b.normal).toVar(),
     tangent = a.tangent.dot(b.tangent).toVar();
   const shear = a.shear
@@ -94,4 +100,46 @@ export function membraneCapProducts(
       .add(tangent.mul(weights.strainTangent))
       .add(shear.mul(weights.strainShear)),
   };
+}
+
+/** The same positive cap Gram factors, retaining low terms in every product
+ * and sum. Constructing a matrix by rounding each scalar product to float32
+ * would destroy the small coupled eigenmodes even when its self energy is
+ * evaluated accurately. Both returned values are normalized float pairs. */
+export function membraneCapPairProducts(
+  n: Node,
+  first: MembraneCapMode,
+  second: MembraneCapMode,
+  weights: ReturnType<typeof membraneCapWeights>,
+) {
+  const a = decompose(n, first, weights),
+    b = first === second ? a : decompose(n, second, weights);
+  const product = (x: Node, y: Node) => multiplyFloatPair(vec2(x, 0), y);
+  const pairedDot = (x: Node, y: Node) => {
+    const sum = vec2(0).toVar();
+    for (const axis of ["x", "y", "z"] as const)
+      sum.assign(addFloatPair(sum, product(x[axis], y[axis])));
+    return sum;
+  };
+  const normal = product(a.normal, b.normal).toVar(),
+    tangent = pairedDot(a.tangent, b.tangent);
+  const shear = vec2(0).toVar();
+  for (let k = 0; k < 3; k++) shear.assign(addFloatPair(shear, pairedDot(a.shear[k], b.shear[k])));
+  const basal = vec2(0).toVar(),
+    membrane = vec2(0).toVar();
+  for (const [term, weight] of [
+    [pairedDot(a.coupled, b.coupled), weights.rotationTangent],
+    [product(a.rotationNormal, b.rotationNormal), weights.rotationNormal],
+    [tangent, weights.deformationTangent],
+    [normal, weights.deformationNormal],
+    [shear, weights.deformationShear],
+  ] as [Node, number][])
+    basal.assign(addFloatPair(basal, multiplyFloatPair(term, float(weight))));
+  for (const [term, weight] of [
+    [normal, weights.strainNormal],
+    [tangent, weights.strainTangent],
+    [shear, weights.strainShear],
+  ] as [Node, number][])
+    membrane.assign(addFloatPair(membrane, multiplyFloatPair(term, float(weight))));
+  return { basal, membrane };
 }
