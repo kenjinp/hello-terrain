@@ -104,7 +104,7 @@ Decided by: levels, erosion.
 
 ### D. Rivers and a base level
 
-Flow routing (each cell drains to its lowest neighbour), drainage area accumulated downhill, erosion as area^0.5 × slope, sediment carried down until the slope cannot carry it or it reaches the sea, where it fills to sea level and builds outward. Routing could run on the CPU from the readback rifting already takes; measure at level 9 before committing to it.
+Flow routing (each cell drains to its lowest neighbour), drainage area accumulated downhill, erosion as area^0.5 × slope, sediment carried down until the slope cannot carry it or it reaches the sea, where it fills to sea level and builds outward. The December 6 requirement supersedes the original optional CPU routing: all drainage, erosion, transport, deposition and rifting calculations must run on GPU with authoritative GPU state. Host scheduling and out-of-band inspection are allowed; readback-dependent simulation decisions are not. `GPU_SYSTEMS.md` records the system inventory and open migration gates. Measure the actual interactive level-9 path on hardware WebGPU.
 
 Decided by: erosion, margin, collision (shed sediment), rift (sediment pile).
 

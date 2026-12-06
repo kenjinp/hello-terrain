@@ -1518,3 +1518,156 @@ A task-only metadata correction retains the transported continent's age and stre
 The isolated physical-unit candidate passes all four GPU level-6 source-provenance probes: maximum inventory error 2.473e−7, zero physical difference between tracked/untracked runs, no negative markers and zero marker excess. Margin/erosion feature checks are running. Evidence: `physical-units-provenance-level-6.json`.
 
 The committed elevation palette and Tectonic Earth base-height mapping now use the same sea-level datum as snapshots and inspection. They previously subtracted the 520 m plains offset on land; the palette also clamped near-zero heights. The docs describe the corrected reference. This display correction does not alter simulated columns or numerical scenario checks. Docs typecheck and focused source lint pass.
+
+
+## December 6 GPU ownership requirement and hardware reproduction
+
+The requested GPU-only behavior requirement supersedes the original optional CPU
+river path. `GPU_SYSTEMS.md` inventories the existing GPU/CPU behaviors, ownership,
+units, integration order and outstanding physical-model gaps. CPU river candidates
+remain correctness experiments, not final implementations.
+
+A hardware path is now working through chrome-devtools-axi with a separate task
+profile and Windows Node 24.3.0/Chrome 158, launched from WSL without changing shared
+browser or GPU infrastructure. WebGPU reports NVIDIA Lovelace, nonfallback, and
+supports timestamp queries. Windows nvidia-smi identifies RTX 4090, driver 610.88,
+24564 MiB. Linux Vulkan exposes llvmpipe; the previous Chrome 145/SwiftShader
+measurements must not be presented as hardware frame pacing.
+
+The first hardware capture imports the actual `PlateTectonicsScene`, canvas and
+controls, bundled in production mode. Initial control changes only: level 9 and
+paused, then normal playback. Fixed seed 9, ten plates, land 0.3, speed 6 Myr/s,
+1280×800 canvas, DPR 1, default globe camera `[2.5,-1.9,1.5]`, up `[0,0,1]`, FOV 40.
+Observation hooks record normal method calls and WebGPU API operations. This is the
+interactive scene, not the 16×16 feature runner. The standalone host omits the docs
+navigation shell. The task's SwiftShader queue was stopped before capture, with
+remaining jobs saved for migration to hardware; its partially completed erosion
+run has no verdict.
+
+The 65.10 s playback window advanced 142.1784 Myr (4583 movement steps, 44647
+exchanges, 142 river solves); no GPU validation or page errors. The selected 6 Myr/s
+is not achieved: actual throughput is about 2.18 Myr/s. The existing frame/backlog
+clamps discard requested elapsed simulation time; a rewrite must preserve physical
+work instead of reporting a pacing win by doing less.
+
+| Metric, milliseconds | First 10 s | Remaining 55.10 s |
+|---|---:|---:|
+| rAF interval median | 8.3 | 8.3 |
+| rAF interval p95 | 191.7 | 16.6 |
+| rAF interval p99 | 391.6 | 275.0 |
+| Worst rAF interval | 1816.7 | 308.3 |
+| Advance-call median | 387.1 | 316.75 |
+| Advance-call p95 | 522.7 | 400.1 |
+| Advance-call p99 | 4132.2 | 418.3 |
+| Advance-call worst | 4132.2 | 432.0 |
+| River-containing advance median | 413.6 | 347.2 |
+| Non-river advance median | 93.4 | 78.8 |
+| Main-thread long-task count | 15 | 130 |
+| Main-thread long-task median | 299.0 | 264.5 |
+| Main-thread long-task p99 | 398.0 | 309.0 |
+
+There were 147 rAF intervals over 33.33 ms. rAF gaps are observable pacing proxies,
+not a count of compositor-dropped frames. The panel runs near 120 Hz, so the scratch
+summary's estimated 60-Hz missed opportunities must not be confused with actual
+dropped frames. Browser trace analysis remains required.
+
+Rivers consumed 37.2501 s CPU in total (10.5765 s routing), plus 1.7504 s readback
+wait. The trace recorded 5031 mapAsync calls, 5050 GPU buffer allocations and
+7,276,550,936 bytes cumulatively allocated (not peak live memory). Synchronous
+createComputePipeline calls returned in 0–0.1 ms; those API timings do not measure
+asynchronous shader compilation. The 4.132 s first advance includes shader build,
+compilation, transfer and work; further trace attribution is needed.
+
+Evidence in the task directory:
+- `hardware-adapter-level-0.json`, `hardware-vulkaninfo.txt`;
+- `interactive-before-gpu-cold-warm-level-9.json`, compact
+  `interactive-before-gpu-summary.json`;
+- `build-interactive.mjs`, `interactive.tsx`, `interactive-observe.ts`,
+  `serve-interactive.mjs`, `browser-hardware.sh`, `windows-mcp.cjs`;
+- `hardware-queue-migration-level-0.json` records interrupted and pending jobs.
+
+A longer warm capture with actual per-pass GPU timestamp queries is in progress;
+natural rifting has already increased the active plate count from 10 to 21 by
+558.51 Myr. These results reproduce the problem; no performance fix is claimed.
+
+
+### Longer hardware trace: GPU costs and natural rifting
+
+The following 210.0006 s warm window advanced from 142.1784 to 625.6974 Myr.
+Thirteen natural rifts increased the plate count from 10 to 23. Reorganisation
+median/p95/worst was 3.4/24.8/51.5 ms; rift-containing updates were 23.0 ms median,
+51.5 ms worst. The GPU split itself was only 0.023552 ms median, 0.047104 ms worst.
+
+| GPU pass | Samples | Median ms | p95 ms | p99 ms | Worst ms |
+|---|---:|---:|---:|---:|---:|
+| Move | 15,640 | 0.889856 | 1.375232 | 1.625088 | 8.938496 |
+| Exchange from 1 | 55,226 | 0.097280 | 0.184320 | 0.210944 | 12.767232 |
+| Exchange from 0 | 55,226 | 0.097280 | 0.186368 | 0.207872 | 18.254848 |
+| Age | 15,640 | 0.591872 | 1.091584 | 1.323008 | 6.244352 |
+| Split | 13 | 0.023552 | 0.047104 | 0.047104 | 0.047104 |
+
+These are actual WebGPU timestamp differences around each compute pass. Query
+results were read after playback stopped; no timestamp readback chose or delayed
+a simulation step. Query blocks were allocated as needed, so this diagnostic
+capture has some profiling overhead. The first 65-second capture did not add
+these queries. Each before/after comparison must use the same instrumentation.
+
+The main thread stalled for **25.802 s** at roughly 571 Myr. The enclosing advance
+lasted 26.0985 s, of which the river CPU counter accounts for 25.7964 s. The browser
+trace independently records RunTask duration 25,802,306 µs and CPU thread duration
+25,055,052 µs. This is not a GPU compilation or rift rewrite stall. Identifying the
+exact river subroutine still requires deeper attribution; the combined river
+path includes priority flood, incision, transport, deposition and repeated basin
+spill searches. The CPU path cannot remain in the requested implementation.
+
+Warm-window rAF median/p95/p99/worst: 8.3/16.7/225.0/25,800.4 ms. Main-thread long
+tasks: 483, median 211 ms, p95 337 ms, p99 421 ms, worst 25,802 ms. Raw trace contains
+12,606 DroppedFrame events across its full bounds; that number is not yet filtered
+to the playback window or deduplicated by frame identity, so it is not a final
+presentation of dropped-frame rate.
+
+Raw proof: `interactive-before-gpu-rifting-level-9.json`,
+`interactive-before-gpu-rifting-summary.json`, `interactive-gpu-profile.js`, and
+`interactive-before-gpu-rifting-trace.json.gz` (SHA256
+`6195d8151cc1d4cbbc19270ac8b627c6c6f951cbbbe9d3f0b6b8509025e61516`).
+The trace export's MCP response timed out, but the complete gzip was written and
+stream-parsed successfully. `interactive-before-gpu-cdp-analysis.json` records
+trace-level corroboration. No final frame-pacing improvement is claimed.
+
+### First isolated GPU river component
+
+`systems/drainageArea.ts` accumulates catchment cell counts by parallel binary
+receiver jumps. Each round copies the previous counts and then atomically scatters
+them to the doubled ancestor; separate dispatches provide the necessary global
+barrier. The identity product `(I + P)(I + P²)...` sums every upstream contribution
+exactly once on an acyclic receiver forest. Inputs/outputs, units, DAG precondition
+and outlet sentinel are documented with the system. No simulation readback is
+used. It allocates 16 bytes per slot and uses at most three storage bindings.
+
+The same builder is independently executed by `scenarios/drainageArea.ts` on the
+RTX4090. Single outlet, branched catchment, separate outlets plus grid padding,
+and a 1,025-cell chain all have zero integer area error and exactly preserve total
+catchment weight at outlets (4/4). Evidence:
+`hardware-gpu-drainage-area-level-0.json`; docs typecheck and focused two-file lint
+pass. This component is not yet wired into the live river path. Routing,
+incision/transport/deposition, GPU plate systems and the readback-free scheduler
+remain open, as does the level-9 memory/time measurement for this component.
+
+### Hardware follow-up of physical candidates
+
+The unit-only candidate preserves physical rock at 100% but gives margin 7/4/1
+and erosion 6/1/1; range width is 2.36× (limit 1.60×). The coupled conservative
+river candidate keeps collision 11/0 and physical rock at 100%, but margin remains
+7/4/1, hotspot 6/2/1 and erosion 6/1/1 (width 1.64×). These are not selected fixes.
+
+The thermal-metadata correction passes continental curved sliding at level 8:
+age error 9.1553e-5 Myr, maximum relative column error 1.5491e-4, maximum volume
+error 5.183e-8, outgoing fraction 0.100864. Oceanic sliding preserves age but still
+loses 0.056–0.114% of cover volumes and fails uniformity (maximum error ~0.99964).
+Those failures remain open; the continental result is not whole-system proof.
+
+The unguarded gauge-only preservation experiment became unstable in island-arc:
+recorded outgoing fraction 11.36085 exceeds the proved 0.5 limit, with 5,913
+exchange substeps in one step by 38.06 Myr. It was interrupted without a final
+verdict and is not selected. `hardware-gauge-stability-observation.json` preserves
+the progress evidence. The hardware dimensional candidate's full suite is next.
