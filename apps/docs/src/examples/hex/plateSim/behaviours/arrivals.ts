@@ -11,7 +11,7 @@ import {
   turn,
 } from "../crust";
 import type { World } from "../world";
-import { shorteningVelocity } from "./transport";
+import { shorteningVelocity, type MaterialMotion } from "./transport";
 
 /** A parcel in or beside the cell: where it is now, whose it is, whether it is land. */
 export type Seen = { at: Node; plate: Node; land: Node };
@@ -65,6 +65,7 @@ export function findArrivals(
   cell: Node,
   center: Node,
   home: Node,
+  motion?: MaterialMotion,
 ): Arrival {
   const found = float(0).toVar();
   const bestRest = vec4(0).toVar();
@@ -99,7 +100,11 @@ export function findArrivals(
     If(rest.w.greaterThan(0.5), () => {
       const crust = world.crust.read[0].element(theirSlot).toVar();
       const tag = world.tag.read[0].element(theirSlot).toVar();
-      const shortening = shorteningVelocity(world, crust, tag).mul(world.years).toVar();
+      const shortening = (
+        motion
+          ? motion.restIncrement(rest.w, restPosition(rest))
+          : shorteningVelocity(world, crust, tag).mul(world.years)
+      ).toVar();
       If(dot(shortening, shortening).greaterThan(0), () => {
         rest.xy.assign(packDirection(normalize(restPosition(rest).add(shortening))));
       });
@@ -122,7 +127,10 @@ export function findArrivals(
       // here before one that has already gone past. A hole just behind a
       // plate's trailing edge is then filled with what is arriving, not
       // with a second copy of what has left.
-      const gonePast = dot(offset, cross(world.plateSpin(rest.w), center)).greaterThan(0);
+      const gonePast = dot(
+        offset,
+        motion ? motion.velocity(rest.w, center) : cross(world.plateSpin(rest.w), center),
+      ).greaterThan(0);
       const patchGap = gap.add(one(gonePast).mul(world.reach * world.reach * 4)).toVar();
       If(patchGap.lessThan(nearestGap), () => {
         nearestGap.assign(patchGap);

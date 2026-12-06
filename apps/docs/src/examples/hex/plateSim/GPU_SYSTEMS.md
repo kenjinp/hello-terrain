@@ -1004,3 +1004,75 @@ fixture uses two storage bindings and measures 7.236 / 18.735 / 8.816 ms for
 full/half maps and observers and are not world or rendered performance.
 No live pass, buffer or physical rule changes. Integration with conservative
 transport, GPU time-step bounds, material localization and rupture remains open.
+
+
+## Membrane pose and conservative material adapter (isolated)
+
+`systems/membranePose` prepares all active plate maps, validates them, then
+publishes every pose and material-coordinate increment together. Any invalid
+active input preserves every previous output. The caller gates the entire
+material step on the GPU failure flag. Inactive garbage does not invalidate
+active plates; negative time, nonfinite or nonsymmetric strain, invalid poses
+and steps outside the polynomial accuracy domain are rejected.
+
+For the old and new rigid frames R_old and R_new, the stored increment is
+`R_new^-1 * (exp(dt*(Omega+E)) - exp(dt*Omega)) * R_old`. It is applied as
+`normalize(rest + increment*rest)`. A coupled eighth-order Horner recurrence
+computes the difference directly: at each descending order k,
+`D_next=(dt*E*R + dt*(Omega+E)*D)/k` and `R_next=I+dt*Omega*R/k`.
+Every difference term contains E. This preserves exact zero deformation under
+rigid rotation and avoids erasing weak strain by subtracting nearly identical
+full maps. The full and relative maps share the symmetric-rate and norm checks.
+
+`systems/membraneMaterial` reconstructs the five symmetric trace-free amplitudes,
+updates the pose, and supplies the existing mover with material-coordinate
+increments, full world velocity for arrival ranking, and paired outward face
+flux. `createMoveCrust` accepts this optional adapter. Its default path retains
+its existing velocity and reconstruction. With the adapter, finite-volume
+exchanges replace legacy cubic shortening and exponential rift lag. There is
+no extra Jacobian thinning, which would count the same deformation twice.
+Legacy three-mode boundary-force accumulation is disabled in this path;
+callers must compose the matching eight-mode force controller.
+
+A world explicitly opts into five additional vec4 rows per plate in its
+existing source binding: two for the five amplitudes and three for the cached
+rest-coordinate increment. This is 3,840 B for 48 slots. Pose preparation uses
+3,076 B and three passes; indirect gates for move and copy use 24 B. No extra
+storage binding is added to the eight-binding mover. The world layout is
+unchanged when the option is absent, and optional provenance follows the new
+rows without overlapping them. The adapter remains isolated from the live
+scene, force selection and physical rupture policy.
+
+`systems/membraneTimeStep` supplies a separate GPU interval bound. The actual
+largest dual-face chord perimeter divided by the model's cell solid angle is
+reduced once per world. For every active plate,
+`speed <= |omega| + ||E||_F` and
+`||Omega+E||_F = sqrt(2*|omega|^2 + ||E||_F^2)`.
+The interval is the smaller of `0.5/(maxPerimeter*maxSpeed)` and
+`0.25/maxMatrixNorm`, with a relative 2^-20 floating-point guard. Rates remain
+unchanged. The existing monotone linear reconstruction can reach twice the
+cell column; the quadratic branch is capped at 1.5. The half-column outgoing
+fraction therefore keeps each nonnegative column nonnegative. This replaces
+the preliminary 1.5-only reconstruction assumption. Zero/tiny rates permit a
+large finite interval (up to approximately 2.5e29 Myr), subsequently limited by
+the physical clock's request and event barriers.
+
+The bound adds 48 B and four submitted passes. After geometry initialization,
+the two reduction passes dispatch zero work, and only a scalar gate and a scan
+of the 48 motion slots execute. Invalid active rates publish zero time and a
+failure flag; inactive calls retain the prior result. No GPU readback selects
+intervals or work. The pose and bound fields must remain fixed through the
+material interval. This is a global conservative bound; an occupied-geometry
+refinement remains a possible measured optimization.
+
+Final diagnostics pass 12 pose groups, 12 bound groups at L3/L8/L9 and five
+full-mover groups at L5/L8/L9. Coupled density error falls from 2.813e-5 at L8
+to 1.294e-5 at L9; two-plate sharp-contact rock/tracer errors are below 2e-10
+at L9. A shared face function cuts move shader text from 770,473 to 327,171
+characters and paired-run median first CPU submission from 721.5 to 444.0 ms;
+warm GPU medians stay about 39.5–39.8 ms per eight moves. The L9 bound measures
+1.014 ms GPU once and 19.0–21.8 ms per 128 warm calls under contention. Full
+legacy L8 checks/values remain exactly 73/32/4; L9 collision retains 11 passes.
+SCENARIO_RESULTS records hashes, invalid initial timing rows, paired comparisons
+and limits. Consistent live thermal GPE, local deformation/rupture, physical
+feature mismatches and actual rendered performance remain open.

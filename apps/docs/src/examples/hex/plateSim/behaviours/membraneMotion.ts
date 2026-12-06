@@ -22,6 +22,15 @@ function pairedDot(a: Node, b: Node) {
   return sum;
 }
 
+/** Tangent angular velocity at a unit world-space position. */
+export function membraneVelocity(position: Node, rotation: Node, rate: MembraneRate) {
+  const e = deviator(rate),
+    er = vec3(e[0].dot(position), e[1].dot(position), e[2].dot(position)).toVar();
+  return cross(rotation, position)
+    .add(er)
+    .sub(position.mul(position.dot(er)));
+}
+
 /** Outward integrated angular-area flux for v/R=omega×r+(I-rr^T)E*r.
  * before×after points INWARD to the source cell, matching plateEdgeGeometry.
  * Divide by cell solid angle and multiply by Myr to obtain a volume-transport
@@ -96,6 +105,50 @@ export function membraneFlowMap(rotation: Node, rate: MembraneRate, years: Node)
     valid: normSquared
       .lessThanEqual(0.0625)
       .and(rotation.equal(rotation).all())
+      .and(rate[0].y.equal(rate[1].x))
+      .and(rate[0].z.equal(rate[2].x))
+      .and(rate[1].z.equal(rate[2].y))
+      .and(rate[0].equal(rate[0]).all())
+      .and(rate[1].equal(rate[1]).all())
+      .and(rate[2].equal(rate[2]).all())
+      .and(years.equal(years)),
+  };
+}
+
+/** exp(t*(skew(omega)+E)) - exp(t*skew(omega)), evaluated directly.
+ * Subtracting two nearly equal full maps would erase weak deformation or turn
+ * rigid rotation's roundoff into strain. Coupled Horner recurrences keep every
+ * term proportional to E, so zero deformation gives an exact zero increment.
+ * The caller uses the same ||dt*A||_F<=1/4 map-accuracy contract. */
+export function membraneRelativeFlowMap(rotation: Node, rate: MembraneRate, years: Node) {
+  const e = mapRows(deviator(rate), (row) => row.mul(years).toVar());
+  const spin: MembraneRate = [
+    vec3(0, rotation.z.negate(), rotation.y).mul(years).toVar(),
+    vec3(rotation.z, 0, rotation.x.negate()).mul(years).toVar(),
+    vec3(rotation.y.negate(), rotation.x, 0).mul(years).toVar(),
+  ];
+  const total = mapRows(e, (row, k) => row.add(spin[k]).toVar()),
+    normSquared = total.reduce<Node>((sum, row) => sum.add(row.dot(row)), float(0)).toVar(),
+    identity: MembraneRate = [vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)];
+  let rigid = mapRows(identity, (row) => row.toVar()),
+    difference: MembraneRate = [vec3(0).toVar(), vec3(0).toVar(), vec3(0).toVar()];
+  const product = (row: Node, rows: MembraneRate) =>
+    rows[0].mul(row.x).add(rows[1].mul(row.y)).add(rows[2].mul(row.z));
+  for (let order = 8; order >= 1; order--) {
+    const nextDifference = mapRows(e, (row, k) =>
+      product(row, rigid).add(product(total[k], difference)).div(order).toVar(),
+    );
+    rigid = mapRows(spin, (row, k) => identity[k].add(product(row, rigid).div(order)).toVar());
+    difference = nextDifference;
+  }
+  return {
+    rows: difference,
+    valid: normSquared
+      .lessThanEqual(0.0625)
+      .and(rotation.equal(rotation).all())
+      .and(rate[0].y.equal(rate[1].x))
+      .and(rate[0].z.equal(rate[2].x))
+      .and(rate[1].z.equal(rate[2].y))
       .and(rate[0].equal(rate[0]).all())
       .and(rate[1].equal(rate[1]).all())
       .and(rate[2].equal(rate[2]).all())

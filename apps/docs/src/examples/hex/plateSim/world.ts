@@ -49,6 +49,7 @@ export function createWorld(
   spreads: Partial<Spreads> = {},
   trackInitialVolcanic = false,
   gpuTime = false,
+  membraneMotion = false,
 ) {
   const geometry = createPlateGeometry(level);
   const n = 2 ** level;
@@ -87,7 +88,13 @@ export function createWorld(
   // buffers would exceed WebGPU's portable eight-storage-binding limit.
   const hotspotEnd = PLATE_SIM_MAX_PLATES * 12 + PLATE_SIM_MAX_HOTSPOTS * 4;
   const clockOffset = hotspotEnd;
-  const sourceFloats = clockOffset + 16;
+  // Optional membrane motion shares the source binding used by movement.
+  // Per plate: five deformation amplitudes (two vec4 rows), then three rows
+  // giving the material-coordinate increment in the new rigid plate frame. Existing
+  // worlds allocate none; this is an internal composition option.
+  const motionOffset = clockOffset + 16;
+  const motionFloats = membraneMotion ? PLATE_SIM_MAX_PLATES * 20 : 0;
+  const sourceFloats = motionOffset + motionFloats;
   // Optional passive provenance shares this binding, with disjoint input and
   // output ranges for the two states. Default simulations allocate none.
   const sourceData = new Float32Array(sourceFloats + (trackInitialVolcanic ? slotCount * 8 : 0));
@@ -103,7 +110,7 @@ export function createWorld(
   // view. Binding this same buffer as both read-only and writable in that pass
   // is an invalid WebGPU synchronization scope.
   const plateInfo =
-    trackInitialVolcanic || gpuTime
+    trackInitialVolcanic || gpuTime || membraneMotion
       ? sourceStorage
       : storage(plateAttribute, "vec4", sourceData.length / 4).toReadOnly();
   const provenance = trackInitialVolcanic
@@ -191,6 +198,15 @@ export function createWorld(
     landCarryFor,
 
     provenance,
+    membraneMotion: membraneMotion
+      ? {
+          data: sourceData.subarray(motionOffset, motionOffset + motionFloats),
+          attribute: plateAttribute,
+          bytes: motionFloats * 4,
+          element: (plate: Node, row: number) =>
+            sourceStorage.element(plate.mul(5).add(motionOffset / 4 + row)),
+        }
+      : undefined,
     clock,
     /** Physical intervals can share the source binding with poses/provenance. */
     years: gpuTime ? clock.readElement(uint(1)).x : years,

@@ -22,6 +22,17 @@ import { CAUSE_UNDER_CONTINENT, elevationOf, isContinent, turn, unpackPush } fro
 import { CAUSE_RIFT, tagCause, tagClosing, tagDistance } from "../tags";
 import type { World } from "../world";
 import { triangleVertex } from "./triangleVertex";
+import { multiplyFloatPair } from "./pairedFloat";
+
+/** An already prepared material-motion interval. Rates are held world-space
+ * fields; the material-coordinate increment already includes the interval.
+ * All callbacks share immutable published motion through this move pass. */
+export type MaterialMotion = {
+  restIncrement: (plate: Node, restPosition: Node) => Node;
+  velocity: (plate: Node, position: Node) => Node;
+  /** Paired outward angular-area rate, before×after pointing inward. */
+  outwardFaceFlux: (plate: Node, before: Node, after: Node) => Node;
+};
 export type TransportEdge = {
   slot: Node;
   otherSlot: Node;
@@ -83,6 +94,7 @@ export function transportCrust(
   destinationPlate: Node,
   subducting: Node,
   visitEdge?: (edge: TransportEdge) => void,
+  motion?: MaterialMotion,
 ) {
   const rest = world.rest.read[0].element(slot).toVar();
   const crust = world.crust.read[0].element(slot).toVar();
@@ -90,7 +102,7 @@ export function transportCrust(
   const years = world.years;
   const deformation = (r: Node, c: Node, t: Node) =>
     turn(world.plateRotation(max(r.w, 1)), shorteningVelocity(world, c, t));
-  const mine = deformation(rest, crust, tag).toVar();
+  const mine = motion ? undefined : deformation(rest, crust, tag).toVar();
   const columnOf = (r: Node, c: Node, t: Node) => vec3(c.x, r.z, t.w);
   const remaining = columnOf(rest, crust, tag).toVar();
   const rock = vec3(0).toVar();
@@ -257,17 +269,31 @@ export function transportCrust(
         .mul(2 / 3)
         .div(max(dot(edge, edge), 1e-12))
         .toVar();
+      const motionFraction = (plate: Node) => {
+        const paired = multiplyFloatPair(
+          multiplyFloatPair(
+            motion!.outwardFaceFlux(max(plate, 1), vertexBefore, vertexAfter),
+            years,
+          ),
+          float(world.cellCount / (4 * Math.PI)),
+        ).toVar();
+        return paired.x.add(paired.y);
+      };
       const outgoing = max(
-        dot(world.plateSpin(max(rest.w, 1)), face)
-          .mul(years)
-          .add(dot(mine, edge).mul(scale)),
+        motion
+          ? motionFraction(rest.w)
+          : dot(world.plateSpin(max(rest.w, 1)), face)
+              .mul(years)
+              .add(dot(mine!, edge).mul(scale)),
         0,
       ).toVar();
       const incoming = max(
-        dot(world.plateSpin(max(theirRest.w, 1)), face)
-          .mul(years)
-          .add(dot(deformation(theirRest, theirCrust, theirTag), edge).mul(scale))
-          .negate(),
+        (motion
+          ? motionFraction(theirRest.w)
+          : dot(world.plateSpin(max(theirRest.w, 1)), face)
+              .mul(years)
+              .add(dot(deformation(theirRest, theirCrust, theirTag), edge).mul(scale))
+        ).negate(),
         0,
       ).toVar();
       const myColumn = columnOf(rest, crust, tag).toVar();
