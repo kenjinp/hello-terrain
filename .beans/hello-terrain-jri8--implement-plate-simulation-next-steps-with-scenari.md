@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T15:25:35Z
+updated_at: 2026-12-06T15:33:38Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -218,3 +218,5 @@ Isolated curved-membrane velocity/strain builder passes5 independent GPU groups 
 Bounded public submit/observe API retains all requested time with no submission readback, one-to-eight fixed GPU batches and no added pass/storage. Nine lifecycle groups plus8 existing public-clock groups passL8/9. Nonzero river/mantle/force composition reproduces every material value/spin/counter exactly; soliderror<5.1e-9, L9worstGPUbatch4.365ms across2048 fixed ticks includingidle. FullL8 all checks/values/targets identical73/32/4, L9collision11/0; full207.47s versus280.35s prior is run variation, not speedup claim. Typecheck/lintpass, evidence hashes recorded. Both interactive scenes still use completion/CPU fracture bridge; GPUphysicalfracture and actual final rendered pacing remain open.
 
 Shared per-world shader geometry preserves every all-slot center/canonical/neighbor result atL3/8/9, no new pass/buffer/binding. L9movement shader419266→330053chars; first-submit CPU median2958.3→1380.1ms across3freshpages, full GPU completion variable5.19–8.26s; not rendered pacing. Pressure closure exactlyzero, all9 bounded lifecycle groups and active river/force composition pass. FullL8 all check values/targets identical73/32/4, L9collision11/0. Reproduced stale single-float CFL fixture failures before extraction; final explicit absolute endpoint and exact paired pending checks pass11groupsL8/9. Movement fixture now10Myr/10rivers, positivity/uniformity/inventory pass. Typecheck/lint and raw hashes recorded. Physical GPUfracture, feature targets and final interactive validation remain open.
+
+Isolated finite-cell membrane energy products pass200 GPU cases against independent80-point cap quadrature: basal3.90e-7/membrane2.49e-7 normalizederror, positive self energies, exactrepeat. Factored coupled weak mode atL9 retains6.06e-12 with2.39e-8relative error, no damping floor. Eight-pass200-sample fixture costs19.08–30.37ms per128 evaluations; not live assembly/frame cost. No live pass/storage; typecheck/lintpass and equations/hashes recorded. Next mechanics work is coupled force assembly/solve and conservative deformation/localization before physical fracture can replace the CPU bridge. Feature targets and final rendered pacing/validation remain open.
