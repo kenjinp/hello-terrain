@@ -1,6 +1,6 @@
-import { max, min, select, vec3 } from "three/tsl";
+import { float, max, min, select, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { CRUST_DENSITY, MANTLE_DENSITY } from "../constants";
+import { CRUST_DENSITY, MANTLE_DENSITY, NORMAL_CRUST_KM } from "../constants";
 
 /**
  * Physical column model for the GPU river migration, not yet used by live rivers.
@@ -20,9 +20,34 @@ export const SEDIMENT_POROSITY =
   (CRUST_DENSITY - SEDIMENT_BULK_DENSITY) / (CRUST_DENSITY - WATER_DENSITY);
 export const SEDIMENT_SOLID_FRACTION = 1 - SEDIMENT_POROSITY;
 export const CONTINENT_SURFACE_RESPONSE = 1 - CRUST_DENSITY / MANTLE_DENSITY;
+export const CONTINENT_SEA_RESPONSE =
+  (MANTLE_DENSITY - CRUST_DENSITY) / (MANTLE_DENSITY - WATER_DENSITY);
 export const SEDIMENT_LAND_RESPONSE = 1 - SEDIMENT_BULK_DENSITY / MANTLE_DENSITY;
 export const SEDIMENT_SEA_RESPONSE =
   (MANTLE_DENSITY - SEDIMENT_BULK_DENSITY) / (MANTLE_DENSITY - WATER_DENSITY);
+
+/**
+ * Bare continental/oceanic basement in physical km. The same Airy balance
+ * includes displaced water below sea level. Ocean cooling supplies the other
+ * basement endmember; zero continental rock cannot impose a phantom root.
+ * Volcanic rock keeps the explicitly stated rigid-support approximation.
+ */
+export function bareRockElevationKm(
+  continentalSolidKm: Node,
+  volcanicSolidKm: Node,
+  oceanBasementKm: Node,
+  flexureKm: Node = float(0),
+) {
+  const excess = continentalSolidKm.sub(NORMAL_CRUST_KM);
+  const continentalHeight = excess.mul(
+    select(
+      excess.greaterThanEqual(0),
+      float(CONTINENT_SURFACE_RESPONSE),
+      float(CONTINENT_SEA_RESPONSE),
+    ),
+  );
+  return max(oceanBasementKm, continentalHeight).add(volcanicSolidKm).add(flexureKm);
+}
 
 /** Continuous Airy response across emergence. Inputs and result are physical km. */
 export function sedimentLoadedElevation(bareHeightKm: Node, bulkSedimentKm: Node) {

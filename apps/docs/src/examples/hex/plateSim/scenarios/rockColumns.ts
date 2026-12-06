@@ -1,6 +1,7 @@
 import { Fn, instanceIndex, storage, uint, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
 import {
+  bareRockElevationKm,
   erodeRockColumns,
   sedimentLoadedElevation,
   SEDIMENT_SOLID_FRACTION,
@@ -193,11 +194,99 @@ export async function checkRockColumns(renderer: WebGPURenderer) {
         actual: elevations[i * 4 + 2],
         pass: Math.abs(elevations[i * 4 + 2] - fixture.expected) < 1e-6,
       }));
-      return { cases, loading, pass: cases.every((c) => c.pass) && loading.every((c) => c.pass) };
+      const basement = await checkBareBasement(renderer);
+      return {
+        cases,
+        loading,
+        basement,
+        pass:
+          cases.every((c) => c.pass) &&
+          loading.every((c) => c.pass) &&
+          basement.every((c) => c.pass),
+      };
     } finally {
       loadSurface.dispose();
     }
   } finally {
     apply.dispose();
+  }
+}
+
+async function checkBareBasement(renderer: WebGPURenderer) {
+  const fixtures = [
+    {
+      name: "zero continent retains ocean cooling basement",
+      c: 0,
+      v: 0,
+      ocean: -5.6,
+      flexure: 0,
+      expected: -5.6,
+    },
+    {
+      name: "thin continental material cannot create a phantom root",
+      c: 1,
+      v: 0,
+      ocean: -5.6,
+      flexure: 0,
+      expected: -5.6,
+    },
+    { name: "normal continent is at sea level", c: 35, v: 0, ocean: -5.6, flexure: 0, expected: 0 },
+    {
+      name: "thick continent displaces mantle under air",
+      c: 55,
+      v: 0,
+      ocean: -5.6,
+      flexure: 0,
+      expected: 100 / 33,
+    },
+    {
+      name: "thin continent includes displaced water",
+      c: 20,
+      v: 0,
+      ocean: -5.6,
+      flexure: 0,
+      expected: -75 / 23,
+    },
+    {
+      name: "rigid volcanic support is in physical km",
+      c: 0,
+      v: 1,
+      ocean: -5.6,
+      flexure: 0,
+      expected: -4.6,
+    },
+    {
+      name: "elastic bending is added in physical km",
+      c: 20,
+      v: 1,
+      ocean: -5.6,
+      flexure: -0.5,
+      expected: -75 / 23 + 0.5,
+    },
+  ];
+  const inputAttribute = new StorageBufferAttribute(
+    new Float32Array(fixtures.flatMap((f) => [f.c, f.v, f.ocean, f.flexure])),
+    4,
+  );
+  const outputAttribute = new StorageBufferAttribute(new Float32Array(fixtures.length), 1);
+  const input = storage(inputAttribute, "vec4", fixtures.length).toReadOnly(),
+    output = storage(outputAttribute, "float", fixtures.length);
+  const pass = Fn(() => {
+    const slot = uint(instanceIndex),
+      r = input.element(slot);
+    output.element(slot).assign(bareRockElevationKm(r.x, r.y, r.z, r.w));
+  })()
+    .compute(fixtures.length)
+    .setName("plateSimBareBasementFixture");
+  try {
+    renderer.compute(pass as never);
+    const values = new Float32Array(await renderer.getArrayBufferAsync(outputAttribute));
+    return fixtures.map((f, i) => ({
+      ...f,
+      actual: values[i],
+      pass: Math.abs(values[i] - f.expected) < 1e-6,
+    }));
+  } finally {
+    pass.dispose();
   }
 }
