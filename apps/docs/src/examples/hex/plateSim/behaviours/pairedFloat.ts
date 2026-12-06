@@ -27,3 +27,17 @@ export function multiplyFloatPair(value: Node, factor: Node) {
     .toVar();
   return addFloatPair(vec2(product, 0), vec2(error, 0));
 }
+
+/** Product of two normalized pairs, retaining both low components. */
+export function multiplyFloatPairs(a: Node, b: Node) {
+  return addFloatPair(multiplyFloatPair(a, b.x), multiplyFloatPair(a, b.y));
+}
+
+/** Quotient with a compensated remainder correction. The caller supplies a
+ * finite nonzero denominator and keeps intermediate products in float range. */
+export function divideFloatPairs(a: Node, b: Node) {
+  const first = a.x.div(b.x).toVar();
+  const remainder = addFloatPair(a, multiplyFloatPair(b, first).negate()).toVar();
+  const second = remainder.x.add(remainder.y).div(b.x).toVar();
+  return addFloatPair(vec2(first, 0), vec2(second, 0));
+}

@@ -640,3 +640,32 @@ reference, including invalid values, carries, individual rounding boundaries,
 paired decoded errors are zero at the JavaScript reference precision. No live
 pass or storage is added. Accurate matrix products, force balance and physical
 deformation/fracture integration still need their own validation.
+
+
+## Coupled membrane equilibrium (isolated)
+
+`systems/membraneBalance` solves a symmetric positive-definite Galerkin system
+with eight modes per plate, up to48 plates. Three amplitudes represent rotation
+and five represent trace-free deformation. Inputs are immutable normalized
+float pairs; their construction must supply a physically dissipative matrix.
+This solver does not assemble live forces or select a constitutive model.
+
+Block-Jacobi preconditioning factors each full8x8 plate block with paired LDLᵀ.
+All matrix products, amplitudes and reductions retain both float components.
+The recursive residual targets1e-10; completion separately checks the original
+force residual and the block-preconditioned correction, each at1e-6. The latter
+is not a universal forward-error bound, so independent known-amplitude fixtures
+also test stiff couplings and nearly null cap modes. No eigenvalue floor,
+artificial drag or partial motion publication is introduced. Nonpositive pivots,
+negative curvature, invalid data and4096 unsuccessful iterations fail. A nonzero
+load whose squared norm underflows also fails explicitly instead of becoming
+false zero-force completion; callers should nondimensionalize physical inputs.
+
+Four initialization kernels and ten kernels per iteration execute fixed GPU
+batches. The observer is diagnostic only. Storage is40,384B for48 plates,
+excluding the input matrix/RHS (1,182,720B for the dense fixture). Maximum
+bindings are3. The actual48-plate test converges in87 iterations; two128-tick
+solves including idle tails take52.41–53.45msGPU, with worst individual iteration
+batch0.893ms in the final three samples. This is isolated algebra cost, not a
+live level-9 step or frame rate. Physical force assembly, conservative deformation,
+localization and rupture remain required before replacing the CPU fracture bridge.
