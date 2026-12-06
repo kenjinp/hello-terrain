@@ -2874,3 +2874,60 @@ Reproduce frozen `gpu-plate-census-readonly` with `runPlateCensusCheck` and `run
 - `hardware-gpu-plate-census-readonly-sharedclock-level-9.json`: `226e20add39d32071ad90895ea398d9cf78a578ad448abdfb54e00bea4da01f7`
 - `hardware-gpu-plate-census-live-river-level-5.json`: `1b525e1e35da89ae2729e91d86b93b70348eb4cd7d4d7ff2fe5fe69a39d38dbf`
 - `hardware-gpu-plate-census-preservation-level-8.json`: `af4a1e05fda2bc1146667f529a42e9650025bc46d6ba90ad767d36beb21a6f80`
+
+## Isolated GPU torque equilibrium
+
+`systems/plateTorqueBalance.ts` solves positive mantle drag plus symmetric
+dissipative interplate contact tensors. Its equation is
+`d_i ω_i + Σ K_ij(ω_i − ω_j) = τ_i`. Contact tensors must be equal from both
+sides and positive semidefinite; positive drag grounds the common rigid mode.
+The unique velocity minimizes
+`Σ d_i |ω_i|²/2 + Σ_edges (ω_i−ω_j)ᵀK_ij(ω_i−ω_j)/2 − Σ τ_i·ω_i`.
+The solver supplies no terrain patterns or target velocities. Existing mantle,
+slab and mountain-force coefficients remain separate model inputs, pending
+their live GPU assembly and physical cadence.
+
+The previous CPU rule moved halfway towards an estimated answer on each
+reorganisation call. The new builder instead uses diagonal-preconditioned
+conjugate gradients with GPU residual decisions. A recursively small residual
+triggers a check of the original torque equation; failed verification restarts
+from that residual while retaining the angular estimate. Completion requires
+relative L2 residual ≤1e-6; invalid grounding/curvature or 4096 unsuccessful
+iterations fail without publishing a partial velocity. Completed work is inert.
+
+The first shader build exposed mixed value/void return branches in TSL; explicit
+statement blocks fixed that compile error. The first numerical version retained
+paired angular differences but rounded tensor products. A rank-one contact
+stalled at original residual 1.40e-5 and the 48-plate graph at 2.87e-6 after 512
+scheduled iterations. Neither was accepted. Paired tensor products and sums
+preserve cancellations in nearly free directions, without changing tolerance.
+
+| Fixture | Solve iterations | Independent relative torque residual | Relative velocity error |
+|---|---:|---:|---:|
+| Independent mantle drag | 1 | 3.84e-9 | 2.15e-9 |
+| Two plates, coupling 1e6 | 4 | 2.42e-8 | 3.84e-8 |
+| Rank-one contact, coupling 1000 | 10 | 2.58e-7 | 2.21e-7 |
+| Heterogeneous 12-plate chain | 72 | 5.95e-7 | 4.04e-7 |
+| Seeded 48-plate network | 226 | 9.85e-7 | 5.99e-7 |
+| Zero torque | 0 | 0 | 0 |
+| Ungrounded drag | rejected before iteration | error 1 | no applied motion |
+
+All seven fixtures pass. Valid cases have nonnegative torque work, match an
+independent dense double-precision solve, repeat exactly after initialization,
+and remain bit-identical under extra completed iterations. The test reference
+is never used in live evolution. Solver state is 4640 B for 48 plates; the dense
+test-input representation adds 111360 B. Maximum storage bindings are four.
+On the same RTX 4090/Chrome 158 hardware, a warm fixed 512-iteration schedule
+including initialization and idle work takes 12.6003 ms GPU, 4.4 ms instrumented
+submission and 26.8 ms completion. This is an isolated benchmark, not an
+interactive result. Docs typecheck and focused lint pass.
+
+Reproduce frozen `gpu-plate-torque-paired` using `runPlateTorqueCheck(label)`.
+Rejected `gpu-plate-torque-branches` retains the precision failure.
+Evidence SHA-256:
+
+- `hardware-gpu-plate-torque-branches-level-0.json`: `ac4aacca552ea1fffd93a1868fa9c5559025b3b49458b3851fa25999da8dba91`
+- `hardware-gpu-plate-torque-paired-level-0.json`: `b618421669fd67ba0a78eec17d67dd1ebb9c5aeabc3a26c1869e69108dcc9523`
+
+This builder is not connected to live motion yet. No feature-preservation,
+GPU-only runtime or final pacing claim follows from these isolated results.

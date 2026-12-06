@@ -5,42 +5,8 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T10:15:51Z
+updated_at: 2026-12-06T10:43:45Z
 ---
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
 
@@ -208,3 +174,5 @@ Resolved large-basin GPU capacity failures by algebraically eliminating each cel
 
 
 Live GPU river integration checkpoint: shared physical builder now owns river evolution and completion at integer-Myr GPU barriers; zero forcing skips exactly, failures preserve pending time, reset repeats. Normalized C/S/V and passive markers convert to physical solid/bulk quantities; loading and measurement units are consistent. Adapter/reference L5/8/9 and reset pass within 0.01 m; solid inventory error <7.1e-9. Provenance, weathering, snapshot, shared clock, lifecycle and 18 scheduler cases pass. Full hardware L8 is 73/32/4 versus 79/26/4 before: collision belt 6070 m and erosion width 2.64x regress; shelf/planet feature gaps remain. No target relaxed. Outer clock polling, CPU plate forces/mantle/rifting and frame pacing remain open. No completion or publication claim.
+
+GPU torque equilibrium builder passes seven hardware fixtures against independent dense reference, including strong/rank-one coupling and48-plate network; maximum original residual9.85e-7 under unchanged1e-6gate. Paired tensor products fix reproduced cancellation stalls. Reset/idle deterministic,4640B solverstate,12.60msGPU fixed512iterations;typecheck/lintpass. Notliveyet:contactassembly,physicalcadence,forcepublication/mantle/fracture and finalfeature/pacinggatesremainopen.

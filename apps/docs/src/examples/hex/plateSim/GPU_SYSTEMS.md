@@ -93,6 +93,23 @@ Independent wrap/unequal-step/idle/reset fixtures pass, and the real level-8/9
 clock fixtures have zero area, duration or step-count error. Isolated 1024-sample
 GPU cost is 21.4 ms; no physical result changes in collision/erosion preservation.
 
+`plateTorqueBalance` is an independently tested GPU replacement for the
+call-dependent half-relaxation in the current CPU force consumer. It solves
+`d_i ω_i + Σ K_ij (ω_i − ω_j) = τ_i`, with positive angular mantle drag
+and symmetric positive-semidefinite contact tensors. This is the minimizer of
+the quadratic dissipation potential minus applied torque work; each contact
+applies equal and opposite torques. The coefficients and applied torques are
+inputs, so this solver does not validate the existing empirical force gains.
+Diagonal-preconditioned conjugate gradients, restart from original residual,
+and paired float32 tensor arithmetic keep convergence decisions on GPU.
+Only a relative original torque residual at most 1e-6 completes the solve.
+The 48-plate fixture reaches that gate in 226 iterations, uses 4640 B of solver
+state, and costs 12.60 ms GPU for 512 fixed scheduled iterations including idle
+work. Seven fixtures pass against independent double-precision elimination,
+including strongly locked and directional contacts, reset and inert completed
+work. It is not live yet: physical contact assembly, force cadence and atomic
+publication of spin/load must be integrated before removing the CPU consumer.
+
 ## Tested GPU river components
 
 These builders compose in `riverEvolution`, whose GPU stage controller owns
