@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T09:19:26Z
+updated_at: 2026-12-06T09:54:51Z
 ---
+
 
 
 
@@ -200,3 +201,6 @@ Composed physical GPU river builders:6 end-to-end column/marker/metadata cases p
 
 
 GPU river stage controller replaces host convergence polling in the isolated composition. Six lifecycle/material fixtures, coupled clock barriers, all component checks and1000forests pass; zero-removal marker drift fixed. Ordinary flags cut matchedL7 scheduling651→127ms. Large spherical basin reveals pending nonlinear limits: L7converges2227ticks with5.35e-12inventoryerror; L8budget/L9line-search fail safely withunchangedinput. Rawfailedsystems,timings,CPUreferencesrecorded;8bindings,typechecklintpass. Notliveyet; numericalperformance,units/marineintegration and all finalfeature/interactivegatesremainopen.
+
+
+Resolved large-basin GPU capacity failures by algebraically eliminating each cell loading before Newton, with paired branch/residual arithmetic. Original physical equations/tolerances unchanged; no smoothing needed. L7/8/9 mixed-cover spheres pass (138/230/369capacityticks), <=2.2e-12physicalinventoryerror;12fixtures,1000forests,6lifecycle andclockbarrierspass. Independentreference22updates largebasin/max7random. Fulloutputhashes and rejectednumericalexperimentsrecorded; typechecklintpass,8bindings. L9fixed1024tickGPU2.45s includesidlework; optimize/measureliveperformance next. Units/marine/GPUplateforces/fracture/finalfeaturegatesstillopen.

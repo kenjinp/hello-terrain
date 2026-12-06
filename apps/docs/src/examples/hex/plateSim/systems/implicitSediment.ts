@@ -17,7 +17,11 @@ import {
   vec4,
 } from "three/tsl";
 import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
-import { sedimentCapacity, sedimentLoadingBranch } from "../behaviours/sedimentCapacity";
+import {
+  addFloatPair as addPair,
+  multiplyFloatPair as multiplyPair,
+} from "../behaviours/pairedFloat";
+import { localSedimentCapacity, sedimentLoadingBranch } from "../behaviours/sedimentCapacity";
 import { createForestMaxima } from "./forestMaxima";
 import { createTreeFlowResponses } from "./treeFlowResponses";
 
@@ -33,15 +37,16 @@ export type ImplicitSedimentInputs = {
 };
 
 /**
- * Experimental GPU nonlinear river transport solve. Inputs stay immutable.
+ * GPU nonlinear river transport solve. Inputs stay immutable.
  * Produces height/flow requests only; no live material state is changed here.
  *
  * At every node, available = initial sediment + incoming child flows,
  * S = available - q, h = Airy(bare,S), q = min(available,max(k*(h-h_parent),0)).
- * Outlets have q=0. Newton inner equations are evaluated by rational subtree
- * messages and an affine downstream solve. A GPU residual line search and
- * smooth continuation select updates; only the original unsmoothed equations
- * can set completion. Host batches never read a residual to choose physics.
+ * Outlets have q=0. Eliminating each cell's own loading from its capacity
+ * equation gives a bounded local derivative before Newton. Rational subtree
+ * messages and an affine downstream solve evaluate its correction. A GPU
+ * residual line search chooses updates; only the original capacity and loading
+ * equations can set completion. Host batches never read a residual to choose physics.
  *
  * Short inner batches retain partial GPU state. Per-basin completion is checked
  * before using any response; a scheduling budget never publishes a partial
@@ -60,8 +65,9 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     coefficients = allocate(count * 2),
     diagnostics = allocate(count);
   const affine = [allocate(count), allocate(count)];
-  // (smoothing,continuation stage,phase,iterations), (line step,old merit,commit,backtracks),
-  // (latest merit,exact residual,smooth residual,error). Phases0solve,1line,2restart,3done,4error,5inner,6new inner,7inner ready.
+  // (reserved,reserved,phase,iterations), (line step,old merit,commit,backtracks),
+  // (latest merit,original residual,local residual,error).
+  // Phases0solve,1line,3done,4error,5inner,6new inner,7inner ready.
   const control = allocate(count * 3);
   const reduction = createForestMaxima(
     count,
@@ -85,13 +91,6 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     inputs.parent(slot).lessThan(uint(count)).and(inputs.coefficient(slot).greaterThan(0));
   // Keep sub-ulp Newton corrections. Steep channels amplify a rounded height
   // difference by k; storing only absolute float32 heights stalls the residual.
-  const addPair = (a: Node, b: Node) => {
-    const sum = a.x.add(b.x).toVar(),
-      carry = sum.sub(a.x).toVar();
-    const error = a.x.sub(sum.sub(carry)).add(b.x.sub(carry)).add(a.y).add(b.y).toVar();
-    const high = sum.add(error).toVar();
-    return vec2(high, error.sub(high.sub(sum)));
-  };
   const equations = (slot: Node, field: (index: Node) => Node) => {
     const value = field(slot).toVar();
     const supply = vec2(inputs.bulkSedimentKm(slot), 0).toVar();
@@ -100,17 +99,45 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     const bulkPair = addPair(supply, value.yw.negate()).toVar();
     const bulk = bulkPair.x.add(bulkPair.y).toVar();
     const loading = sedimentLoadingBranch(inputs.bareHeightKm(slot), bulk);
-    const gradient = float(0).toVar();
+    const gradient = float(0).toVar(),
+      parentHeight = vec2(0).toVar();
     const hasParent = positiveParent(slot).toVar();
     If(hasParent, () => {
       const difference = addPair(value.xz, field(inputs.parent(slot)).xz.negate()).toVar();
       gradient.assign(inputs.coefficient(slot).mul(difference.x.add(difference.y)));
+      parentHeight.assign(field(inputs.parent(slot)).xz);
     });
-    const smooth = sedimentCapacity(available, gradient, c(0).x);
-    const wanted = select(hasParent, smooth.flow, float(0)).toVar();
+    const local = localSedimentCapacity(
+      inputs.bareHeightKm(slot),
+      supply,
+      parentHeight,
+      inputs.coefficient(slot),
+    );
     const exact = select(hasParent, min(available, max(gradient, 0)), float(0)).toVar();
-    const heightError = value.x.sub(loading.height).add(value.z).toVar(),
-      flowError = value.y.sub(wanted).add(value.w).toVar();
+    const heightResidual = (intercept: Node, response: Node) => {
+      const difference = addPair(value.xz, vec2(intercept.negate(), 0));
+      const error = addPair(difference, multiplyPair(bulkPair, response).negate()).toVar();
+      return error.x.add(error.y);
+    };
+    const heightError = heightResidual(loading.intercept, loading.response).toVar();
+    const signedFlowError = value.y.sub(gradient).add(value.w).toVar();
+    const localHeightError = heightResidual(local.intercept, local.response).toVar();
+    const supplyError = addPair(value.yw, supply.negate()).toVar();
+    // Evaluate the interior residual through the original equations. This
+    // preserves small corrections instead of rounding q to a large local target.
+    const flowError = select(
+      hasParent,
+      select(
+        local.supplyLimited,
+        supplyError.x.add(supplyError.y),
+        select(
+          local.interior,
+          signedFlowError.mul(local.inverse).add(localHeightError.mul(local.parentWeight)),
+          value.y.add(value.w),
+        ),
+      ),
+      value.y.add(value.w),
+    ).toVar();
     const heightScale = max(1, abs(loading.height)).toVar(),
       flowScale = max(1, abs(available)).toVar();
     const negative = max(bulk.negate(), value.y.negate(), 0).div(flowScale).toVar();
@@ -119,29 +146,30 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
       abs(value.y.sub(exact).add(value.w)).div(flowScale),
       negative,
     ).toVar();
-    const smoothError = max(
+    const localError = max(
       abs(heightError).div(heightScale),
       abs(flowError).div(flowScale),
     ).toVar();
     const massCorrection = heightError.negate().div(loading.response).toVar();
-    const supplyDerivative = select(hasParent, smooth.supplyDerivative, float(0)).toVar();
+    const supplyDerivative = select(hasParent, local.supplyDerivative, float(0)).toVar();
     return {
       loading,
       massCorrection,
+      complement: select(hasParent, local.complement, float(1)),
       derivatives: vec3(
         supplyDerivative,
-        select(hasParent, smooth.gradientDerivative, float(0)),
+        select(hasParent, local.parentDerivative, float(0)),
         // The response solver uses available = massCorrection + sum(child dq).
         // Linearized capacity depends only on sum(child dq), so remove the
         // artificial source's contribution from its affine intercept.
         flowError.negate().sub(supplyDerivative.mul(massCorrection)),
       ),
-      statistics: vec4(max(abs(heightError), abs(flowError)), 0, exactError, smoothError),
+      statistics: vec4(max(abs(heightError), abs(flowError)), 0, exactError, localError),
     };
   };
   const reset = Fn(() => {
     If(isRoot(), () => {
-      c(0).assign(vec4(0.01, 0, 0, 0));
+      c(0).assign(vec4(0, 0, 0, 0));
       c(1).assign(vec4(1, 0, 0, 0));
       c(2).assign(vec4(0));
     });
@@ -172,7 +200,9 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
       coefficients.node
         .element(slot.mul(2))
         .assign(vec4(value.derivatives, value.loading.response));
-      coefficients.node.element(slot.mul(2).add(1)).assign(vec4(value.massCorrection, 0, 0, 0));
+      coefficients.node
+        .element(slot.mul(2).add(1))
+        .assign(vec4(value.massCorrection, value.complement, 0, 0));
       diagnostics.node.element(slot).assign(value.statistics);
     });
   })()
@@ -186,18 +216,12 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
         c(2).xyz.assign(vec3(stats.x, stats.z, stats.w));
         If(stats.z.lessThanEqual(tolerance), () => {
           phase().assign(3);
-        })
-          .ElseIf(stats.w.lessThanEqual(tolerance).and(c(0).x.greaterThan(0)), () => {
-            c(0).y.addAssign(1);
-            c(0).x.assign(select(c(0).y.greaterThanEqual(4), float(0), c(0).x.mul(0.01)));
-            phase().assign(2);
-          })
-          .Else(() => {
-            c(1).x.assign(1);
-            c(1).y.assign(stats.x);
-            c(0).w.addAssign(1);
-            phase().assign(6);
-          });
+        }).Else(() => {
+          c(1).x.assign(1);
+          c(1).y.assign(stats.x);
+          c(0).w.addAssign(1);
+          phase().assign(6);
+        });
       });
     });
   })()
@@ -211,20 +235,17 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     roundsPerBatch: 4,
     matrix: (slot, known) => {
       const coefficient = coefficients.node.element(slot.mul(2)).toVar();
-      const supplyCorrection = coefficients.node.element(slot.mul(2).add(1)).x.toVar();
+      const second = coefficients.node.element(slot.mul(2).add(1)).toVar();
+      const supplyCorrection = second.x;
       const inverse = float(1).div(coefficient.w).toVar();
-      const t = coefficient.y.mul(inputs.coefficient(slot)).toVar();
-      const a = coefficient.x.mul(inverse).add(t).toVar();
+      const t = coefficient.y;
+      const a = coefficient.x.mul(inverse).toVar();
       const b = coefficient.z;
       const total = supplyCorrection.add(known.x).toVar();
       return [
         vec3(a, b, a.mul(total).add(b.mul(known.y)).add(coefficient.z.mul(inverse))),
         vec3(0, t, t.mul(known.y.add(inverse))),
-        vec3(
-          0,
-          float(1).sub(coefficient.x),
-          float(1).sub(coefficient.x).mul(known.y).add(inverse).add(t),
-        ),
+        vec3(0, second.y, second.y.mul(known.y).add(inverse)),
       ];
     },
   });
@@ -255,14 +276,14 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     If(phase().equal(7), () => {
       const slot = uint(instanceIndex),
         coefficient = coefficients.node.element(slot.mul(2)).toVar();
-      const supplyCorrection = coefficients.node.element(slot.mul(2).add(1)).x.toVar();
+      const second = coefficients.node.element(slot.mul(2).add(1)).toVar();
+      const supplyCorrection = second.x;
       const known = vec2(0).toVar();
       inputs.children(slot, (child) => known.addAssign(responses.response(child)));
       const inverse = float(1).div(coefficient.w).toVar(),
-        t = coefficient.y.mul(inputs.coefficient(slot)).toVar();
-      const denominator = float(1).sub(coefficient.x).mul(known.y).add(inverse).add(t).toVar();
-      const intercept = float(1)
-        .sub(coefficient.x)
+        t = coefficient.y;
+      const denominator = second.y.mul(known.y).add(inverse).toVar();
+      const intercept = second.y
         .mul(supplyCorrection.add(known.x))
         .sub(coefficient.z)
         .div(denominator)
@@ -380,13 +401,6 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   })()
     .compute(count)
     .setName("plateSimSedimentSolveCommitTrial");
-  const restart = Fn(() => {
-    If(isRoot(), () => {
-      If(phase().equal(2), () => phase().assign(0));
-    });
-  })()
-    .compute(count)
-    .setName("plateSimSedimentSolveRestart");
   const clearStatus = Fn(() => {
     for (let i = 0; i < 4; i++) atomicStore(status.element(i), uint(0));
   })()
@@ -429,7 +443,6 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     ...reduction.passes,
     accept,
     commit,
-    restart,
     clearStatus,
     collectStatus,
   ];
@@ -469,7 +482,6 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
         trialResidual,
         accept,
         commit,
-        restart,
       ])
         pass.dispose();
     },

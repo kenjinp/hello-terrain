@@ -1,6 +1,79 @@
-import { abs, float, max, min, select, sqrt } from "three/tsl";
+import { float, max, min, select, vec2 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { SEDIMENT_LAND_RESPONSE, SEDIMENT_SEA_RESPONSE } from "./rockColumns";
+import { addFloatPair, multiplyFloatPair } from "./pairedFloat";
+
+/**
+ * Eliminate this cell's own loading from the capacity equation before Newton.
+ * On a loading branch h=B+alpha*(A-q), the same physical equation is
+ * q=clamp(k*(B+alpha*A-h_parent)/(1+alpha*k),0,A). Its derivatives are bounded
+ * even for very large k. Select the continuous land/water branch at that local
+ * solution; the global solve still checks the original, unscaled equations.
+ */
+export function localSedimentCapacity(
+  bare: Node,
+  supplyPair: Node,
+  parentPair: Node,
+  coefficient: Node,
+) {
+  const landBase = min(bare, 0)
+    .mul(SEDIMENT_LAND_RESPONSE / SEDIMENT_SEA_RESPONSE)
+    .add(max(bare, 0))
+    .toVar();
+  // At h=0, A+k*h_parent equals the bulk thickness that just fills to sea
+  // level. Evaluate that test without rounding a nearly equal pair of heights.
+  const atSea = addFloatPair(
+    addFloatPair(
+      multiplyFloatPair(supplyPair, float(SEDIMENT_SEA_RESPONSE)),
+      multiplyFloatPair(multiplyFloatPair(parentPair, coefficient), float(SEDIMENT_SEA_RESPONSE)),
+    ),
+    vec2(bare, 0),
+  ).toVar();
+  const submerged = bare.lessThan(0).and(atSea.x.add(atSea.y).lessThan(0));
+  const response = select(
+    submerged,
+    float(SEDIMENT_SEA_RESPONSE),
+    float(SEDIMENT_LAND_RESPONSE),
+  ).toVar();
+  const intercept = select(submerged, bare, landBase).toVar();
+  const inverse = float(1)
+    .div(float(1).add(response.mul(coefficient)))
+    .toVar();
+  const parentWeight = coefficient.mul(inverse).toVar();
+  // At q=A, the exposed basement alone determines capacity. At q=0, the
+  // whole available load determines it. Test those bounds directly, rather
+  // than classifying a rounded local target on an almost flat surface.
+  const dryDifference = addFloatPair(vec2(bare, 0), parentPair.negate());
+  const dryCapacity = addFloatPair(
+    multiplyFloatPair(dryDifference, coefficient),
+    supplyPair.negate(),
+  ).toVar();
+  const supplyLimited = supplyPair.x
+    .add(supplyPair.y)
+    .lessThanEqual(0)
+    .or(dryCapacity.x.add(dryCapacity.y).greaterThanEqual(0))
+    .toVar();
+  const loadedDifference = addFloatPair(
+    addFloatPair(vec2(intercept, 0), multiplyFloatPair(supplyPair, response)),
+    parentPair.negate(),
+  ).toVar();
+  const interior = supplyLimited
+    .not()
+    .and(loadedDifference.x.add(loadedDifference.y).greaterThan(0))
+    .toVar();
+  const complement = select(supplyLimited, float(0), select(interior, inverse, float(1))).toVar();
+  return {
+    response,
+    intercept,
+    inverse,
+    parentWeight,
+    supplyLimited,
+    interior,
+    supplyDerivative: float(1).sub(complement),
+    complement,
+    parentDerivative: select(interior, parentWeight, float(0)),
+  };
+}
 
 /** Local linear branch of Airy loading, including signed Newton trial columns. */
 export function sedimentLoadingBranch(bare: Node, bulk: Node) {
@@ -14,41 +87,4 @@ export function sedimentLoadingBranch(bare: Node, bulk: Node) {
       .add(max(bare, 0)),
   );
   return { response, intercept, height: intercept.add(response.mul(bulk)) };
-}
-
-/**
- * Smooth continuation of q=min(available,max(k*heightDifference,0)). At smoothing
- * zero this is the original capacity/supply law exactly. Smoothing is a solver
- * device only; no physical state may be committed without the unsmoothed check.
- * Returns derivatives with respect to available and the capacity gradient, plus
- * the affine intercept of that local Newton equation.
- */
-export function sedimentCapacity(available: Node, gradient: Node, smoothing: Node) {
-  const squared = smoothing.mul(smoothing).toVar();
-  const radius = sqrt(gradient.mul(gradient).add(squared)).toVar();
-  const capacity = max(gradient, 0)
-    .add(squared.div(max(radius.add(abs(gradient)).mul(2), 1e-30)))
-    .toVar();
-  const capacityDerivative = select(
-    smoothing.greaterThan(0),
-    float(0.5).add(gradient.div(max(radius, 1e-30)).mul(0.5)),
-    select(gradient.greaterThan(0), float(1), float(0)),
-  ).toVar();
-  const difference = available.sub(capacity).toVar();
-  const distance = sqrt(difference.mul(difference).add(squared)).toVar();
-  const flow = min(available, capacity)
-    .sub(squared.div(max(distance.add(abs(difference)).mul(2), 1e-30)))
-    .toVar();
-  const supplyDerivative = select(
-    smoothing.greaterThan(0),
-    float(0.5).sub(difference.div(max(distance, 1e-30)).mul(0.5)),
-    select(available.lessThan(capacity), float(1), float(0)),
-  ).toVar();
-  const gradientDerivative = float(1).sub(supplyDerivative).mul(capacityDerivative).toVar();
-  return {
-    flow,
-    supplyDerivative,
-    gradientDerivative,
-    intercept: flow.sub(supplyDerivative.mul(available)).sub(gradientDerivative.mul(gradient)),
-  };
 }

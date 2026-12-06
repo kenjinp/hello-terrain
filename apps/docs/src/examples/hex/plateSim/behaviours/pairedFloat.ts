@@ -1,0 +1,29 @@
+import { floatBitsToUint, uint, uintBitsToFloat, vec2 } from "three/tsl";
+import type { Node } from "three/webgpu";
+
+/** Add normalized (high, low) float32 pairs without discarding sub-ulp changes. */
+export function addFloatPair(a: Node, b: Node) {
+  const sum = a.x.add(b.x).toVar(),
+    carry = sum.sub(a.x).toVar();
+  const error = a.x.sub(sum.sub(carry)).add(b.x.sub(carry)).add(a.y).add(b.y).toVar();
+  const high = sum.add(error).toVar();
+  return vec2(high, error.sub(high.sub(sum)));
+}
+
+/** Split-significand product; does not assume fused-multiply-add precision. */
+export function multiplyFloatPair(value: Node, factor: Node) {
+  const highA = uintBitsToFloat(floatBitsToUint(value.x).bitAnd(uint(0xfffff000))).toVar();
+  const highB = uintBitsToFloat(floatBitsToUint(factor).bitAnd(uint(0xfffff000))).toVar();
+  const lowA = value.x.sub(highA).toVar(),
+    lowB = factor.sub(highB).toVar();
+  const product = value.x.mul(factor).toVar();
+  const error = highA
+    .mul(highB)
+    .sub(product)
+    .add(highA.mul(lowB))
+    .add(lowA.mul(highB))
+    .add(lowA.mul(lowB))
+    .add(value.y.mul(factor))
+    .toVar();
+  return addFloatPair(vec2(product, 0), vec2(error, 0));
+}
