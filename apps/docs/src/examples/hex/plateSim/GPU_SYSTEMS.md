@@ -557,3 +557,30 @@ L9 fixed2048batches take1489.46/1485.62msGPU, worst individual batch4.365/4.346m
 These timings include idle work after completion; they are not frame rates or
 active-step throughput. SCENARIO_RESULTS.md records final lifecycle/preservation
 results and reproducible raw evidence.
+
+
+## Shared shader geometry
+
+`geometry.ts` builds per-world named shader functions for canonical cells,
+neighbours and cell centers using the existing hex algorithms. The movement,
+exchange, aging, mantle, river and speed-bound builders share these functions
+instead of expanding their geometry at each unrolled call site. No algorithm,
+rate, buffer, pass or binding changes. Function instances close over only the
+world's fixed level; no mutable module state is introduced.
+
+All slots atL3/8/9 match the original inline functions exactly for canonical
+coordinates, all six neighbor results and center components. Independent CPU
+samples have center errors below1.53e-7 and no neighbor mismatch. L9 shader
+characters fall419266→330053 for movement,70165→39045 for exchange,
+129365→85567 for aging and214447→19399 for surface geometry. This reduces
+first-submission CPU construction time; first-use GPU completion also includes
+allocation and driver compilation, whose variation is recorded separately.
+
+Full L8 preserves every existing check/value/target at73/32/4; L9 collision
+remains11/0. The pressure closure stays exactly zero on irregular plates, and
+nonzero river/force submission matches diagnostic completion. The surface-speed
+fixture now explicitly requests its exact absolute endpoint; its old single-float
+time expectations also fail on the pre-geometry clock. The movement conservation
+fixture likewise completes exact10Myr/10rivers. These test-contract corrections
+do not alter physical tolerances. See SCENARIO_RESULTS.md for measured costs and
+raw hashes. Actual interactive pacing and physical GPU fracture remain open.

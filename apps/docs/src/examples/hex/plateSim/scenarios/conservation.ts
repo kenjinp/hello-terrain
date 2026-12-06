@@ -44,9 +44,13 @@ export async function checkConservativeMovement(
     });
     const before = await sim.measure(renderer);
     while (sim.status().time < 10 - 1e-6) {
-      await sim.advance(renderer, Math.min(1, 10 - sim.status().time));
+      if (10 - sim.status().time <= 1) await sim.advanceTo(renderer, 10);
+      else await sim.advance(renderer, 1);
       await sim.reorganise(renderer);
     }
+    await sim.advanceTo(renderer, 10);
+    if (sim.status().time !== 10 || sim.status().rivers.runs !== 10)
+      throw new Error("Conservation run did not complete its exact endpoint and river barriers");
     const after = await sim.measure(renderer);
     const snapshot = await sim.snapshot(renderer);
     let nonnegative = true;

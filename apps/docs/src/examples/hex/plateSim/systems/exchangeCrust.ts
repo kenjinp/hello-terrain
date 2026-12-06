@@ -1,7 +1,6 @@
 import { riftThermalAge } from "../behaviours/riftHeating";
-import { hexCenter } from "@hello-terrain/hex/tsl";
 import { claimContinentalMaterial, materialWord } from "../material";
-import { float, int, max, vec4 } from "three/tsl";
+import { float, max, vec4 } from "three/tsl";
 import { applyErosion } from "../behaviours/exchange";
 import { readParcel } from "../behaviours/parcel";
 import { surveySurroundings } from "../behaviours/surroundings";
@@ -16,7 +15,7 @@ export function createExchangeCrust(world: World, from: 0 | 1) {
   const to = from === 0 ? 1 : 0;
   return world
     .forEachCell((slot, cell) => {
-      const center = hexCenter(cell, int(world.level)).toVar();
+      const center = world.geometry.center(cell).toVar();
       const parcel = readParcel(world, slot, from, float(0));
       const around = surveySurroundings(world, parcel);
       world.forEachNeighbour(cell, (found) => {

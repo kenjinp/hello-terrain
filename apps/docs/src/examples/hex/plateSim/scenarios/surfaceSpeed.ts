@@ -217,6 +217,10 @@ export async function checkSurfaceSpeed(
     // angular speed is large while the occupied cap's surface speed is small.
     const column = Math.fround(40 / CRUST_KM_PER_HEIGHT),
       duration = 0.1;
+    // Requests now retain their low component. Compare the exact represented
+    // pair, not the single-float truncation that the old API discarded.
+    const representedTime = (time: number) =>
+      Math.fround(time) + Math.fround(time - Math.fround(time));
     let count = 0;
     for (let slot = 0; slot < world.slotCount; slot++)
       if (valid[slot]) {
@@ -254,7 +258,9 @@ export async function checkSurfaceSpeed(
     const runtime = createStepRuntime(world);
     try {
       runtime.resetAuxiliaryState(renderer);
-      runtime.request(renderer, duration);
+      // This fixture asks for an exact endpoint. Relative request accounting
+      // is covered separately by the clock's compensated-sum error tests.
+      runtime.request(renderer, duration, true);
       runtime.tick(renderer, 512);
       const clock = await runtime.observe(renderer),
         crust = new Float32Array(await renderer.getArrayBufferAsync(world.crust.attributes[0]));
@@ -275,7 +281,7 @@ export async function checkSurfaceSpeed(
         oldAngularBoundStep: oldStep,
         oldStepCount: Math.ceil(duration / oldStep),
         pass:
-          clock[0] + clock[1] === Math.fround(duration) &&
+          clock[0] + clock[1] === representedTime(duration) &&
           clock[7] === 0 &&
           clock[14] === 0 &&
           inventoryError < 2e-6 &&
@@ -302,7 +308,7 @@ export async function checkSurfaceSpeed(
           failed[0] === clock[0] &&
           failed[1] === clock[1] &&
           failed[10] === clock[10] &&
-          failed[2] + failed[3] >= Math.fround(0.05) &&
+          failed[2] + failed[3] === representedTime(0.05) &&
           failed[15] === clock[15] &&
           after.every((v, i) => v === before[i]) &&
           JSON.stringify(Array.from(failed)) === JSON.stringify(Array.from(idle)),

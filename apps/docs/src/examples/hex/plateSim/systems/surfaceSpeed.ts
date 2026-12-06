@@ -1,4 +1,4 @@
-import { hexCanonical, hexCellsEqual, hexCenter, hexNeighbor } from "@hello-terrain/hex/tsl";
+import { hexCellsEqual } from "@hello-terrain/hex/tsl";
 import {
   Fn,
   If,
@@ -67,14 +67,12 @@ export function createSurfaceSpeed(world: World) {
     (slot) => {
       const at = cell(slot),
         distance = float(0).toVar();
-      If(hexCellsEqual(hexCanonical(at, int(world.level)), at), () => {
-        const center = hexCenter(at, int(world.level)).toVar();
+      If(hexCellsEqual(world.geometry.canonical(at), at), () => {
+        const center = world.geometry.center(at).toVar();
         for (let k = 0; k < 6; k++) {
-          const neighbor = hexNeighbor(at, int(world.level), int(k)).toVar();
+          const neighbor = world.geometry.neighbor(at, int(k)).toVar();
           If(neighbor.z.equal(1), () =>
-            distance.assign(
-              max(distance, hexCenter(neighbor.xy, int(world.level)).sub(center).length()),
-            ),
+            distance.assign(max(distance, world.geometry.center(neighbor.xy).sub(center).length())),
           );
         }
       });
@@ -112,7 +110,7 @@ export function createSurfaceSpeed(world: World) {
         },
       ).ElseIf(owner.greaterThan(0), () => {
         const spin = world.plateSpin(owner).toVar(),
-          center = hexCenter(cell(slot), int(world.level)).toVar(),
+          center = world.geometry.center(cell(slot)).toVar(),
           omega = spin.length().toVar();
         // NaNs must reach the reduction's failure test; min/max are permitted
         // to mask NaNs, so validate spin explicitly before applying the bound.

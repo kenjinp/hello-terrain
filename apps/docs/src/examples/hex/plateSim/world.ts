@@ -1,5 +1,5 @@
 import { hexCellCount } from "@hello-terrain/hex";
-import { hexCanonical, hexCellsEqual, hexNeighbor } from "@hello-terrain/hex/tsl";
+import { hexCellsEqual } from "@hello-terrain/hex/tsl";
 import { Fn, If, instanceIndex, int, ivec2, storage, uint, uniform } from "three/tsl";
 import { StorageBufferAttribute, Vector3 } from "three/webgpu";
 import type { Node } from "three/webgpu";
@@ -18,6 +18,7 @@ import {
   PLATE_SIM_MAX_RATE,
   MANTLE_DENSITY_ANOMALY_KG_M3,
 } from "./constants";
+import { createPlateGeometry } from "./geometry";
 import { DEFAULT_PARAMS } from "./types";
 
 /**
@@ -49,6 +50,7 @@ export function createWorld(
   trackInitialVolcanic = false,
   gpuTime = false,
 ) {
+  const geometry = createPlateGeometry(level);
   const n = 2 ** level;
   const width = 2 * n + 1;
   const slotCount = width * width;
@@ -149,6 +151,7 @@ export function createWorld(
     time = uniform(0);
 
   return {
+    geometry,
     gpuTime,
     level,
     n,
@@ -269,7 +272,7 @@ export function createWorld(
       Fn(() => {
         const slot = uint(instanceIndex).toVar();
         const cell = cellOfSlot(slot).toVar();
-        If(hexCellsEqual(hexCanonical(cell, int(level)), cell), () => {
+        If(hexCellsEqual(geometry.canonical(cell), cell), () => {
           body(slot, cell);
         });
       })().compute(slotCount),
@@ -277,7 +280,7 @@ export function createWorld(
     /** Run `visit` for each of a cell's neighbours (six, or four beside a square cell). */
     forEachNeighbour: (cell: Node, visit: (slot: Node) => void) => {
       for (let k = 0; k < 6; k++) {
-        const neighbour = hexNeighbor(cell, int(level), int(k)).toVar();
+        const neighbour = geometry.neighbor(cell, int(k)).toVar();
         If(neighbour.z.equal(1), () => {
           visit(slotOfCell(neighbour));
         });

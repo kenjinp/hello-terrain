@@ -1,6 +1,5 @@
 import { riftThermalAge } from "../behaviours/riftHeating";
 import { claimContinentalMaterial, materialWord } from "../material";
-import { hexCenter } from "@hello-terrain/hex/tsl";
 import { If, atomicAdd, int, ivec2, max, min, uint, vec4 } from "three/tsl";
 import { plumeAt, ventAt } from "../behaviours/hotspots";
 import { applyErosion } from "../behaviours/exchange";
@@ -28,7 +27,7 @@ import type { World } from "../world";
 export function createAgeCrust(world: World) {
   return world
     .forEachCell((slot, cell) => {
-      const center = hexCenter(cell, int(world.level)).toVar();
+      const center = world.geometry.center(cell).toVar();
       const parcel = readParcel(world, slot);
 
       const around = surveySurroundings(world, parcel);
@@ -46,7 +45,7 @@ export function createAgeCrust(world: World) {
           int(theirSlot.mod(uint(world.width))).sub(world.n),
           int(theirSlot.div(uint(world.width))).sub(world.n),
         );
-        const theirCenter = hexCenter(theirCell, int(world.level)).toVar();
+        const theirCenter = world.geometry.center(theirCell).toVar();
         trench.visit(theirCenter, theirRest, theirCrust, theirTag);
         extension.visit(theirCenter, theirRest, theirCrust, theirTag);
       });

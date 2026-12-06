@@ -1,5 +1,4 @@
 import type { Node } from "three/webgpu";
-import { hexCenter } from "@hello-terrain/hex/tsl";
 import { asin, float, int, ivec2, length, min, uint, vec3 } from "three/tsl";
 import { bareRockElevationKm, SEDIMENT_SOLID_FRACTION } from "../behaviours/rockColumns";
 import { slabFlexure } from "../behaviours/flexure";
@@ -56,9 +55,9 @@ export function createRiverErosion(world: World) {
       ),
     neighbours(slot, visit) {
       const cell = cellOfSlot(slot).toVar(),
-        center = hexCenter(cell, int(world.level)).toVar();
+        center = world.geometry.center(cell).toVar();
       world.forEachNeighbour(cell, (near) => {
-        const position = hexCenter(cellOfSlot(near), int(world.level));
+        const position = world.geometry.center(cellOfSlot(near));
         const distance = asin(min(length(center.sub(position)).mul(0.5), 1)).mul(
           2 * PLANET_RADIUS_KM,
         );
