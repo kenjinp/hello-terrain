@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T22:39:17Z
+updated_at: 2026-12-06T23:05:10Z
 ---
+
 
 
 
@@ -321,3 +322,6 @@ Experimental GPU local tangent equilibrium passes11 groupsL3/8/9, plus4multileve
 
 
 GPU sparse local stiffness cache passes12groupsL3/8/9 and11cachedCGgroups, with original128/138element and pre-cache solvervalues preserved after sharedstrainextraction. L9cachedactionerror<=3.703e-9; finalforceverificationalwaysusesoriginaloperator (<4.852e-10). One128MiB-compatiblematrixbinding125878296B; optionalcache188891240B, fullcachedsolver362847088B. GPUphase5 assembles192boundedbatches before91/88CGiterations, nohostreadbackdecisions. Finalwholeactive428/280ms inclassembly, max3.805ms/tick; standalonewarmassembly37.81ms,max.361ms/batch. PairedpressureCG386/391→211/229ms excludingassembly; variablecontention/coldcompilecostexplicit. Atomic-aliasandTSLbranch-hoist failuresretainedandfixed. Typecheck/lintpass,207frozensourcesmatching. Stillnotlive/complete:strict tinyprobe, rigidmaterialcompatibility,thermal/yield/rupture,73/32/4featuregaps andrenderedL9pacingopen.
+
+
+Local conservative material builders pass6flux/10transportgroupsL3/8/9. Canonical pairededgeflux retains pressure-workadjoint; separateexactrigiddivergence preservesuniformcolumns. GPUpositivityinterval, pairedcolumns, wholepublicationgate/clock; noinventoryrescale. L9longrunfloatmassfailure1.358e-5→8.835e-14 withsame2e-6limit; unequalareaerror1.079e-12. Smoothrotationerrors.0667/.002627/.001414. L9flux58.835MB/transport33.620MB;1024steps983.6msGPU,max2.805ms;8rebuilds64–69ms final, contentionexplicit. Typecheck/lintpass,211matchingfrozensources/26artifacts. Stillisolated:livecontact/thermal/yield/rupture,strictoperatorwitness,73/32/4featuregaps andactualrenderedpacingremainopen.
