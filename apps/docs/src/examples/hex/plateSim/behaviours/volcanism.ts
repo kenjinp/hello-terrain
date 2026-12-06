@@ -10,7 +10,8 @@ import type { Parcel } from "./parcel";
  *   it nears the most that kind of crust can carry.
  * - Unfed, it wears away at the rate its environment allows. Continental
  *   volcanic fields erode; sea-floor callers limit wear to exposed rock,
- *   preserving submerged seamounts after the plume has passed.
+ *   preserving submerged seamounts after the plume has passed. Worn rock
+ *   becomes loose sediment for rivers and marine transport to carry away.
  * - A pile that is growing is warm: that, with the pile, is how the views
  *   tell an active volcano from an old one.
  *
@@ -36,7 +37,9 @@ export function erupt(
       .mul(max(float(1).sub(volcanism.div(tallest)), 0)),
   );
   If(feed.lessThan(0.004), () => {
-    volcanism.assign(max(volcanism.sub(wear.mul(years)), 0));
+    const weathered = min(volcanism, max(wear.mul(years), 0)).toVar();
+    volcanism.subAssign(weathered);
+    parcel.sediment.addAssign(weathered);
   });
   const rise = max(volcanism.sub(before), 0).toVar();
   heat.assign(min(heat.add(rise.mul(6)), max(heat, 0.9)));
