@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T06:42:22Z
+updated_at: 2026-12-06T06:49:58Z
 ---
+
 
 
 
@@ -156,3 +157,6 @@ GPU rigidrotation component passes20hardware checks; directsinlosttinyspin anddr
 
 
 GPU stepcontroller passes8hardware fixtures includingretainedbacklog,newrequests,1/3/9exchanges,riverbarrier,andlargeelapsedtime. 2.5Myrrequest=10moves/ages+40exchanges+2rivers; no parityerrors. Timebalanceerror<=4.66e-10Myr,124Bstate/indirectrecords,<=3bindings. Typecheck/two-filelintpass. Notliveuntilsource-buffer/GPUriver/platebalanceintegration; nofinalperformanceclaim.
+
+
+GPU fixed-policy subtree responses pass6fixtures and sphericalL7/8/9recurrences. L9=11rounds,2.739msGPU,100,860,024Bscratch; scaledresidual6.47e-7. Exactbinaryrescalingimprovesstiffcaseerror. Typechecklintpass. CPUreferencefixed-bedtransport withtemporarysmoothing+exactunsmoothedfinalcheckpasses5analytic+1000randomforests,max40iterations. GPUouterNewton/line-search/materialmarkers/marinebehavior/liveintegration remainopen.

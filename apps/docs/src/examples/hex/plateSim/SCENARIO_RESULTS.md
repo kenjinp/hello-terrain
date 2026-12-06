@@ -1968,3 +1968,65 @@ the GPU river completion gate, move plate balance/topology to GPU, and remove
 both existing host backlog clamps. The fixture's river work is an explicit
 three-batch test gate, not a replacement physical river model. No final pacing
 or throughput improvement is claimed from these scheduling fixtures.
+
+
+## GPU subtree responses and safeguarded transport reference (December 6)
+
+`systems/treeFlowResponses.ts` evaluates fixed-policy subtree response functions
+`q_i = A_i - B_i*h_parent` with branch raking and binary dependency composition.
+It keeps all original-node responses, normalizes homogeneous matrices by exact
+powers of two, and requires GPU completion/error flags. Its final copy leaves
+both buffers complete, including after extra idle dispatches. This is an inner
+numerical component; it does not choose a physical transport policy or update
+live sediment.
+
+Six hardware fixtures pass. The1025-cell capacity chain finishes13rounds; a
+511-node branching case finishes10; subtree integer sums are exact. Relative
+response error is at most4.07e-6 in a deliberately stiff257-node chain with
+coefficient1e6 (absolute response-coefficient error0.002548). Ordinary chain and
+branch errors stay below3.78e-7 relative. That stiff coefficient error is not a
+material error or permission to skip the final nonlinear residual. A singular
+map records an error; one extra idle round preserves every output word. At most
+five storage bindings are used by the independent fixtures.
+
+On the real spherical drainage forest, each local recurrence is independently
+checked against the solved child responses. Same RTX4090/Chrome158 session;
+three warm repetitions after cold compilation. This fixed capacity policy is a
+numerical benchmark, not a complete physical sediment timestep.
+
+| Level | Rounds | Max recurrence error | Scaled residual | GPU ms | CPU submit ms | Completion ms | Scratch bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 7 | 9 | 4e-06 | 4.62e-07 | 10.152 | 0.867 | 17.300 | 6,340,728 |
+| 8 | 10 | 8e-06 | 6.04e-07 | 7.448 | 0.667 | 13.367 | 25,264,248 |
+| 9 | 11 | 1.4e-05 | 6.47e-07 | 2.739 | 0.600 | 9.133 | 100,860,024 |
+
+These three-sample timings are not monotonic in resolution; do not infer general
+scaling from them. The L9 cost is2.739ms GPU/9.133ms queued completion and
+100,860,024bytes before buffer reuse. GPU nonlinear policy selection, line search,
+material/marker application, marine transport and live integration remain open.
+Docs typecheck and focused two-file lint pass.
+
+The task-only CPU reference now tests the fixed-bed law
+`q=min(available,max(k*(h-h_parent),0))`, `S=available-q`, and the continuous Airy
+loading law. A semismooth Newton solve with residual line search alone still
+stalls on one deterministic branching fixture. Temporary smooth min/max terms,
+reduced through0.01/1e-4/1e-6/1e-8 to exactly0, resolve those corners. No smoothed
+state is accepted as final: the last stage checks the original unsmoothed law,
+nonnegative sediment/flows, and inventory. The five analytical cases and all1000
+random31-node forests (seed1827) pass, with at most40iterations including smoothing
+stages. The high bare sill retains all2km of basin sediment until filled.
+This is CPU reference evidence only, not a permitted final execution path or
+proof of GPU nonlinear convergence.
+
+Reproduction: committed`checkTreeFlowResponses(renderer)`; task bundle
+`gpu-tree-responses-binary-scale`, method`runTreeResponsesCheck`. The spherical
+bundle`gpu-response-benchmark` calls`runGpuResponseBenchmark` at7/8/9. CPU reference:
+`python3 transport-smooth-newton-probe.py` under the task proof directory.
+Raw evidence and SHA256:
+
+- `hardware-gpu-tree-responses-binary-scale-level-0.json`: `0f1ea4290c3618ab4fe33c16e335291ee885d7eac729ba7203e280d61627b54a`.
+- `hardware-gpu-response-benchmark-level-7.json`: `ab68f2fff5e30cc4380188b44e4a4a19bce681589ca001eaa853967353a403f2`.
+- `hardware-gpu-response-benchmark-level-8.json`: `ebbecdf5f8d2b3ee87f904d12350aa8f0278a41cdc36e4897358deb9605438e2`.
+- `hardware-gpu-response-benchmark-level-9.json`: `689bce199bd16dcdd567a128b3445bf9ebd320826cc19c24aa57efc0ca706117`.
+- `transport-smooth-newton-probe.py`: `5d7b1af0496097657316cc2859df32ad8e0c7958bca133b99634b323b3df42cf`.
+- `transport-smooth-newton-probe.json`: `1192c8dd7cc3dcdc05a3435c1d15844ce7f283097aefbe0d516a112f182db8f9`.
