@@ -1,6 +1,6 @@
-import { If, max } from "three/tsl";
+import { If, atomicAdd, dot, floor, fract, max, sin, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { SEA_LEVEL_CRUST } from "../constants";
+import { COUNTER_SEA_FIXED, RIVER_SCALE, SEA_LEVEL_CRUST } from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
@@ -52,5 +52,28 @@ export function shapeSeaFloor(
     continental.assign(surfaced.add(SEA_LEVEL_CRUST));
     sediment.assign(0);
     volcanism.assign(0);
+  });
+
+  // Keeping the books straight. Crust is carried by taking, for each cell,
+  // the nearest parcel that has arrived, and that does not keep amounts
+  // exactly: here a parcel lands in two cells, there in none. Both are
+  // counted, and when the sea floor comes out with more sediment than it
+  // had, the surplus is taken back off all of it, a little from every
+  // cell (`plates/arcs.ts` sets how much).
+  const fix = world.uniforms.seaFix;
+  If(fix.greaterThan(0).and(sediment.greaterThan(fix.add(2 / RIVER_SCALE))), () => {
+    const chance = fract(
+      sin(dot(parcel.position, vec3(12.989, 78.233, 37.719)).add(parcel.age.mul(7.1))).mul(
+        43758.5453,
+      ),
+    );
+    const taken = floor(fix.mul(RIVER_SCALE).add(chance)).toVar();
+    If(taken.greaterThan(0), () => {
+      sediment.subAssign(taken.div(RIVER_SCALE));
+      atomicAdd(
+        world.counters.node.element(world.counterRow(parcel.plate).add(uint(COUNTER_SEA_FIXED))),
+        uint(taken),
+      );
+    });
   });
 }

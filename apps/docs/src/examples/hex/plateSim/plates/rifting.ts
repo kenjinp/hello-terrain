@@ -27,6 +27,14 @@ const SMALLEST_HALF = 0.25;
 const TRIM = 0.04;
 const PROPER_SPLIT = 0.3;
 
+/** Sea floor this old, on average over a plate, is as heavy as it gets; at half this it still floats. */
+const HEAVY_AT_MYR = 200;
+/** A plate that is all heavy sea floor gives way in about this long. */
+const FOUNDERS_IN_MYR = 150;
+/** How near a plate's sea floor is to sinking under its own weight, 0..1. */
+const heaviness = (plate: Plate) =>
+  Math.min(Math.max(((plate.seaAge ?? 0) / HEAVY_AT_MYR - 0.5) * 2, 0), 1);
+
 const normalised = (v: number[]): Vec3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
@@ -57,14 +65,20 @@ const turned = (q: number[], v: Vec3): Vec3 => {
  *   the net pull that actually moves the plate.
  * - Sheer size. A plate covering a quarter of the planet strains under its
  *   own extent in about 500 million years.
+ * - Old sea floor. Floor cools and thickens as it ages until it is denser
+ *   than the mantle under it, and is held up only by its own strength. A
+ *   plate that is all sea floor 200 million years old is ready to give in
+ *   about 150 million years; younger floor, or less of it, in proportion
+ *   longer, and floor younger than 100 million years not at all.
  */
 export function buildStrain(world: World, census: Census, years: number) {
   const cellArea = (world.cellKm * world.cellKm) / 1e6;
   for (const { plate, area, continent, trench, pull } of census.counts) {
+    const heavy = heaviness(plate) * (1 - continent / Math.max(area, 1));
     const insulation = (continent * cellArea) / (PLANET_AREA * 0.1) / 250;
     const stretch = Math.max(trench - Math.hypot(...pull), 0) / 10 / 200;
     const extent = (area * cellArea) / (PLANET_AREA * 0.25) / 500;
-    plate.strain += (insulation + stretch + extent) * years;
+    plate.strain += (insulation + stretch + extent + heavy / FOUNDERS_IN_MYR) * years;
   }
 }
 
@@ -72,6 +86,12 @@ export function buildStrain(world: World, census: Census, years: number) {
  * Rifting: the most strained plate, once its strain reaches 1, splits in
  * two, and the mantle wells up along the tear and carries the halves apart
  * so that an ocean opens between them.
+ *
+ * Foundering: a plate of old, heavy sea floor breaks the other way. The
+ * break does not open; one side starts to sink under the other, and the
+ * halves close on it. That is how a new trench starts, in the middle of an
+ * old ocean, and how the oldest floor is taken back into the mantle. The
+ * cut is then never taken through a continent.
  *
  * Where to cut is chosen by looking at the plate's crust, which is added
  * up on the GPU (`systems/surveyPlate.ts`). Of a couple of dozen planes
@@ -133,6 +153,7 @@ export async function riftStrainedPlate(
 
   // Of the planes surveyed, keep the best.
   let best: { normal: Vec3; score: number; anchors: [Vec3, Vec3] } | null = null;
+  const founders = heaviness(parentNow) > 0.5;
   for (const { normal, far, farContinent, anchors } of survey.cuts) {
     const balance = Math.min(far, survey.cells - far) / survey.cells;
     if (balance < SMALLEST_HALF) continue;
@@ -140,7 +161,7 @@ export async function riftStrainedPlate(
       survey.continentCells > survey.cells * 0.01
         ? Math.min(farContinent, survey.continentCells - farContinent) / survey.continentCells
         : 0;
-    if (share > TRIM && share < PROPER_SPLIT) continue;
+    if (share > TRIM && (founders || share < PROPER_SPLIT)) continue;
     let draw = 0;
     for (const at of plumes) {
       const off = Math.abs(at[0] * normal[0] + at[1] * normal[1] + at[2] * normal[2]);
@@ -156,7 +177,9 @@ export async function riftStrainedPlate(
   const parent = plates[largest];
   const middleNow = turned(parent.rotation, middle);
   const normalNow = turned(parent.rotation, best.normal);
-  const opening = cross(middleNow, normalNow);
+  // (Or, where old floor founders, sinks along it and draws them together.)
+  const outward = cross(middleNow, normalNow);
+  const opening: Vec3 = founders ? [-outward[0], -outward[1], -outward[2]] : outward;
   const flowFor = (
     sign: number,
   ): Pick<Plate, "spin" | "load" | "flow" | "flowTarget" | "strain"> => {

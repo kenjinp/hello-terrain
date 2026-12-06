@@ -16,6 +16,7 @@ import {
   COUNTER_RIVER_LAID,
   COUNTER_RIVER_LOAD,
   COUNTER_SEA_AGE,
+  COUNTER_SEA_FIXED,
   RIVER_SCALE,
   SEA_AGE_UNIT,
   CRUST_COUNT_SCALE,
@@ -74,6 +75,10 @@ export type Census = {
   seaSedimentLost: number;
   arcLaid: number;
   arcSites: number;
+  /** Sea-floor sediment taken back off to keep the books straight, per step. */
+  seaFixed: number;
+  /** Cells of sea floor. */
+  seaCells: number;
 };
 
 /**
@@ -98,6 +103,8 @@ export function takeCensus(
   let seaSedimentLost = 0;
   let arcLaid = 0;
   let arcSites = 0;
+  let seaFixed = 0;
+  let seaCells = 0;
   for (let index = 0; index < PLATE_SIM_MAX_PLATES; index++) {
     // Totals wrap at 2^32; the change since last time survives that, and
     // read as a signed number it is right for forces too.
@@ -153,6 +160,8 @@ export function takeCensus(
     coast += count(COUNTER_COAST);
     arcLaid += count(COUNTER_ARC_LAID) / RIVER_SCALE;
     arcSites += count(COUNTER_ARC_SITES);
+    seaFixed += count(COUNTER_SEA_FIXED) / RIVER_SCALE;
+    seaCells += Math.max(area - continent, 0);
     seaSedimentLost +=
       signedDrop(COUNTER_SEA_SEDIMENT_SETTLED, COUNTER_SEA_SEDIMENT_MOVED) / SEA_SEDIMENT_SCALE;
     const plate = plates[index];
@@ -189,5 +198,7 @@ export function takeCensus(
     seaSedimentLost,
     arcLaid,
     arcSites,
+    seaFixed,
+    seaCells,
   };
 }

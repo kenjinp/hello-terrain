@@ -170,6 +170,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       riverDrop: uniform(0),
       /** New crust given each step to a cell of volcanic arc (`plates/arcs.ts`). */
       arcDrop: uniform(0),
+      seaFix: uniform(0),
       shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.slopeWidthKm)),
       landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
       view: uniform(0, "int"),
