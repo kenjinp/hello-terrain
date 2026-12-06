@@ -6,7 +6,7 @@ History of every round, with what was tried and dropped, is in `claude/level9-lo
 
 ## 1. Where things stand
 
-**Level 8 feature tests: 20 or 21 checks fail** (plate speed flips), 110 pass (kenbox GPU, whole suite in one run).
+**Level 8 feature tests: 21 checks fail** (plate speed passes at 2.3 since C; highest ground on the young planet misses by 100 m), 110 pass (kenbox GPU, whole suite in one run).
 
 **Level 9 audit at 2,000 Myr**, seeds 4 and 11 (seed 23 was run before the depth curve and passed the same checks):
 
@@ -69,11 +69,16 @@ Order is by checks fixed per unit of risk. Every item is judged on its level 8 t
 - `systems/mantle.ts`: heat on a level 5 grid fixed in space. Continents warm it, slabs and young floor cool it, it stirs sideways. Drawn as the `mantle` view; the audit photographs it.
 - **What it shows** (level 8, seed 4, 1,500 Myr): one broad warm region under the continents once they have gathered, the rest near even, and only faint cold rings at trenches. So it does organise, but as one upwelling under the supercontinent; the downwellings are weak because trenches are few and narrow against a 350 km cell. Enough to try C: flow from the warm region outward is what would break a supercontinent.
 
-### C. Plates ride the mantle
-- **What:** each plate's drive is the flow added up under it, replacing the random drift in `plates/mantle.ts`. Keep the old drive behind a setting until the audit matches.
-- **Should replace:** slab pull as a counted force, strain under big continents, foundering by plate-average age, dice-placed hotspots.
-- **Expected:** continents gathering and breaking up; trenches where floor is old. Plate speed is about even odds without item D.
-- **Watch:** every test moves. Budget three or four rounds at level 9.
+### C. Plates ride the mantle: done for the drift; slab pull and the rest not yet replaced
+- **What is in:** `systems/mantle.ts` keeps a push beside the heat (the heat around a place out to 4,000 km), the flow runs down its slope, and the GPU adds up the turn that flow gives each plate. `plates/mantle.ts` makes that the plate's drift. The `mantleDrive` setting (slider "mantle drive") at 0 gives the old random drift back.
+- **Level 9, 2,000 Myr, seeds 4 and 11:** every check passes but oldest sea floor. Land 28 / 26% (was 32 / 31 with the random drift), shallow sea 7.6 / 9.2%, plates 11 to 19. Continents do gather and break up: on seed 11 the biggest landmass goes 24, 34, 28, 41% of the planet (two continents in all at 1,000 Myr), then 18, 27, 14, 19%.
+- **Level 8 feature tests:** 21 fail. Median plate speed passes at 2.3 cm a year; highest ground on the young planet now misses by 100 m (4,900, wants 5,000), since plates start slower while the mantle is still even.
+- **What was learnt, in the order it was learnt.**
+  1. Flow down the slope of the heat itself is far too local: drift came out at 0.5 to 1 cm a year, and a plate with a continent in its middle feels nothing. Hence the push.
+  2. With every continent warming its mantle from the start, the drive only scatters them: 12 to 20 small continents, land down to 24%. Slabs were counted by area against a 350 km cell, so they hardly cooled anything, and less still on a finer grid. They are now counted by trench length, and the mantle starts even, so only a continent that sits still for 100 Myr builds an upwelling.
+  3. **Plate speed is not held down by the drive.** With drift at 3 to 5 cm a year the median plate still moves at 1 to 2. Printing each plate's forces showed why: nearly every plate has tens to hundreds of cells of continent pressed on a neighbour's, and `GRIP_GAIN = 1500` makes any such join over about 30 km long a lock (stiffness 50 to 250 against the mantle's 1). Locked plates move as a cluster at the mean of drives that point at each other. With `GRIP_GAIN` at 30 or 150 the median reaches 2.0 but joins slide, so nothing welds (0 merges), plates climb past 22, and land above 3 km reaches 4.5%. So the lever for speed is collisions finishing sooner (welding on a looser test than 0.4 cm a year for 60 Myr), not the grip and not the drive.
+- **Not replaced yet:** slab pull as a counted force, strain under big continents, foundering by plate-average age, dice-placed hotspots. The old random turn of `flowTarget` still runs and is used only when `mantleDrive` is under 1.
+- **Watch:** drift reaches 8 to 9 cm a year under some plates, near top speed. Median land height falls all run (107 to 129 m at 2,000 Myr).
 
 ### D. Collided plates become one: done, but it did not fix plate speed
 - `plates/welding.ts`, `systems/mergePlate.ts`: a pair of plates with over 600 km of continent-on-continent join that has moved under 0.4 cm a year for 60 Myr becomes one. About 35 welds in 2,000 Myr at level 9, with rifting keeping pace: 12 to 20 plates throughout.

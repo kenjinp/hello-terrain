@@ -332,6 +332,7 @@ function Planet({
     hotspotRate,
     slabPull,
     collisionGrip,
+    mantleDrive,
   } = params;
   useEffect(() => {
     sim.setParams({
@@ -344,6 +345,7 @@ function Planet({
       hotspotRate,
       slabPull,
       collisionGrip,
+      mantleDrive,
     });
   }, [
     sim,
@@ -356,6 +358,7 @@ function Planet({
     hotspotRate,
     slabPull,
     collisionGrip,
+    mantleDrive,
   ]);
 
   // The tile under the pointer. The tooltip is found on the page and written
@@ -550,6 +553,13 @@ export default function PlateTectonicsScene() {
           step: 0.05,
           label: "collision grip",
         },
+        mantleDrive: {
+          value: DEFAULT_PARAMS.mantleDrive,
+          min: 0,
+          max: 1,
+          step: 0.05,
+          label: "mantle drive",
+        },
       }),
     },
     { store },
@@ -592,6 +602,7 @@ export default function PlateTectonicsScene() {
             hotspotRate: controls.hotspotRate,
             slabPull: controls.slabPull,
             collisionGrip: controls.collisionGrip,
+            mantleDrive: controls.mantleDrive,
           }}
           map={map}
           onReport={setReport}

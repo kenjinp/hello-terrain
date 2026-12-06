@@ -22,7 +22,7 @@ Plate tectonics as a process you can watch. Every frame the plates turn a little
 
 - over a **hotspot**, volcanoes build and are carried away as a chain of islands.
 
-The default *crust* view shows bare rock. New crust glows red and darkens as it cools, so spreading ridges are bright seams with dark, old sea floor on either side. The *age* view shows the same thing as a map: bands every 20 million years, running parallel to the ridge that made them.
+The default _crust_ view shows bare rock. New crust glows red and darkens as it cools, so spreading ridges are bright seams with dark, old sea floor on either side. The _age_ view shows the same thing as a map: bands every 20 million years, running parallel to the ridge that made them.
 
 Time is in millions of years. `million years / s` sets how fast it runs, and the **Stop** / **Start** button above the views pauses and resumes it. Views and sliders still work while it is stopped.
 
@@ -32,33 +32,33 @@ Time is in millions of years. `million years / s` sets how fast it runs, and the
 
 ## Views
 
-| View | Shows |
-|---|---|
-| crust | Bare rock; new crust glows red and darkens as it cools |
-| terrain | Land, sea by depth, snow |
-| land | Everything above sea level as land, and all sea one flat blue |
-| volcanism | Volcanic rock on a dimmed planet: violet where it is old, deeper the more there is; orange to yellow-white where it is being added to now; hotspots ringed in cyan |
-| mantle | The heat under the plates, on a coarse grid fixed in space: orange where a continent has blanketed it and it is warm and rising, blue where slabs have cooled it and it is sinking. Banded, so the flow from warm to cold can be read across the bands. Nothing is driven by it yet |
-| plates | One colour per plate |
-| age | Sea floor age in 20-million-year bands |
-| elevation | Height above and below sea level, on the NOAA-style ramp from geomancer |
-| stress | How hard each place is being squeezed |
-| features | What tectonics is doing to each place (below) |
+| View      | Shows                                                                                                                                                                                                                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| crust     | Bare rock; new crust glows red and darkens as it cools                                                                                                                                                                                                                                                      |
+| terrain   | Land, sea by depth, snow                                                                                                                                                                                                                                                                                    |
+| land      | Everything above sea level as land, and all sea one flat blue                                                                                                                                                                                                                                               |
+| volcanism | Volcanic rock on a dimmed planet: violet where it is old, deeper the more there is; orange to yellow-white where it is being added to now; hotspots ringed in cyan                                                                                                                                          |
+| mantle    | The heat under the plates, on a coarse grid fixed in space: orange where a continent has blanketed it and it is warm and rising, blue where slabs have cooled it and it is sinking. Banded, so the flow from warm to cold can be read across the bands. Each plate drifts with that flow, added up under it |
+| plates    | One colour per plate                                                                                                                                                                                                                                                                                        |
+| age       | Sea floor age in 20-million-year bands                                                                                                                                                                                                                                                                      |
+| elevation | Height above and below sea level, on the NOAA-style ramp from geomancer                                                                                                                                                                                                                                     |
+| stress    | How hard each place is being squeezed                                                                                                                                                                                                                                                                       |
+| features  | What tectonics is doing to each place (below)                                                                                                                                                                                                                                                               |
 
 ### Hovering a tile
 
 Point at the planet and the tile under the pointer lights up, with a panel beside it. What the panel leads with depends on the view:
 
-| View | Shows first |
-|---|---|
-| crust | Kind of crust, how hot, how old |
-| terrain, land, elevation | Height above or depth below sea level |
-| plates | Plate number and how fast the plate carries this spot |
-| age | Age of the crust |
-| stress | How hard it is squeezed, and by what |
-| features | Its label in the features view, then the squeeze behind it |
-| volcanism | How much volcanic rock is on the tile, whether it is erupting or extinct, and whether it is over a hotspot |
-| mantle | The plate, its speed and the kind of crust |
+| View                     | Shows first                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| crust                    | Kind of crust, how hot, how old                                                                            |
+| terrain, land, elevation | Height above or depth below sea level                                                                      |
+| plates                   | Plate number and how fast the plate carries this spot                                                      |
+| age                      | Age of the crust                                                                                           |
+| stress                   | How hard it is squeezed, and by what                                                                       |
+| features                 | Its label in the features view, then the squeeze behind it                                                 |
+| volcanism                | How much volcanic rock is on the tile, whether it is erupting or extinct, and whether it is over a hotspot |
+| mantle                   | The plate, its speed and the kind of crust                                                                 |
 
 Every panel ends with the tile's grid coordinates and plate. Heights and speeds are given as they would be on an Earth-sized planet.
 
@@ -66,21 +66,21 @@ The state lives on the GPU, so the simulation reads back just the one tile (48 b
 
 ### Features
 
-The *features* view labels each place by what is happening to it. A legend appears under the view buttons.
+The _features_ view labels each place by what is happening to it. A legend appears under the view buttons.
 
-| Colour | Feature | How it is recognised |
-|---|---|---|
-| Red | Spreading ridge | Sea floor less than 6 million years old |
-| Purple | Subduction front | The upper plate's cells that have sea floor going under them right now |
-| Orange | Continental arc | Continent squeezed by sea floor sinking beneath it (an Andes) |
-| Yellow | Island arc | Sea floor squeezed by sea floor sinking beneath it (a Japan or Marianas) |
-| White | Collision belt | Continent squeezed by another continent (a Himalaya) |
-| Cyan | Hotspot | A fixed plume, drawn where it is whatever is above it |
-| Teal | Volcanic islands | Land built on sea floor by a hotspot or an arc |
-| Pink | Active volcano | Volcanic rock piling up right now, away from an arc |
-| Dusty purple | Old volcano | A pile of volcanic rock no longer being added to |
-| Green line | Transform boundary | Two plates side by side whose relative motion is mostly along the boundary, not across it |
-| Grey line | Other plate boundary | Two plates side by side that are barely moving against each other, or closing or parting too slowly or too recently to show as anything above |
+| Colour       | Feature              | How it is recognised                                                                                                                          |
+| ------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red          | Spreading ridge      | Sea floor less than 6 million years old                                                                                                       |
+| Purple       | Subduction front     | The upper plate's cells that have sea floor going under them right now                                                                        |
+| Orange       | Continental arc      | Continent squeezed by sea floor sinking beneath it (an Andes)                                                                                 |
+| Yellow       | Island arc           | Sea floor squeezed by sea floor sinking beneath it (a Japan or Marianas)                                                                      |
+| White        | Collision belt       | Continent squeezed by another continent (a Himalaya)                                                                                          |
+| Cyan         | Hotspot              | A fixed plume, drawn where it is whatever is above it                                                                                         |
+| Teal         | Volcanic islands     | Land built on sea floor by a hotspot or an arc                                                                                                |
+| Pink         | Active volcano       | Volcanic rock piling up right now, away from an arc                                                                                           |
+| Dusty purple | Old volcano          | A pile of volcanic rock no longer being added to                                                                                              |
+| Green line   | Transform boundary   | Two plates side by side whose relative motion is mostly along the boundary, not across it                                                     |
+| Grey line    | Other plate boundary | Two plates side by side that are barely moving against each other, or closing or parting too slowly or too recently to show as anything above |
 
 The arc and collision colours fade with distance from the boundary, following the squeeze. Each parcel records what kind of meeting its squeeze came from, and that label spreads inland with the squeeze.
 
@@ -96,11 +96,11 @@ const now = turn(plateRotation, parcel.restPosition);
 
 A step is one compute pass over all cells. A cell looks at the parcel it holds and the six beside it, turns each one's rest position by its plate's current rotation, and asks which have arrived within reach of its own centre:
 
-| What it finds | What happened | Result |
-|---|---|---|
-| Nothing, with two plates in sight | The plates have parted here | New sea floor: hot, high, age zero |
-| One plate's parcels | Ordinary drift | The nearest one moves in |
-| Parcels of two plates | The plates overlap | The more buoyant stays; the other is subducted |
+| What it finds                     | What happened               | Result                                         |
+| --------------------------------- | --------------------------- | ---------------------------------------------- |
+| Nothing, with two plates in sight | The plates have parted here | New sea floor: hot, high, age zero             |
+| One plate's parcels               | Ordinary drift              | The nearest one moves in                       |
+| Parcels of two plates             | The plates overlap          | The more buoyant stays; the other is subducted |
 
 Neighbours come from `hexNeighbor`, and cell centres from `hexCenter`, so there are no lookup tables: the whole state is two small buffers per cell.
 
@@ -150,13 +150,13 @@ Continental crust is light and always stays on top of sea floor. Between two pla
 
 Where plates overlap, the upper plate is being squeezed. How hard is the speed at which the two plates close, measured across the boundary, and it is strongest when continent meets continent. That number is stored with the parcel, and the ageing pass does two things with it.
 
-**It spreads.** Each step a parcel takes on the squeeze of its neighbours on the same plate, a little weakened. Through continent it carries far, so a collision crumples a wide belt and not just the edge. Through sea floor it carries only a couple of hundred kilometres. Once nothing feeds it, squeeze relaxes in about ten million years. The *stress* view shows it.
+**It spreads.** Each step a parcel takes on the squeeze of its neighbours on the same plate, a little weakened. Through continent it carries far, so a collision crumples a wide belt and not just the edge. Through sea floor it carries only a couple of hundred kilometres. Once nothing feeds it, squeeze relaxes in about ten million years. The _stress_ view shows it.
 
 **It lifts.** What the squeeze builds depends on what it is acting on:
 
-| Squeezed crust | Result |
-|---|---|
-| Continent | Mountains, rising more slowly as they near their limit |
+| Squeezed crust                  | Result                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| Continent                       | Mountains, rising more slowly as they near their limit                 |
 | Sea floor above a sinking plate | Volcanoes. Where they clear the sea they become islands: an island arc |
 
 Continents start low and nearly flat, so every range on the map is one the plates built.
@@ -179,17 +179,18 @@ Each cell keeps count of the volcanic rock piled on it, and its elevation follow
 
 The `geology` folder changes these while the simulation runs:
 
-| Slider | What it changes |
-|---|---|
-| mountain building | How fast squeezed continent rises |
-| crumple depth (km) | How far inland the squeeze reaches before fading by about two thirds |
-| island arcs | How fast volcanoes build above a sinking plate |
-| erosion | How fast uplands wear down and how fast the sediment moves on; also how fast unfed volcanic rock wears away |
-| shelf width (km) | The width over which a shelf would fall to the deep sea at the slope sediment rests at under water |
-| hotspots | How many are active, 0 to 12 |
-| slab pull | How hard sinking sea floor pulls its plate along; 0 leaves plates drifting with the mantle |
-| collision grip | How hard colliding continents resist each other, both the push-back of their mountains and the stiffness of the join; low values let collisions run on and consume more land |
-| hotspot strength | How fast a hotspot builds |
+| Slider             | What it changes                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| mountain building  | How fast squeezed continent rises                                                                                                                                              |
+| crumple depth (km) | How far inland the squeeze reaches before fading by about two thirds                                                                                                           |
+| island arcs        | How fast volcanoes build above a sinking plate                                                                                                                                 |
+| erosion            | How fast uplands wear down and how fast the sediment moves on; also how fast unfed volcanic rock wears away                                                                    |
+| shelf width (km)   | The width over which a shelf would fall to the deep sea at the slope sediment rests at under water                                                                             |
+| hotspots           | How many are active, 0 to 12                                                                                                                                                   |
+| slab pull          | How hard sinking sea floor pulls its plate along; 0 leaves plates drifting with the mantle                                                                                     |
+| collision grip     | How hard colliding continents resist each other, both the push-back of their mountains and the stiffness of the join; low values let collisions run on and consume more land   |
+| mantle drive       | How much of a plate's drift comes from the flow of the mantle, read off its heat; at 0 the flow under each plate turns at random instead, as it did before the mantle was kept |
+| hotspot strength   | How fast a hotspot builds                                                                                                                                                      |
 
 ### Ageing
 
@@ -199,7 +200,7 @@ A second pass ages every parcel. Sea floor cools and sinks towards its old-age d
 
 Plates are few, so they live on the CPU: a rotation and a spin each, uploaded every step. A plate's spin is not chosen; it is whatever balances the forces on the plate. Plates have no momentum to speak of (the mantle is so stiff that a plate stops the moment the push does), so nothing coasts or bounces. As the GPU moves the crust it adds up the forces on each plate, and a few times a second the simulation reads those totals back and sets each spin:
 
-- **Mantle drag.** The mantle holds every cell of a plate to its own flow, continents three times as hard as sea floor. Left alone, a plate drifts with the flow beneath it at 25% to 60% of top speed. Every 25 to 75 million years the flow under one plate shifts to a new heading over 20 million years or so.
+- **Mantle drag.** The mantle holds every cell of a plate to its own flow, continents three times as hard as sea floor. Left alone, a plate drifts with the flow beneath it. The flow comes from the mantle's heat (the `mantle` view): it runs towards the cold mantle where slabs sink, and away from the warm mantle under a continent that has sat still long enough to blanket it. Mantle is stiff, so a warm or cold place pushes on everything within about 4,000 km, and the flow runs down the slope of that push. The GPU adds up, for each plate, the turn the flow under each of its cells would give it, and the plate takes up that drift over 20 million years or so. A plate lying across the edge of an upwelling is carried off it; a plate sitting square on top of one feels flow outward on every side, which cancels, and is stretched instead (see rifting below).
 - **Slab pull.** Sea floor sinking at a trench pulls the rest of its plate after it, harder the more trench there is and the older the floor. This is what makes a plate fast; a plate whose trenches close slows back to a drift.
 - **Collision.** Continent cannot sink, so the crust carried into a collision piles up there as mountains, and the mountains push back: high ground bears outward with a force that goes as its height squared. The plates keep closing, and the belt keeps rising, until that push matches what is driving them. The join is also stiff against sliding.
 
@@ -229,20 +230,20 @@ The opposite of rifting is **welding**. A collision ends: the belt rises until i
 
 The simulation lives in `apps/docs/src/examples/hex/plateSim/`. Shared state sits in one place, and each rule is a function of it in its own file:
 
-| Where | What |
-|---|---|
-| `world.ts` | The shared state: the grid, the GPU buffers, the uniforms |
-| `crust.ts` | The crust column: what a parcel is made of, how it is packed, and how height and kind follow from it |
-| `measure.ts` | The planet in numbers (volumes of crust and sediment, land area, heights, plate speeds), for checking a change |
-| `systems/` | The compute passes. A step is `moveCrust` then `ageCrust`; `faults`, `grade` and `mantle` keep what those read up to date; `splitPlate`, `mergePlate`, `capturePieces` and `surveyPlate` run when the plates reorganise |
-| `behaviours/` | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `surroundings`, `hotspots`, `volcanism`, `relief`, `mountains`, `seaFloor` |
-| `plates/` | What the plates do, on the CPU: `motion`, `census`, `ledger`, `forces`, `mantle`, `rifting`, `welding`, `buoyancy`, and the `rivers` and `arcs` accounts |
-| `views/` | Turning the state into colours: one function per view |
-| `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back |
-| `initialState.ts` | Laying out a new planet, or a scenario set up by hand |
-| `snapshot.ts` | The whole state read back once, to look columns of crust up in on the CPU |
-| `scenarios/` | The [feature tests](/docs/examples/tectonic-feature-tests): each tectonic feature set up alone and held against Earth |
-| `index.ts` | Wiring only |
+| Where                            | What                                                                                                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `world.ts`                       | The shared state: the grid, the GPU buffers, the uniforms                                                                                                                                                               |
+| `crust.ts`                       | The crust column: what a parcel is made of, how it is packed, and how height and kind follow from it                                                                                                                    |
+| `measure.ts`                     | The planet in numbers (volumes of crust and sediment, land area, heights, plate speeds), for checking a change                                                                                                          |
+| `systems/`                       | The compute passes. A step is `moveCrust` then `ageCrust`; `faults`, `grade` and `mantle` keep what those read up to date; `splitPlate`, `mergePlate`, `capturePieces` and `surveyPlate` run when the plates reorganise |
+| `behaviours/`                    | The rules the two step passes are assembled from: `arrivals`, `subduction`, `docking`, `spreading`; `squeeze`, `surroundings`, `hotspots`, `volcanism`, `relief`, `mountains`, `seaFloor`                               |
+| `plates/`                        | What the plates do, on the CPU: `motion`, `census`, `ledger`, `forces`, `mantle`, `rifting`, `welding`, `buoyancy`, and the `rivers` and `arcs` accounts                                                                |
+| `views/`                         | Turning the state into colours: one function per view                                                                                                                                                                   |
+| `inspect.ts`, `systems/probe.ts` | Picking the tile under the pointer and reading it back                                                                                                                                                                  |
+| `initialState.ts`                | Laying out a new planet, or a scenario set up by hand                                                                                                                                                                   |
+| `snapshot.ts`                    | The whole state read back once, to look columns of crust up in on the CPU                                                                                                                                               |
+| `scenarios/`                     | The [feature tests](/docs/examples/tectonic-feature-tests): each tectonic feature set up alone and held against Earth                                                                                                   |
+| `index.ts`                       | Wiring only                                                                                                                                                                                                             |
 
 The behaviours are separate files but not separate passes. Each is a function that adds its part to a pass while the shader is being built, so a step is still two passes over the grid however many rules there are.
 
@@ -254,11 +255,11 @@ The [tectonic feature tests](/docs/examples/tectonic-feature-tests) are built fr
 
 ## What this is not
 
-- **A force balance, not a mantle model.** Plates are rigid. Slab pull, collision grip and mantle drag are measured from the crust, but the flow of the mantle under each plate is still made up, and there is no ridge push: the mantle's flow stands in for it.
+- **A force balance, not a mantle model.** Plates are rigid. Slab pull, collision grip and mantle drag are measured from the crust. The mantle is one layer of heat set by the lid above it, with a flow read off that heat; it is not a convecting fluid, and it has no plumes or sinking slabs of its own. There is no ridge push: the mantle's flow stands in for it.
 - **Rock is not conserved exactly.** Nothing balances what volcanic arcs add against what trenches take. In the latest test runs to 400 million years the planet's crust and sediment together ended 4% down at level 7 and 10% up at level 9, with land going from 30% of the surface to 26% and 32%.
 - **Shelves are thin.** They are now built only by sediment that has actually arrived, and in test runs that is not much: a rifted margin does not yet start out as stretched, sunken continental crust, which is what most real shelves are.
 - **Plates multiply.** A rift adds a plate, and a plate is only retired once it has been swallowed whole. The same run went from 9 plates to 17.
 - **The rates are guesses.** Uplift, erosion and hotspot strengths were chosen by eye on small test planets; that is what the sliders are for.
 - **Hotspots do not drift.** They surge and rest, but stay where they are and never die.
-- **No climate.** The *terrain* view colours land by height and latitude only.
+- **No climate.** The _terrain_ view colours land by height and latitude only.
 - **A map, not ground.** For terrain built from this simulation that you can fly down to and walk on, see [Tectonic Earth](/examples/tectonic-earth).

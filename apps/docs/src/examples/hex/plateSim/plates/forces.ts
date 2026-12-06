@@ -12,7 +12,7 @@ import type { Census } from "./census";
 const SHORTEST_CONTACT = 0.5;
 
 /** The sliders that scale the forces; 1 is the tuned strength. */
-export type ForceTuning = { slabPull: number; collisionGrip: number };
+export type ForceTuning = { slabPull: number; collisionGrip: number; mantleDrive: number };
 
 /**
  * Forces: a plate's speed is whatever balances the forces on it.

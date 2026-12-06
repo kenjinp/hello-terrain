@@ -4,6 +4,7 @@ import { rankPlates } from "./buoyancy";
 import type { WebGPURenderer } from "three/webgpu";
 import type { Clock, Dice, Plate } from "../types";
 import type { CapturePieces } from "../systems/capturePieces";
+import type { Mantle } from "../systems/mantle";
 import type { MergePlate } from "../systems/mergePlate";
 import type { SurveyPlate } from "../systems/surveyPlate";
 import type { World } from "../world";
@@ -35,6 +36,7 @@ export async function reorganisePlates(
   mergePass: MergePlate,
   surveyor: SurveyPlate,
   pieces: CapturePieces,
+  mantle: Mantle,
   plates: Plate[],
   clock: Clock,
   dice: Dice,
@@ -43,6 +45,7 @@ export async function reorganisePlates(
   const stepped = clock.steps - clock.stepsAtLastRead;
   if (stepped <= 0) return;
   const totals = new Uint32Array(await renderer.getArrayBufferAsync(world.counters.attribute));
+  const under = clock.dynamics.mantle ? await mantle.flowUnderPlates(renderer) : [];
   clock.stepsAtLastRead = clock.steps;
   const years = Math.max(clock.time - clock.lastBalance, 0);
   clock.lastBalance = clock.time;
@@ -50,7 +53,7 @@ export async function reorganisePlates(
   const census = takeCensus(totals, plates, clock, stepped);
   clock.landShare = census.landCells / world.cellCount;
   // A scenario can switch any of the plates' own behaviours off (see `Dynamics`).
-  if (clock.dynamics.mantle) stirMantle(plates, clock, dice, years);
+  if (clock.dynamics.mantle) stirMantle(plates, under, tuning.mantleDrive, clock, dice, years);
   settleLedger(census, clock, stepped);
   settleRivers(world, census, clock, stepped);
   settleArcs(world, census, clock, stepped, years);
