@@ -584,3 +584,34 @@ time expectations also fail on the pre-geometry clock. The movement conservation
 fixture likewise completes exact10Myr/10rivers. These test-contract corrections
 do not alter physical tolerances. See SCENARIO_RESULTS.md for measured costs and
 raw hashes. Actual interactive pacing and physical GPU fracture remain open.
+
+
+## Finite-cell membrane energy (isolated)
+
+`membraneCap` integrates the spherical velocity and strain products above over
+an equal-area cap of solid angleOmega. It supplies geometric Gram products for
+three rigid and five deforming modes; it does not solve their amplitudes. For
+unit cap normaln, P=I-nnᵀ, split trace-free E into s=nᵀEn, t=PEn and
+S=PEP+sP/2. Axisymmetry separates the scalar, tangent and shear products. Only
+tangent rotation u=omega×n couples to t in basal drag.
+
+Let q=Omega/(2pi), a=1-q/2+q²/6 and b=1-3q/2+q²/2. Completing the basal square
+gives `a*(u+b*t/a)²` plus positive normal, shear and tangent terms. The small
+tangent remainder is evaluated as
+`q²*(25-40q+26q²-8q³+q⁴)/(15*a)`, not a subtraction of nearly equal moments.
+All coefficients are exact cap integrals of the chosen velocity basis. They
+contain no material strength, target shape, eigenvalue clamp or damping floor.
+The zero-area input is the analytic point limit;4pi is the whole sphere.
+
+Rates are perMyr. To obtain dissipated power in SI, multiply the basal product
+by `(eta_a/h)*R²*area/secondsPerMyr²` and the membrane product by
+`2*eta_l*H*area/secondsPerMyr²`, with all lengths in metres. Viscosity and sheet
+thickness remain external material parameters. This is an equal-area cell-cap
+approximation, not an exact integration of each distorted polygon.
+
+Independent five-ring/sixteen-azimuth quadrature checks200 modes/caps, including
+point/L3/L8/L9/hemisphere/full-sphere limits. Maximum normalized basal/membrane
+errors are3.90e-7/2.49e-7. The L9 coupled weak basal mode remains6.0632623e-12,
+with2.39e-8relative error; all self energies are nonnegative and repetition is
+bit exact. No live pass/storage changes. Coupled force assembly/solve,
+conservative deformation, localization and physical rupture remain open.

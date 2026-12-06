@@ -4035,3 +4035,39 @@ Physical GPU fracture, feature mismatches and final rendered pacing remain open.
 | `harness-gpu-geometry-fixture-fix.js.map` | `85c6ff76d0c499b64c1b07105af81a2a8a4e2dfd68c92d0072337f08af7079af` |
 | `harness-gpu-geometry-surface-absolute.js.map` | `5c9d264c36bd0eb7bacd601775310d7e1156c562faf325b651f07e094ed171ee` |
 | `harness-gpu-geometry-final-guards.js.map` | `1bad03f33c711eb43cbf82d82b477ed3382131cbd80c678a212cd054d55a0c81` |
+
+
+## Isolated finite-cap membrane energy
+
+The geometric Gram products for rigid rotation plus the five spherical membrane
+modes now integrate over a finite equal-area cap. Completing the coupled
+rotation/deformation square preserves weak positive modes without subtractive
+cancellation or a damping floor. The equations, SI power factors and reduced
+model limits are documented in GPU_SYSTEMS.md.
+
+Independent80-point spherical-cap quadrature checks200 samples at eight cap
+sizes, including point, L3/L8/L9, hemisphere and full sphere. Maximum normalized
+basal/membrane errors are3.8986e-7/2.4863e-7. The analytic full-sphere identity
+and quadrature differ by2.67e-15. All self energies are nonnegative, all sampled
+positive weights stay nonnegative and repeated GPU outputs are bit exact.
+The L9 coupled weak mode is6.0632623054e-12 versus6.0632621607e-12 from
+independent quadrature (relative2.39e-8); the largest weak-mode relative error
+is3.22e-8, below the2e-6 check.
+
+The fixture uses two storage bindings and eight small compute passes. Final
+128-evaluation GPU samples are30.369792/23.672832/19.082240ms; initial samples
+were15.738880/16.722944/14.664704ms. This variation and dispatch-heavy200-sample
+fixture cannot establish level-9 assembly or frame cost. It adds no live pass
+or storage and changes no physical scenario. Coupled force equilibrium,
+deformation transport, localization and rupture remain unimplemented.
+
+Reproduce `runMembraneCapCheck` from frozen `gpu-membrane-cap-typed`. An initial
+TypeScript reduction-inference error was fixed with an explicit Node accumulator;
+the GPU expressions are unchanged. Final typecheck and focused lint pass.
+
+| Cap energy evidence | SHA-256 |
+|---|---|
+| `hardware-membrane-cap-level-0.json` | `db4a54eaf60a71e874e3ce26cc678bba4bd6bd2bbfbd402b358696c1f59bc4c7` |
+| `hardware-membrane-cap-final-level-0.json` | `2a5f8255d1fb42a560e6d1efcaee50f8fb45c0d9733286229ca2e8cf7d054a64` |
+| `harness-gpu-membrane-cap.js.map` | `106028973d7983e3bf16e7ccf872df21e479985f3c1eeec1dca4e7a02d69c6c7` |
+| `harness-gpu-membrane-cap-typed.js.map` | `c124d2827ad9324b78b5d6d41139af0191b4f42ada4ac857deccbad8a3517cc5` |
