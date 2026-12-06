@@ -1128,3 +1128,48 @@ No pass, storage or binding is added. L9 mover shader grows from 327,171 to
 336,655 characters; its five material checks retain identical measured values.
 L8 ridge/collision/transform retain every previous check/value. Timing variation
 is recorded in SCENARIO_RESULTS without claiming a speedup.
+
+
+## Closed continental pressure relaxation (isolated integration)
+
+`scenarios/membraneRelaxation` closes the GPU pressure -> eight-mode equilibrium
+-> pose -> conservative material -> changed pressure loop. A wholly continental
+sphere starts with C=40 km plus a 1 km degree-two coefficient; its actual local
+perturbation ranges from -1/3 to +2/3 km. All columns remain above water, where
+the existing homogeneous continental Airy column is self-consistent. This
+avoids presuming an unresolved ocean/continent thermal transition.
+
+The independent small-amplitude continuum rate is
+`lambda=6*C0*(dPi/dC)*pressureScale/(1+11*mu)`, where
+`dPi/dC=g*(rho_m-rho_c)*rho_c/rho_m*C0` with km/TN conversion,
+`pressureScale=10^12*secondsPerMyr/(basalDrag*R²)` and
+`mu=eta_l*H/(basalDrag*R²)`. Here eta_l=10^23 Pa s, H=100 km,
+basalDrag=10^20 Pa s / 200 km, giving lambda=.0096767863 / Myr.
+For the degree-two mode, surface divergence is -3 r.E.r and pressure equilibrium
+sets its rate coefficient to -2 times the pressure coefficient/(1+11*mu).
+The finite-volume material equation then supplies the factor 6*C0.
+
+Every physical interval recomputes pressure from current GPU crust, freezes
+sources through the solve, publishes all eight amplitudes, bounds time on GPU,
+prepares the relative pose and moves the existing columns. Incomplete or failed
+solves cannot advance pose/material. Host work budgets are fixed before each
+trial; readbacks only measure outcomes. The initial observation uses the known
+uploaded data, avoiding reading a GPU buffer before its first allocation.
+
+All four groups pass at L5/L8/L9 over 10 Myr with 2/1/.5 Myr requests. The
+unchanged continuum bounds are .4% amplitude and 4% decay rate, with 2e-6 rock
+inventory error. Measured rate error is <=1.54%, inventory error <=2.73e-9.
+Time self-convergence ratios are 2.043/2.003/2.127. At fixed coarse resolution,
+spatial and temporal errors can cancel, so self-convergence is checked separately
+from continuum agreement. A preliminary .1 km perturbation met continuum bounds
+but its L9 time differences were dominated by numerical error; that failure is
+retained in the raw evidence. No feature threshold changes.
+
+The fixture allocates 2,295,704 / 6,428,056 / 19,015,064 B of optional mechanics,
+edge-list, pressure and gate storage at L5/L8/L9, excluding the existing world.
+Fixed solve budgets are 130/224/512 batches per physical interval, including
+completed no-work submissions. The latest L9 warm whole-interval GPU samples
+are 197.314 and 440.742 ms, largest grouped batches 3.900/7.379 ms, under shared
+GPU variation. These expose scheduling cost, not an interactive improvement.
+No production path changes in this checkpoint; live thermal columns, physical
+localization/rupture, feature mismatches and final rendered pacing remain open.

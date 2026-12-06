@@ -4915,3 +4915,63 @@ rendered pacing remain open.
 | `hardware-membrane-boundary-motion-legacy-level-8.json` | `f51eb2d2ad2930da0cd0a872d080072b929b66524e01bb5162a6817476a5ea78` |
 | `harness-gpu-membrane-boundary-motion.js.map` | `e502b15b3e8835176387df01b80b718b5999ed76aa377786a7e47c52972f5b2c` |
 | `harness-gpu-membrane-boundary-motion-fixed.js.map` | `e3519b95e1c5c7016203ecc51621f4e9163192a534d8f0d142d344f0ce8a0ea9` |
+
+
+## Closed continental pressure/material feedback
+
+Frozen `gpu-membrane-relaxation-signal`, method
+`runMembraneRelaxationCheck(level,label)`, passes all four groups at L5/L8/L9.
+This is a closed GPU integration using the actual force assembly/solve,
+material pose, interval bound and conservative mover. No live scene or legacy
+scenario arithmetic changes. Physical constants and independent degree-two
+decay derivation are in GPU_SYSTEMS. Initial coefficient 1 km on a 40 km column;
+10 Myr duration; requested intervals 2/1/.5 Myr. Every trial completes exactly
+10 Myr, solver phase 5/error 0, positive columns.
+
+| Level | Final coefficient, dt .5 Myr (km) | Largest continuum amplitude error | Largest rate error | Largest rock error | Temporal refinement ratio |
+|---|---:|---:|---:|---:|---:|
+| 5 | 0.907577818 | 0.000923481 | 0.00954767 | 2.72986e-09 | 2.042747 |
+| 8 | 0.907160897 | 0.00138809 | 0.0143545 | 4.0607e-10 | 2.002527 |
+| 9 | 0.907126747 | 0.00148317 | 0.0153384 | 2.15391e-10 | 2.127017 |
+
+L8/L9 final coefficient differs by 3.765e-5 relative. Thresholds remain .004
+amplitude error, .04 rate error and 2e-6 inventory error. Time convergence
+uses successive amplitude differences, requiring their ratio in [1.5,2.5].
+The original assertion that absolute continuum error must shrink monotonically
+at a fixed coarse mesh was incorrect: spatial/time errors can cancel. This
+was corrected before increasing the signal. At .1 km, L5/L8 ratios were
+2.098/2.225 but L9 was .0836; all physical continuum/inventory checks already
+passed. Increasing the perturbation to 1 km gives a measurable time-error
+signal while retaining the same small-amplitude agreement bounds. Both
+preliminary result sets are preserved. Earlier setup failures were a missing
+cell helper (caught by typecheck), zero maximumSlip rejected even with zero
+contacts, and a diagnostic read of a buffer before its first GPU allocation.
+All were fixed without modifying physical components.
+
+The L9 optional fixture storage is 19,015,064 B, maximum eight bindings,
+512 fixed batches per interval. First sampled whole interval: 1181.9 ms CPU
+submission / 1226.9 ms through completion / 215.874 ms GPU. This reused browser
+shader caches and is not a controlled cold compilation measurement. Later
+warm trials: 20.4/23.2 ms CPU, 226.5/461.2 ms completion, 197.314/440.742 ms GPU;
+largest grouped batches 3.900/7.379 ms. L8 warm GPU 65.455/65.654 ms. Excess
+completed-batch submission and shared-device variation are included. These
+are integration timings, not rendered frame statistics or final performance
+acceptance. Typecheck/focused lint pass. The preceding complete legacy L8
+suite is still 73/32/4; no new full suite is claimed for this fixture-only
+checkpoint. Deferred physics and outstanding live integration remain open.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-membrane-relaxation-initialized-level-5.json` | `9ae8ca84a8cddc3d42c3bcbd08deb41fcc27a12e3ac8c814ef09f9657c0c3b07` |
+| `hardware-membrane-relaxation-initialized-level-8.json` | `ebbc824880d70a400f03f18c98d143a2766d55c2a3fbc4e08c763245bda5ee80` |
+| `hardware-membrane-relaxation-initialized-level-9.json` | `cd8975f0d5961347183bbb69534def922b9654037ee6e94fd743063da36c323c` |
+| `hardware-membrane-relaxation-final-level-5.json` | `5cc21824157325fd0d25093c5204d3f8dad150dd1d39c552290ee9470df31d28` |
+| `hardware-membrane-relaxation-final-level-8.json` | `5525fbba5b524f1401ca68814951d18bcff780da97e2038f50a5aaa719f74393` |
+| `hardware-membrane-relaxation-final-level-9.json` | `dc6ca8db4e96aa98c867d260b862290320c82f89565ad648b12e4413156dbf4c` |
+| `hardware-membrane-relaxation-signal-level-5.json` | `6547252dbaaae57030d0b8abecd007163929afaa3335b09849514f8bb17d1fc9` |
+| `hardware-membrane-relaxation-signal-level-8.json` | `cd90e308a5b27570994c8a9a61d8d072ead27f5eded93e4bbe8a4f1bfb9a735f` |
+| `hardware-membrane-relaxation-signal-level-9.json` | `283b0a71fa9a7ad2cc292c06446cb6250da5e1d699340c79d669104c3fc8178a` |
+| `harness-gpu-membrane-relaxation-valid.js.map` | `ceecc3d9c64b853f5607f30eb591ceb04171f02850489211c5b1829ee9ec691d` |
+| `harness-gpu-membrane-relaxation-initialized.js.map` | `e4336d78dc1980e45ebed8f0fa3a21cc58ccda80f1a5626d155c3c32e7d6c236` |
+| `harness-gpu-membrane-relaxation-final.js.map` | `91afc898fce89d6ce2c0a98a47db1d4ccaff6175e0313188e2846495d0409732` |
+| `harness-gpu-membrane-relaxation-signal.js.map` | `689fae351d1201367980586d3cd3f649a775e49c3ce94c673b006b54a953e829` |
