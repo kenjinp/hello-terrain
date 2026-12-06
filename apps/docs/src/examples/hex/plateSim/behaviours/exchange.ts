@@ -1,4 +1,5 @@
 import { max, min } from "three/tsl";
+import type { Node } from "three/webgpu";
 import { SEA_LEVEL_CRUST, USUAL_EROSION } from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
@@ -24,6 +25,18 @@ export function exchangeSubsteps(
   const required = Math.max(1, Math.ceil((6 * years * rate) / 0.9));
   if (!Number.isFinite(required)) throw new Error("Non-finite exchange stability bound");
   return required % 2 === 0 ? required + 1 : required;
+}
+
+/** Same finite-volume stability bound for the authoritative GPU scheduler. */
+export function requiredExchangeCount(world: World, years: Node, maximumCrust: Node) {
+  const high = max(maximumCrust.sub(SEA_LEVEL_CRUST), 0);
+  const erosion = max(world.uniforms.erosionRate, 0).div(USUAL_EROSION);
+  const rate = erosion
+    .mul(world.spreads.sediment)
+    .add(world.spreads.creep)
+    .add(high.mul(high).mul(high).mul(world.spreads.collapse))
+    .mul(world.sharePerSpread);
+  return years.mul(rate).mul(6 / 0.9);
 }
 
 /** Loose sediment wears first; the uncovered bedrock supplies the rest. */

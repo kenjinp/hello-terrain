@@ -38,7 +38,7 @@ export function readParcel(
   world: World,
   slot: Node,
   state: 0 | 1 = 1,
-  years: Node = world.uniforms.years,
+  years: Node = world.years,
 ): Parcel {
   const rest = world.rest.read[state].element(slot).toVar();
   const crust = world.crust.read[state].element(slot).toVar();

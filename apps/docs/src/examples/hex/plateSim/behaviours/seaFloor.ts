@@ -48,7 +48,7 @@ export function shapeSeaFloor(
   // Waves can plane an emerged island to sea level, but cannot remove its
   // submerged pedestal. Extinct seamounts keep their rock as the plate cools
   // and sinks. Limit this step's wear to the rock actually above water.
-  const wear = min(erosionRate.mul(6), max(height, 0).div(max(world.uniforms.years, 1e-9)));
+  const wear = min(erosionRate.mul(6), max(height, 0).div(max(world.years, 1e-9)));
   erupt(world, parcel, feed, SEAMOUNT_HEIGHT, wear);
 
   // Joining a continent rearranges existing rock. Creating a whole new

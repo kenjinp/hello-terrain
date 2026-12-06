@@ -316,10 +316,10 @@ export type PlateSim = {
   dispose: () => void;
 };
 
-/** One rigid plate. Plates are few, so they live on the CPU. */
+/** Initial plate inputs and the remaining CPU force/rift state during migration. */
 export type Plate = {
   active: boolean;
-  /** Rotation from rest positions to where the plate is now (x, y, z, w). */
+  /** Initial/sampled pose; the authoritative evolving rotation lives on GPU. */
   rotation: [number, number, number, number];
   /** Angular velocity, radians per million years. Worked out from the forces on the plate. */
   spin: [number, number, number];

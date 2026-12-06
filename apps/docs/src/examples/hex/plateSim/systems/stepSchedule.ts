@@ -16,6 +16,13 @@ export type StepScheduleInputs = {
   riverDone: Node;
   workgroups: { rotation: number; move: number; exchange: number; age: number };
   initialTime?: number;
+  /** Optional shared source binding; element addresses four writable vec4 rows. */
+  state?: {
+    attribute: StorageBufferAttribute;
+    offset: number;
+    element: (row: Node) => Node;
+    readElement: (row: Node) => Node;
+  };
 };
 
 /** Error-free two-sum followed by renormalization of a float32 high/low pair. */
@@ -53,12 +60,14 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
   initial[0] = initialTime;
   initial[1] = initialTime - initial[0];
   initial[8] = Math.floor(initialTime) + 1;
-  const attribute = new StorageBufferAttribute(initial, 4);
-  const state = storage(attribute, "vec4", 4);
-  const time = () => state.element(0),
-    step = () => state.element(1),
-    counters = () => state.element(2),
-    totals = () => state.element(3);
+  const attribute = inputs.state?.attribute ?? new StorageBufferAttribute(initial, 4);
+  const ownState = inputs.state ? undefined : storage(attribute, "vec4", 4);
+  const element = inputs.state?.element ?? ((row: Node) => ownState!.element(row));
+  const readElement = inputs.state?.readElement ?? element;
+  const time = () => element(uint(0)),
+    step = () => element(uint(1)),
+    counters = () => element(uint(2)),
+    totals = () => element(uint(3));
   const dispatch = () => {
     const attribute = new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1);
     return { attribute, node: storage(attribute, "uint", 3) };
@@ -70,6 +79,14 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     age = dispatch();
   const setDispatch = (target: ReturnType<typeof dispatch>, condition: Node, workgroups: number) =>
     target.node.element(0).assign(select(condition, uint(workgroups), uint(0)));
+  const reset = Fn(() => {
+    for (let row = 0; row < 4; row++)
+      element(uint(row)).assign(vec4(...Array.from(initial.subarray(row * 4, row * 4 + 4))));
+    for (const target of [rotation, move, exchange1to0, exchange0to1, age])
+      target.node.element(0).assign(uint(0));
+  })()
+    .compute(1)
+    .setName("plateSimScheduleReset");
   const request = Fn(() => {
     const old = time().toVar();
     time().zw.assign(addTimePair(old.z, old.w, max(inputs.requestedYears, 0)));
@@ -167,11 +184,12 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     .compute(1)
     .setName("plateSimScheduleFinishRiver");
   return {
-    bytes: 64 + 5 * 12,
+    bytes: (inputs.state ? 0 : 64) + 5 * 12,
     attribute,
-    years: step().x,
-    exchangeYears: step().y,
-    riverActive: step().w.equal(4),
+    offset: inputs.state?.offset ?? 0,
+    years: readElement(uint(1)).x,
+    exchangeYears: readElement(uint(1)).y,
+    riverActive: readElement(uint(1)).w.equal(4),
     dispatch: {
       rotation: rotation.attribute,
       move: move.attribute,
@@ -180,6 +198,17 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
       age: age.attribute,
     },
     request: (renderer: WebGPURenderer) => renderer.compute(request as never),
+    reset: (renderer: WebGPURenderer) => renderer.compute(reset as never),
+    passes: {
+      request,
+      begin,
+      afterMove,
+      prepareFirst,
+      prepareSecond,
+      prepareAge,
+      finish,
+      finishRiver,
+    },
     begin: (renderer: WebGPURenderer) => renderer.compute(begin as never),
     afterMove: (renderer: WebGPURenderer) => renderer.compute(afterMove as never),
     prepareExchange1to0: (renderer: WebGPURenderer) => renderer.compute(prepareFirst as never),
@@ -189,6 +218,7 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
     finishRiver: (renderer: WebGPURenderer) => renderer.compute(finishRiver as never),
     dispose() {
       for (const pass of [
+        reset,
         request,
         begin,
         afterMove,

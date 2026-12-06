@@ -27,7 +27,7 @@ export function erupt(
   wear: Node,
   room: Node = float(1),
 ): Node {
-  const { years } = world.uniforms;
+  const { years } = world;
   const { volcanism, heat } = parcel;
   const before = volcanism.toVar();
   volcanism.addAssign(

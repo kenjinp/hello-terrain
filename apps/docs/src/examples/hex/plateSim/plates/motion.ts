@@ -17,36 +17,22 @@ export function newFlow(
   return { spin: [...flow], load: [0, 0, 0], flow, flowTarget: [...flow], strain: 0 };
 }
 
-/** Turn every plate by `dt` million years of its spin. */
-export function turnPlates(plates: Plate[], dt: number) {
-  for (const plate of plates) {
-    if (!plate.active) continue;
-    const [sx, sy, sz] = plate.spin;
-    const rate = Math.hypot(sx, sy, sz);
-    if (rate < 1e-12) continue;
-    const half = (rate * dt) / 2;
-    const s = Math.sin(half) / rate;
-    const [ax, ay, az, aw] = [sx * s, sy * s, sz * s, Math.cos(half)];
-    const [bx, by, bz, bw] = plate.rotation;
-    // rotation = step * rotation
-    const x = aw * bx + ax * bw + ay * bz - az * by;
-    const y = aw * by - ax * bz + ay * bw + az * bx;
-    const z = aw * bz + ax * by - ay * bx + az * bw;
-    const w = aw * bw - ax * bx - ay * by - az * bz;
-    const norm = Math.hypot(x, y, z, w);
-    plate.rotation = [x / norm, y / norm, z / norm, w / norm];
-  }
-}
-
-/** Send every plate's rotation, spin and load to the GPU. */
-export function uploadPlates(world: World, plates: Plate[]) {
+/**
+ * Upload initial/input state. During the remaining CPU force migration only
+ * spin/load may be uploaded. GPU poses are initialized on reset, or copied to
+ * the single new daughter slot at a legacy CPU rift; other poses stay on GPU.
+ */
+export function uploadPlates(world: World, plates: Plate[], poses?: "all" | number) {
   const { data, attribute } = world.plates;
   for (let p = 0; p < PLATE_SIM_MAX_PLATES; p++) {
     const plate = plates[p];
-    data.set(plate ? plate.rotation : [0, 0, 0, 1], p * 12);
-    data.set(plate?.active ? [...plate.spin, 0] : [0, 0, 0, 0], p * 12 + 4);
+    if (poses === "all" || poses === p) {
+      data.set(plate ? plate.rotation : [0, 0, 0, 1], p * 12);
+      attribute.addUpdateRange(p * 12, 4);
+    }
+    data.set(plate?.active ? [...plate.spin, 1] : [0, 0, 0, 0], p * 12 + 4);
     data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
+    attribute.addUpdateRange(p * 12 + 4, 8);
   }
-  attribute.addUpdateRange(0, data.length);
   attribute.needsUpdate = true;
 }
