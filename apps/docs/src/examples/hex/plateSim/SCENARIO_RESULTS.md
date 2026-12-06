@@ -4351,3 +4351,117 @@ membrane deformation, spatial rupture, or final interactive pacing.
 | `hardware-plate-edge-final-head-level-9.json` | `54299f690431eddcd8980e14a55e4e8bd3f9cb43df94a623d545004425e8d6e9` |
 | `hardware-plate-edge-static-preservation-level-0.json` | `69f8ce498d1148eb37fbbe6f78f9065459091333d0a8b12a5cfbdd51eb3bfc58` |
 | `harness-gpu-plate-edge-measured.js.map` | `40d46b0ef42a811ac629297c489a5e5b349a8d05529470d12ecc088847957269` |
+
+
+## Internal pressure virtual work and whole-sphere gauge checks
+
+Final operator source is frozen in `gpu-membrane-pressure-final`; the final
+fixture adds a fixed-length-source witness in `gpu-membrane-pressure-checked`.
+Hardware is the same Windows Chrome 158 / RTX 4090 nonfallback WebGPU adapter
+and timestamp-query instrumentation recorded above. Commands are
+`runMembranePressureCheck(label,3)`, `(label,48)` and
+`runMembranePressureSphereCheck(level,label)` for levels 7, 8 and 9.
+
+Fifteen small-fixture groups pass at each capacity, over 8,193 potential edges
+and two batches. Independent 16-point great-circle velocity quadrature agrees
+within 9.930e-8 relative error. Matched uniform pressure, reference shifts,
+reversed orientation/owners, leading unused slots, partial/reset/idle behavior,
+invalid pressure, recovery, oversized/failed GPU sources, empty output, signed
+zero and fixed-source dispatch all pass. The 48-slot fixture still occupies
+only three plates. Reference changes and face reversal preserve every output.
+
+Whole-grid checks include every unique edge (196,608 / 786,432 / 3,145,728),
+including folds and square cells. For `P(r)=r.Q.r / cellSolidAngle`, trace-free
+`Q`, the independent continuum identity is
+`int(P*div(phi_E)) = -8*pi*(Q:E)/(5*cellSolidAngle)`.
+Thus total load divided by cell count is `-2*(Q:E)/5`.
+Irregular ownership partitions the loads but does not alter their global sum.
+Four groups at each level pass: matched uniform pressure, smooth degree-two
+work, discrete variable internal pressure with reference shift, and variable
+applied pressure with reference shift and zero total rigid torque. Outputs
+repeat exactly despite unordered list construction.
+
+| Level | Degree-two relative error | Reference-shift error | Batches | Final full composition GPU ms, three samples |
+|---|---:|---:|---:|---|
+| 7 | 7.028796e-5 | 0 | 24 | 8.033280 / 8.026112 / 8.091648 |
+| 8 | 1.760934e-5 | 0 | 96 | 29.894656 / 29.868032 / 29.875200 |
+| 9 | 4.437729e-6 | 0 | 384 | 98.101248 / 71.430144 / 71.005184 |
+
+All rigid-torque integer counters close exactly for internal pressure. Variable
+applied traction has exactly zero summed published torque. The continuum
+errors decrease approximately fourfold per refinement. No tolerance or physical
+feature target changed.
+
+The initial implementation passed its 1,025-edge fixture but failed reference
+invariance on the full grid: 6.934e-6 / 8.290e-5 / 7.773e-3 relative error at
+L7/8/9. Quantizing large reference terms separately lost small deformation loads
+across millions of faces. Compensated pressure differences remove that loss;
+a deterministic shared GPU pressure reference also protects rotational vertex
+potentials with variable applied pressure. Binary-exact shifted test inputs
+separate this operator error from rounding the prescribed pressure itself.
+
+Batch size 1,024 initially required 3,072 L9 steps and 128.486–128.638 ms GPU.
+Increasing it to 8,192 retained identical loads and took 110.361–110.547 ms.
+Workgroup sums reduced that to 71.178–71.204 ms. A geometry-cache experiment
+preserved the outputs but took 78.462–78.695 ms and added 393,216 B plus one
+pass, so it was removed. Grouped count/reference reduction is retained; its
+final L9 setup times are 2.501632 / 1.624064 / 1.624064 ms, versus approximately
+1.83 ms before grouping. The first final sample slowed across all stages; all
+samples are reported rather than treating this run variation as an improvement.
+Two intermediate harness registration/timing errors and shader setup errors
+were corrected. The retained shader failures show the required workgroup atomic
+annotation and typed `uint` element indices; no invalid shader result is counted
+as passing numerical evidence.
+
+Final L9 CPU submission is 3.2 / 3.2 / 2.6 ms and queue completion is
+107.0 / 78.3 / 78.2 ms. Maximum sample batches are 0.658432 / 0.410624 /
+0.181248 ms. The count/init pass remains a separate measured cost. The complete
+transaction includes edge-list construction, initialization and every pressure
+batch; it excludes matrix projection, solving, evolving material and rendering.
+There is no readback-dependent scheduling or physical decision in the builder.
+
+Pressure storage is 420 B for three GPU-sized slots and 6,180 B for 48;
+fixed sources use 12 B less. Workgroup scratch is at most 384 B. Actual-grid
+composition has at most four storage bindings, while the standalone fixture
+uses at most three. The unchanged eight boundary/equilibrium and seven L9
+projection/equilibrium groups pass. Typecheck and focused lint pass.
+
+This operator remains isolated. No live physics or rendered performance result
+changes. Thermal GPE, complete contact/material deformation, spatial rupture,
+the existing 73/32/4 physical outcome and final interactive level-9 pacing remain
+open; this checkpoint is not feature completion.
+
+A final observer witness in `gpu-membrane-pressure-exact` explicitly compares
+both published float words after reference shifts and sums the original signed
+64-bit torque counters modulo 2^64. All four groups pass at L7/8/9, with both
+exact checks true. The operator source is unchanged. Its additional L9 timing
+samples are 71.439360 / 71.004160 / 71.004160 ms GPU, with maximum batches
+0.423936 / 0.181248 / 0.181248 ms and count/setup 1.628160 / 1.628160 /
+1.633280 ms. These repeat samples confirm the typical cost without discarding
+the slower earlier sample.
+
+| Pressure evidence | SHA-256 |
+|---|---|
+| `hardware-membrane-pressure-level-0.json` | `84d9976843a7f2a9fc2132c55d13fd2d885f05f77b36565609d31be74366d6fa` |
+| `hardware-membrane-pressure-sphere-level-7.json` | `76d1f6135a092a0bba9268f41df6d10a26254410ec106880ba95d5de3068dc28` |
+| `hardware-membrane-pressure-sphere-level-8.json` | `0a5fb7c69875693f73ac4d5f64e2d4988ad20b1f695a3561108217b777a35216` |
+| `hardware-membrane-pressure-sphere-level-9.json` | `15257c907361010bd4de5ebe65ce53581cded2e2b81e769fc64ccea2e7d306a8` |
+| `hardware-membrane-pressure-reference-level-9.json` | `f2ca9eba695b94f9c656ebe8663db6171ebfa92ef412b4ea178e1700b102a680` |
+| `hardware-membrane-pressure-batched-level-9.json` | `fb7fb18970b7261a87fbd95a8bfeaba9bd44c4d7f5fbb29cad6421f6e51ca6a7` |
+| `hardware-membrane-pressure-shared-failure-level-0.json` | `bc272bd86426194ad93e677f4117bbcf8b79e1f27dba8f3a7d8d78ce2d5e3188` |
+| `hardware-membrane-pressure-shared-fixed-level-9.json` | `d48f64212e461b930357ba9f22484319a52e8e6fe810e9620ab476d17de04cb1` |
+| `hardware-membrane-pressure-cached-level-9.json` | `d6f90e294d29571b3401a80bbe837fc19f28e8cf67de540067730f62c528c2d3` |
+| `hardware-membrane-pressure-count-failure-level-0.json` | `071dcc21ffd7e20886fb7319706f94cadbc34eedd7d0e5a02a8b81c3aa83f708` |
+| `hardware-membrane-pressure-final-level-7.json` | `f6abd592e017f3a0cc48f1abefab3f36fbd30428f797c8d7ef33cf0c70011c20` |
+| `hardware-membrane-pressure-final-level-8.json` | `0accb4f9b94fc4ef539a9578e7554da95883034bccdaae2d05dd4bec0109640a` |
+| `hardware-membrane-pressure-final-level-9.json` | `43bdd882b157546a3065343d03894a231e35d506353c3a9aa8e174d530511952` |
+| `hardware-membrane-pressure-checked-small-level-0.json` | `7eb99ed042f02c123af864855b337207aaf05f0a4d993378bc9f7abf157ac1cc` |
+| `hardware-membrane-pressure-checked-capacity-level-0.json` | `0b2987356560620323b989f4952dea88c4e458313490e426b7ec4659c5b995fd` |
+| `hardware-membrane-pressure-boundary-preservation-level-0.json` | `73e3267561a8e16b907c395ddfd6b839110a72f0608e499cf197222a2b6d0a73` |
+| `hardware-membrane-pressure-projection-preservation-level-9.json` | `94dcfa74e1b055e5b3ec324912d8efa1d9f91207f19cdf4d9d9779a13083f174` |
+| `harness-gpu-membrane-pressure-final.js.map` | `74aac0a6cf2a19d13c7936df4d94f594fda78a956a0b10f939456f0a2fb28b78` |
+| `harness-gpu-membrane-pressure-checked.js.map` | `e03ce4cd4db676f0be81e3c86ed9d944927647ea9daaa8f8a9a6eca5f0203537` |
+| `hardware-membrane-pressure-exact-level-7.json` | `2fb5af484dba41f5e4f0293795db2d6b663aed669fd3c4dbd6359498f93b643e` |
+| `hardware-membrane-pressure-exact-level-8.json` | `afb77f13217d446a5e52774136e5c75b4aead6b566ff941775a9cddc7e7c9130` |
+| `hardware-membrane-pressure-exact-level-9.json` | `dd45d0b6f7f55d9646d86bd5b83168bbfadd7fccf9f5c7c494bdc7a6f2c70d75` |
+| `harness-gpu-membrane-pressure-exact.js.map` | `e199e13ab3ef723d33e65bacb54afa08ea6d23989c03cf5a833c3d03987fe814` |
