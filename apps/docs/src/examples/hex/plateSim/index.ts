@@ -12,6 +12,7 @@ import { createProbe } from "./systems/probe";
 import { createCapturePieces } from "./systems/capturePieces";
 import { createFaults } from "./systems/faults";
 import { createGrade } from "./systems/grade";
+import { createMantle } from "./systems/mantle";
 import { createSplitPlate } from "./systems/splitPlate";
 import { createSurveyPlate } from "./systems/surveyPlate";
 import { PLUME_DRAW_KM } from "./plates/rifting";
@@ -88,9 +89,10 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const surveyor = createSurveyPlate(world, Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM));
   const pieces = createCapturePieces(world);
   const probe = createProbe(world);
-  const colorNode = createColorNode(world);
-  const mapColorNode = createColorNode(world, "mercator");
-  const windowColorNode = createColorNode(world, "window");
+  const mantle = createMantle(world);
+  const colorNode = createColorNode(world, mantle);
+  const mapColorNode = createColorNode(world, mantle, "mercator");
+  const windowColorNode = createColorNode(world, mantle, "window");
 
   const params: PlateSimParams = { ...DEFAULT_PARAMS };
   const tuning = { slabPull: params.slabPull, collisionGrip: params.collisionGrip };
@@ -152,10 +154,12 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     },
     reset(options) {
       grade.reset();
+      mantle.reset();
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
       grade.reset();
+      mantle.reset();
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
       pulseHotspots(world, params.hotspots, clock.time);
     },
@@ -176,6 +180,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         grade.run(renderer);
         renderer.compute(movePass as never);
         renderer.compute(agePass as never);
+        mantle.advance(renderer, dt);
         clock.time += dt;
         clock.steps++;
       }
@@ -206,6 +211,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       pieces.dispose();
       faults.dispose();
       grade.dispose();
+      mantle.dispose();
       surveyor.dispose();
       probe.dispose();
     },

@@ -43,6 +43,7 @@ export const PLATE_SIM_VIEWS = [
   "features",
   "land",
   "volcanism",
+  "mantle",
 ] as const;
 export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
 
