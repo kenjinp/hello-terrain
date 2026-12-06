@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T06:49:58Z
+updated_at: 2026-12-06T06:54:23Z
 ---
+
 
 
 
@@ -160,3 +161,6 @@ GPU stepcontroller passes8hardware fixtures includingretainedbacklog,newrequests
 
 
 GPU fixed-policy subtree responses pass6fixtures and sphericalL7/8/9recurrences. L9=11rounds,2.739msGPU,100,860,024Bscratch; scaledresidual6.47e-7. Exactbinaryrescalingimprovesstiffcaseerror. Typechecklintpass. CPUreferencefixed-bedtransport withtemporarysmoothing+exactunsmoothedfinalcheckpasses5analytic+1000randomforests,max40iterations. GPUouterNewton/line-search/materialmarkers/marinebehavior/liveintegration remainopen.
+
+
+GPU convergence reduction passes6fixturesthroughL9allocation: sums/maxima,partialworkgroups,repeatdeterminism; maxrelativeerror5.72e-8,65,968Bscratch,2bindings. Typechecklintpass. Ready for GPU nonlinear residual/line-search decisions; live transport remainsopen.

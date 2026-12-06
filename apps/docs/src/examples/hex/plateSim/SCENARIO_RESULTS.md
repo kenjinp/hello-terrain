@@ -2030,3 +2030,27 @@ Raw evidence and SHA256:
 - `hardware-gpu-response-benchmark-level-9.json`: `689bce199bd16dcdd567a128b3445bf9ebd320826cc19c24aa57efc0ca706117`.
 - `transport-smooth-newton-probe.py`: `5d7b1af0496097657316cc2859df32ad8e0c7958bca133b99634b323b3df42cf`.
 - `transport-smooth-newton-probe.json`: `1192c8dd7cc3dcdc05a3435c1d15844ce7f283097aefbe0d516a112f182db8f9`.
+
+
+## GPU convergence diagnostics reduction (December 6)
+
+`systems/reduceDiagnostics.ts` reduces two sum components and two nonnegative
+maximum components entirely on GPU. It uses deterministic pairwise workgroup
+reductions, including all padded invocations in each barrier, followed by smaller
+reduction passes. The output stays in storage for nonlinear convergence and line
+search decisions;`run` performs no readback. It is not yet connected to live
+transport or the final runtime scheduler.
+
+Six independent fixtures at1/63/65/257/65,537/1,050,625entries pass. The last size
+matches the level-9 grid allocation. Maxima and signed sums are exact in these
+fixtures; the largest positive sum differs by0.375 on6,566,397.375, or5.72e-8
+relative. Repeated evaluations are bitwise identical. L9scratch65,968bytes,
+two storage bindings per pass. Docs typecheck and focused lint pass. An initial
+TypeScript return-type and shared-array index annotation were corrected before
+the final typecheck.
+
+Reproduce with`checkDiagnosticReduction(renderer)` or task bundle`gpu-reduction`,
+method`runReductionCheck("hardware-gpu-reduction")`. Raw
+`hardware-gpu-reduction-level-0.json` SHA256:`6fca84cbebc029e9f5a0f8b72e5d4f1358b25f34c231e2b9b3e35885235ca88f`.
+This checks reduction arithmetic and barriers; it does not itself prove nonlinear
+transport convergence or conservation.
