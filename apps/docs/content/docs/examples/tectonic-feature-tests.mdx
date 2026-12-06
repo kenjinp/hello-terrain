@@ -44,6 +44,8 @@ By default a scenario switches off everything the plates do of their own accord:
 
 The checks look at three kinds of thing. *Shape*: how high, how wide, how far from the boundary. *Bookkeeping*: whether crust that should be kept is kept, and whether the right plate went under. *Absence*: that a transform fault raises no mountains, that the far interior of a continent stays low, that a hotspot does not erupt a thousand km from its plume. A few checks are marked *not modelled*, where the simulation keeps nothing that the feature could be measured from.
 
+For island accretion, **old edge** follows the original continent with its prescribed plate motion. Growth and the welded root are measured between the trench and that material edge. Root sampling stops one cell before the old edge, keeping the continent's pre-existing root out of the measurement.
+
 ## Continental margins
 
 Margins get a test of their own because nearly everything about a coast is decided there, and because they are built by several rules at once: thinning of the crust when a continent rifts, rivers carrying sediment to the sea, the sediment's own resting slope, and the sinking of the crust beneath it. The test starts where a rift leaves off, with 150 km of stretched crust and no shelf, and asks for what [Earth's margins](https://en.wikipedia.org/wiki/Continental_shelf) have:

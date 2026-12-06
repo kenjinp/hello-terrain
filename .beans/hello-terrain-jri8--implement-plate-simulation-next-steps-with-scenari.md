@@ -5,8 +5,10 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T01:18:21Z
+updated_at: 2026-12-06T01:49:37Z
 ---
+
+
 
 
 
@@ -84,3 +86,9 @@ Selected the nearer-boundary, channel-width, shared-slab-length, breakup thermal
 
 
 Implementation/evidence checkpoint committed903d08a with6/6docs tests, typecheck and44-file lint passing. Selected conservative volcanic weathering after hotspot/accretion retained every previous pass; added reproducible GPU invariant. Shortening0.3 reachesAndes4010m/root50km but consumption79.3% and area96.4% regress, so default unchanged. Slower spreading/shortening comparison underway. Quartic hotspot6/2/1 still fails height−40m/continuous485km. Unrestricted MP variants rejected for sharp-pile overshoots. Flux-corrected candidate preserves maxima/mass in CPU probes and uniformGPU6; it adds a pass and16.81MB atL9 and remains unselected pending peak/features/cost. Own-origin preservation, spill planet/margin and wave-margin queues continue; final full suites/L8–9 agreement/no-mistakes/directpush still outstanding.
+
+
+Combined ownership checkpoint finishes19/5/1: collision11/0, transform5/2/1, accretion3/3. Drowned-arc experiment improves4/2 but retained21.3% and root5km still fail; root interval appears to measure waterward fringe rather than welded rock, documented without changing checks. Slower collapse4000/shortening0.2 preserves collision11/0 and Andes10/3; consumption83.8/root49/shelf0 fail. FCT Gaussian peak40.90%, nonnegative/mass−2.10e−7; hotspot6/2/1 remains. Extension-disable probe does not fix transform compression; shared sliding flux reduces3000→2690m but remains experimental. Wider physical normal-estimation probe and uncapped magma-supply probe are isolated. Full selected-source19b9a58 level8 checkpoint started as combined-weathering; final delivery remains outstanding.
+
+
+Corrected accretion measurement to use the advected original continental edge, retaining50–400km growth and15km root targets and excluding one old-edge cell. Eight tests/typecheck/focused lint pass. Saved baseline/preB/postB still fail; F growth passes were false and now fail. Buried-arc candidate becomes5/1 (retention21.3% still fails). Dense600km transform-normal probe fixes peak3000→310m,6/1/1 atL7; bounded two-ring estimator queued forL7/L8/collision. Spill planet7 improves6/6, removes13210m sediment spike to4730m but globaltargets still open. All evidence recorded, no completion/publication.

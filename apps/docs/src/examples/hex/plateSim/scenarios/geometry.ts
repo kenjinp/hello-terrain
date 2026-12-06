@@ -153,6 +153,24 @@ export const mean = (values: number[]) =>
 export const between = (samples: Sample[], from: number, to: number) =>
   samples.filter((s) => s.x >= from && s.x <= to);
 
+/** Added territory between the trench and the advected original continent
+ * edge. Exclude one cell beside the old edge so its pre-existing root
+ * cannot satisfy the welded-island check. The current coastline is not
+ * the old edge: using it would exclude the newly accreted continent.
+ */
+export function accretedStrip(
+  samples: Sample[],
+  boundary: number,
+  originalEdge: number,
+  cellKm: number,
+) {
+  const added = between(samples, boundary, originalEdge - cellKm);
+  return {
+    widthKm: originalEdge - boundary,
+    rootKm: added.length ? Math.max(...added.map((sample) => sample.crustKm)) : Number.NaN,
+  };
+}
+
 /** Where along a line the plate changes, in km. */
 export function boundaries(samples: Sample[]): number[] {
   const found: number[] = [];

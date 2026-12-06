@@ -4,6 +4,7 @@ import {
   type Sample,
   type V,
   across,
+  accretedStrip,
   along,
   between,
   boundaries,
@@ -1043,17 +1044,17 @@ const accretion: FeatureTest = {
     const arrived = volcanicOn(start, null);
     // Islands welded on are counted as new continental crust from then on.
     const turned = (totals(end).crust - totals(start).crust) * LAND_METRES;
-    const shore = minOf(
-      section.filter((s) => s.continent),
-      (s) => s.x,
-    );
+    // The original continental edge follows the prescribed upper plate.
+    // Newly welded continent lies seaward of that material edge, not
+    // seaward of the new continent's own first continental sample.
+    const added = accretedStrip(section, margin, expected, end.cellKm);
     const before = totals(start);
     const after = totals(end);
     return {
       section,
       marks: [
         { x: margin, label: "boundary" },
-        { x: shore, label: "old edge" },
+        { x: expected, label: "old edge" },
       ],
       checks: [
         within(
@@ -1069,7 +1070,7 @@ const accretion: FeatureTest = {
           0.1,
           percent,
         ),
-        within("The continent's plate has grown seaward by", shore - margin, 50, 400, km),
+        within("The continent's plate has grown seaward by", added.widthKm, 50, 400, km),
         within(
           "The sea floor behind carries on going under (share of what was swallowed)",
           swallowedShare(start, end, ACCRETION_RATE * 10),
@@ -1085,7 +1086,7 @@ const accretion: FeatureTest = {
         ),
         atLeast(
           "In time the welded islands count as continent (crust under them)",
-          maxOf(between(section, margin, shore - end.cellKm), (s) => s.crustKm),
+          added.rootKm,
           15,
           km,
         ),
