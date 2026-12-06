@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T05:10:16Z
+updated_at: 2026-12-06T05:36:16Z
 ---
+
 
 
 
@@ -128,3 +129,6 @@ Full1f28198 L8before-physical-unit suite completed80/25/4 in4809.72s onSwiftShad
 
 
 Curved L8 gauge probe preserves uniform columns (1.44e-4 max relative error), reservoir inventory (<4.84e-8), and positive columns, but exposes an82.7Myr false thermal-age reset. Metadata correction is isolated and queued for continental/oceanic checks. High-spin retry probe fixes negative columns, conserves reservoirs within4.4e-9, and exactly preserves accepted-step census counts; no final cost claim. Isolated physical-unit GPU6 provenance passes all4probes, maxerror2.47e-7. Corrected520m land rendering offset in palette/TectonicEarth with docs; typecheck and focusedlintpass.
+
+
+GPU-only steering005 acknowledged and prioritized. Isolated Windows Chrome158 now exposes hardware RTX4090/Lovelace (nonfallback). Actual interactive L9 cold/warm and natural-rifting traces reproduce stutter: river warm median347ms; a later river solve stalls CPU25.8s. GPU move/exchange/age medians0.890/0.097/0.592ms; rift GPU0.024ms versus host up to51.5ms. Full raw trace and measurements preserved; no performance-fix claim. Added GPU system inventory and exact parallel drainage-area builder with4/4 hardware fixtures; typecheck/lint pass. Builder not yet integrated. GPU routing/erosion/transport/deposition/plate updates/scheduler and final feature/performance validation remain. Physical-unit/hybrid candidates still regress margin and erosion width; oceanic transform conservation remains open. Unguarded gauge trial became unstable and was interrupted; full dimensional candidate continues on hardware.
