@@ -15,7 +15,7 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * `plates/ledger.ts`). Lengths and forces are
  * whole numbers of 1/`FORCE_SCALE`.
  */
-export const COUNTERS_PER_PLATE = 24;
+export const COUNTERS_PER_PLATE = 25;
 export const COUNTER_CRASHES = 0;
 export const COUNTER_AREA = 1;
 export const COUNTER_CONTINENT = 2;
@@ -41,6 +41,8 @@ export const COUNTER_SEA_SEDIMENT_MOVED = 21;
 export const COUNTER_ARC_LAID = 22;
 export const COUNTER_ARC_SITES = 23;
 export const SEA_SEDIMENT_SCALE = 1024;
+/** Crust handed back to a plate's collision belts, in units of `RIVER_SCALE` (`behaviours/mountains.ts`). */
+export const COUNTER_CRUST_LAID = 24;
 /** Collision belts are counted in whole numbers of 1/`JOIN_SCALE` of a cell. */
 export const JOIN_SCALE = 256;
 /** Continental crust is counted in whole numbers of 1/`CRUST_COUNT_SCALE`. */

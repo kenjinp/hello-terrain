@@ -1,6 +1,27 @@
-import { atomicAdd, clamp, float, floor, max, min, pow, smoothstep, uint } from "three/tsl";
+import {
+  atomicAdd,
+  clamp,
+  dot,
+  float,
+  floor,
+  fract,
+  max,
+  min,
+  pow,
+  sin,
+  smoothstep,
+  uint,
+  vec3,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
-import { COUNTER_JOINS, JOIN_SCALE, SEA_LEVEL_CRUST, VOLCANIC_FIELD_HEIGHT } from "../constants";
+import {
+  COUNTER_CRUST_LAID,
+  COUNTER_JOINS,
+  RIVER_SCALE,
+  JOIN_SCALE,
+  SEA_LEVEL_CRUST,
+  VOLCANIC_FIELD_HEIGHT,
+} from "../constants";
 import { CAUSE_COLLISION, CAUSE_UNDER_CONTINENT, one } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
@@ -9,6 +30,8 @@ import { erupt } from "./volcanism";
 
 /** The height crust can be stacked to before it gives way, as a height: about 5,500 m. */
 const STRONGEST = 0.85;
+/** The most crust a cell of collision belt is handed back in one step, as a height (about 130 m). */
+const MOST_PER_STEP = 0.02;
 
 /**
  * Mountains: what happens to continental crust.
@@ -61,16 +84,27 @@ export function shapeContinent(
   // of upward. That is how a long collision turns a chain into a plateau.
   const room = clamp(float(STRONGEST).sub(height()).div(0.15), 0, 1);
   //
-  // The weight is taken in whole units, the same ones the ledger counts,
-  // so that a cell is never handed crust the books do not see.
+  // No cell is given more than it can take in a step. When the middle of a
+  // belt is full, the share for each unit of weight rises, and the flanks,
+  // whose weight is small, are what take it: the belt grows outward. What
+  // each cell is given is counted in whole units, so the ledger is exact.
+  const row = world.counterRow(parcel.plate);
   const belt = floor(
     one(cause.equal(CAUSE_COLLISION)).mul(pow(squeeze, 8)).mul(room).mul(JOIN_SCALE).add(0.5),
   ).toVar();
-  continental.addAssign(belt.div(JOIN_SCALE).mul(world.plateRepay(parcel.plate)));
-  atomicAdd(
-    world.counters.node.element(world.counterRow(parcel.plate).add(uint(COUNTER_JOINS))),
-    uint(belt),
+  atomicAdd(world.counters.node.element(row.add(uint(COUNTER_JOINS))), uint(belt));
+  const chance = fract(
+    sin(dot(parcel.position, vec3(27.619, 57.583, 91.113)).add(parcel.age.mul(31.9))).mul(
+      43758.5453,
+    ),
   );
+  const laid = floor(
+    min(belt.div(JOIN_SCALE).mul(world.plateRepay(parcel.plate)), MOST_PER_STEP)
+      .mul(RIVER_SCALE)
+      .add(chance),
+  ).toVar();
+  continental.addAssign(laid.div(RIVER_SCALE));
+  atomicAdd(world.counters.node.element(row.add(uint(COUNTER_CRUST_LAID))), uint(laid));
   // Thick crust spreading under its own weight: what one parcel loses its
   // neighbour gains (`surroundings.ts`).
   continental.addAssign(around.spreading);

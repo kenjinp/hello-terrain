@@ -122,6 +122,10 @@ export type PlateSimStatus = {
   plateSpeedsCmPerYear: number[];
   /** Rock in the books and not on the map: crust collisions have yet to be handed back, and river load not yet laid at a coast (as heights summed over cells). */
   inTransit: number;
+  /** The three accounts behind that, signed: crust owed to collision belts, river load not yet laid, trench sediment not yet returned by arcs. */
+  accounts: { crust: number; rivers: number; arcs: number };
+  /** Time spent looking for pieces of plate adrift (`plates/pieces.ts`). */
+  tidy: { ms: number; times: number };
 };
 
 /**
@@ -334,6 +338,11 @@ export type Clock = {
   /** The earliest the next rift may come, and when the mantle next shifts. */
   nextSplit: number;
   nextTurn: number;
+  /** When the plates are next looked over for pieces adrift. */
+  nextTidy: number;
+  /** Milliseconds spent so far looking for pieces adrift, and how many times. */
+  tidyMs: number;
+  tidies: number;
   /** Per-plate counter totals at the last readback, and the step it was taken at. */
   lastCounters: Float64Array;
   /** When the forces on the plates were last balanced, in million years. */

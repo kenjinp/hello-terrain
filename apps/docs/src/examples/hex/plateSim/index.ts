@@ -9,6 +9,7 @@ import { mulberry32 } from "./random";
 import { createAgeCrust } from "./systems/ageCrust";
 import { createMoveCrust } from "./systems/moveCrust";
 import { createProbe } from "./systems/probe";
+import { createCapturePieces } from "./systems/capturePieces";
 import { createSplitPlate } from "./systems/splitPlate";
 import {
   type Clock,
@@ -74,6 +75,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
+  const capturePass = createCapturePieces(world);
   const probe = createProbe(world);
   const colorNode = createColorNode(world);
   const mapColorNode = createColorNode(world, "mercator");
@@ -89,6 +91,9 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     landShare: 0,
     nextSplit: 0,
     nextTurn: 0,
+    nextTidy: 0,
+    tidyMs: 0,
+    tidies: 0,
     lastCounters: new Float64Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE),
     lastBalance: 0,
     owed: 0,
@@ -161,7 +166,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       }
     },
     reorganise: (renderer) =>
-      reorganisePlates(world, renderer, splitPass, plates, clock, dice, tuning),
+      reorganisePlates(world, renderer, splitPass, capturePass, plates, clock, dice, tuning),
     pick: (direction) => pickCell(world, direction, world.uniforms.jitter.value > 0.5),
     setHover(cell) {
       world.uniforms.hoverSlot.value = cell ? cell.slot : -1;
@@ -174,6 +179,8 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       plates: plates.filter((plate) => plate.active).length,
       steps: clock.steps,
       land: clock.landShare,
+      tidy: { ms: clock.tidyMs, times: clock.tidies },
+      accounts: { crust: clock.owed, rivers: clock.riverOwed, arcs: clock.arcOwed },
       inTransit:
         Math.max(clock.owed, 0) + Math.max(clock.riverOwed, 0) + Math.max(clock.arcOwed, 0),
       plateSpeedsCmPerYear: plates
@@ -181,7 +188,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1),
     }),
     dispose() {
-      for (const pass of [movePass, agePass, splitPass]) pass.dispose();
+      for (const pass of [movePass, agePass, splitPass, capturePass]) pass.dispose();
       probe.dispose();
     },
   };

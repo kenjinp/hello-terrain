@@ -134,6 +134,10 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
         const cont = new Uint8Array(N);
         const elev = new Float32Array(N);
         const slots: number[] = [];
+        let crustSum = 0,
+          landSed = 0,
+          seaSed = 0,
+          volc = 0;
         let rock = 0,
           depth = 0,
           sea = 0,
@@ -147,6 +151,10 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           elev[s] = c.elevation;
           slots.push(s);
           rock += c.crustKm / CRUST_KM_PER_HEIGHT + c.sediment / LAND_METRES;
+          crustSum += c.crustKm / CRUST_KM_PER_HEIGHT;
+          if (c.continent) landSed += c.sediment / LAND_METRES;
+          else seaSed += c.sediment / LAND_METRES;
+          volc += c.volcanic / LAND_METRES;
           if (!c.land) {
             sea++;
             depth -= c.elevation;
@@ -246,6 +254,13 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
         const sp = [...planet.status().plateSpeedsCmPerYear].sort((a, b) => a - b);
         const row = `${String(T).padStart(5)} | ${sizes.length} | ${((100 * sizes[0]) / cells).toFixed(0)} | ${sizes.filter((a) => a < cells * 0.005).length} | ${((100 * edge) / cells).toFixed(1)} | ${comp.size} | ${((100 * stray) / cells).toFixed(2)} | ${csizes.filter((a) => a > cells * 0.001).length} | ${((100 * (csizes[0] ?? 0)) / cells).toFixed(0)} | ${((100 * contCells) / cont0).toFixed(0)} | ${((100 * coast) / contCells).toFixed(0)} | ${((100 * hs.length) / cells).toFixed(0)} | ${q(0.5).toFixed(0)} | ${q(0.9).toFixed(0)} | ${q(0.99).toFixed(0)} | ${q(1).toFixed(0)} | ${((100 * hs.filter((h) => h > 3000).length) / Math.max(hs.length, 1)).toFixed(1)} | ${((snap.cellKm * high) / Math.max(rim, 1)).toFixed(0)} | ${(depth / sea).toFixed(0)} | ${((100 * shallow) / sea).toFixed(1)} | ${oldest.toFixed(0)} | ${((100 * (rock + planet.status().inTransit)) / rock0).toFixed(1)} | ${(sp[Math.floor(sp.length / 2)] ?? 0).toFixed(1)}/${(sp[sp.length - 1] ?? 0).toFixed(1)} | ${rate.toFixed(0)}`;
         say(row);
+        {
+          const acc = planet.status().accounts;
+          const pc = (v: number) => ((100 * v) / rock0).toFixed(1);
+          say(
+            `        of the starting rock: crust ${pc(crustSum)}%, sediment on continents ${pc(landSed)}%, on sea floor ${pc(seaSed)}%, volcanic ${pc(volc)}%; accounts: collisions ${pc(acc.crust)}%, rivers ${pc(acc.rivers)}%, arcs ${pc(acc.arcs)}%; looking for stray pieces: ${planet.status().tidy.times} times, ${(planet.status().tidy.ms / Math.max(planet.status().tidy.times, 1)).toFixed(0)} ms each`,
+          );
+        }
         if (T + EVERY > END) {
           const cells_ = row.split("|").map((cell_) => Number.parseFloat(cell_));
           for (const [name, low, high, column] of ACCEPT) {

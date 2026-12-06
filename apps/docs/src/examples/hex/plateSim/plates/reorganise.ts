@@ -1,3 +1,4 @@
+import { captureStrayPieces } from "./pieces";
 import { settleArcs } from "./arcs";
 import { settleRivers } from "./rivers";
 import { rankPlates } from "./buoyancy";
@@ -23,6 +24,7 @@ export async function reorganisePlates(
   world: World,
   renderer: WebGPURenderer,
   splitPass: unknown,
+  capturePass: unknown,
   plates: Plate[],
   clock: Clock,
   dice: Dice,
@@ -49,4 +51,6 @@ export async function reorganisePlates(
   }
   rankPlates(plates);
   uploadPlates(world, plates);
+  // After the upload: the capture pass needs each plate's rotation as it now is.
+  await captureStrayPieces(world, renderer, capturePass, clock);
 }
