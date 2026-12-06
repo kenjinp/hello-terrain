@@ -408,3 +408,11 @@ not complete global gravitational-energy stress. Extending its density helper
 to ocean edges was rejected because GDH1 thermal basement and that helper's
 zero-C column are inconsistent. SCENARIO_RESULTS records the experiment and
 unrelaxed preservation gates.
+
+
+`plateSplit` is an isolated GPU ownership transaction, not a fracture law. Given
+a physical selector's plane/parent, it validates the cut before mutation, allocates
+the first inactive slot and inherits motion without a separating impulse. Thirteen
+L8/9 fixture groups preserve every material/coordinate bit, handle lifecycle and
+failure cases, and repeat exactly. State is 64 B; a full L9 split plus fixture
+restoration costs 0.371 ms GPU. It is not connected to the live CPU fracture bridge.
