@@ -3273,3 +3273,61 @@ the model’s spherical 2/3 projection fixes that reference, with the original
 1.0651332871258745e-09 rad). The rejected stale-reference run is preserved as
 `hardware-physical-edge-final-composition-level-0.json`. Corrected evidence
 `hardware-physical-edge-final-reference-composition-level-0.json`, SHA-256 `f64f15049869f77cec5904c1c6b4677e2be26ed9aec63e2e7f1a3bd73582fd2b`. Docs typecheck and focused lint pass.
+
+
+## Spherical Stokes background and GPU plate-flow projection (isolated)
+
+The new `mantleFlow` behavior and `plateFlow` system are not connected to the
+runtime yet. Existing scenario physics is unchanged from 37b63a6. Their model,
+units and omitted feedback/thermal evolution are recorded in GPU_SYSTEMS.md.
+Same RTX 4090 hardware, Chrome 158 nonfallback adapter.
+
+All five flow-equation groups pass: four slip/no-slip boundary combinations
+and independent physical parameter/rotation checks. Maximum normalized momentum
+residual 5.099e-4, divergence 1.011e-4, impermeability error 5.119e-7,
+slip-condition error 7.871e-4 and scaling error 3.461e-6. The initial second-order
+Cartesian derivative diagnostic overestimated divergence near the no-slip inner
+boundary (0.00691 at h/R=0.01, 0.00174 at 0.005). Fourth-order differences of the
+same GPU values resolve that truncation error; the 0.003 gate is unchanged.
+The initial diagnostic is retained as `hardware-mantle-flow-level-0.json`.
+
+Projection uses 48 allocated plate slots, four quarter-sphere owners and the
+same actual Stokes builder. Synthetic 513-cell inputs cross signed 32-bit sum
+limits, exercise partial workgroups and include a tiny negative component.
+Maximum angular error 8.38e-13 rad/Myr; empty slots clear exactly. Invalid input
+preserves all previous flow and sets failure; resets repeat bit-for-bit.
+
+| Projection | L8 | L9 |
+|---|---:|---:|
+| Error against independent discrete integral, rad/Myr | 1.18e-10 | 1.87e-10 |
+| Error against continuum quarter-sphere integral | 0.7834% | 0.3912% |
+| 32 projections, warm GPU milliseconds | 2.4320 / 2.4381 / 2.4330 | 5.8737 / 5.8593 / 5.8819 |
+| Median per projection, GPU milliseconds | 0.0760 | 0.1836 |
+| Persistent projection bytes (output owned by caller) | 1540 | 1540 |
+
+Three passes per projection: reset, workgroup accumulation, publication.
+The L9 test evaluates the field at all 1,048,578 canonical cells. This is an
+isolated cost; it excludes rendering, force equilibrium, rivers and host pacing.
+
+Rejected intermediate bundles are retained. `gpu-plate-flow` emitted a void
+atomic store as a value; `gpu-plate-flow-store` attempted round on an unsigned
+weight. Explicit statement/value types fix both. `gpu-plate-flow-weight` lost
+atomic load return values passed through a helper, producing zero torque;
+explicit local captures in `gpu-plate-flow-load` fix that. Its remaining
+8.33e-7/4.65e-7 rad/Myr discrepancy was a diagnostic domain mismatch: CPU and
+GPU independently assigned owners using signs of almost-zero coordinates.
+`gpu-plate-flow-48` supplies one common ownership field, as the actual runtime
+will, retaining the original 1e-7 angular-error and 2% continuum gates.
+No coefficient, pressure law or physical target changed to accommodate these
+failures. Typecheck and focused five-file lint pass.
+
+Reproduce from frozen bundles `gpu-mantle-flow-cartesian` and
+`gpu-plate-flow-48` with `runMantleFlowCheck(label)` and
+`runPlateFlowCheck(level, label)`. Source maps and raw output are in the task
+evidence directory. SHA-256:
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-mantle-flow-cartesian-level-0.json` | `6cf552e6137faaaaba63e0c367e2297afd46affd0ac48c952436145f64019ed4` |
+| `hardware-plate-flow-48-level-8.json` | `3053fcd42637e7772bc35e547a0cd797e955e121bb150a1f96ffe7134c90674c` |
+| `hardware-plate-flow-48-level-9.json` | `e1199d1bf87775cc9264cacbb8b438aa184ca14c29d3e9e6a6e0e9c8dddd00c2` |

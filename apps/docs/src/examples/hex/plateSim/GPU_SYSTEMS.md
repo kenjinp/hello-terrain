@@ -195,6 +195,47 @@ is added. Full isolated level-8 checks preserve 73/32/4; collision-height and
 erosion-width gaps remain. Warm level-9 movement median rises from 1.0878 to
 1.1298 ms per dispatch; this is not an interactive pacing result.
 
+## Tested mantle-flow components (not yet live)
+
+`behaviours/mantleFlow` evaluates an analytic incompressible Stokes solution in
+a spherical shell. Its prescribed, radially uniform, degree-two density anomaly
+is a symmetric tensor; the isotropic part is hydrostatic and removed. Four
+static boundary equations determine the radial coefficients. GPU expressions
+return velocity in km/Myr and dynamic pressure in Pa; both boundaries are
+impermeable with independently selectable free-slip or no-slip conditions.
+This uses the poloidal spherical-shell construction of
+[Kramer, Davies and Wilson (2021)](https://gmd.copernicus.org/articles/14/1899/2021/).
+The model treats buoyancy as prescribed and viscosity as constant. Thermal
+advection, viscosity stratification and feedback of plate tractions on the
+background mantle are omitted; it is not a complete convection calculation.
+No evolving state or velocity sample is solved/read on CPU.
+
+Four boundary combinations pass Cartesian finite-difference checks of the
+original momentum and continuity equations using GPU velocities/pressures.
+Separate checks establish zero hydrostatic flow, rotation covariance and the
+expected density/gravity/viscosity/radius scaling. Factoring the radial
+polynomial by both shell boundaries preserves impermeability in float32.
+Maximum normalized momentum residual is 5.10e-4 and divergence 1.02e-4.
+
+`systems/plateFlow` projects a spatial basal flow into the existing isotropic
+rotational-drag approximation: `omega_m = sum(w r×u/R) / ((2/3) sum(w))`.
+Ownership and positive integer coupling weights are explicit inputs. Equal
+cell area cancels. Local workgroup sums and global signed 64-bit accumulation
+at a 1e-9 rad/Myr quantum make the reduction deterministic. Invalid input
+sets a GPU failure flag and preserves every previous output. Reset, sample and
+publish are separate passes, intended to share a GPU phase gate. Publication
+of an incomplete/failed projection must not allow later physical advancement.
+
+The 48-slot system uses 1540 B, excluding the caller's existing flow output.
+Actual degree-two Stokes fields on L8/9 spherical grids match independent
+quadrature within 1.87e-10 rad/Myr; continuum quarter-sphere error halves
+0.7834%→0.3912%. Partial workgroups, signed carry/cancellation, empty plates,
+invalid input and reset repeatability pass. Thirty-two warm reset/sample/publish
+repetitions cost median 2.4330 ms at L8 and 5.8737 ms at L9, or 0.0760/0.1836 ms
+per projection. These isolated costs do not establish interactive frame pacing.
+The current live mantle remains the legacy CPU provider until integration,
+physical feature preservation and the fracture/scheduling migration are done.
+
 ## Tested GPU river components
 
 These builders compose in `riverEvolution`, whose GPU stage controller owns
