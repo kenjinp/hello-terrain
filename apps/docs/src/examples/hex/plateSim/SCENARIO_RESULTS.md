@@ -2676,3 +2676,27 @@ Reproduction: frozen `gpu-river-local-final`, `runImplicitSedimentCheck`, `runRa
 - `river-sphere-anderson.json`: `56050105af91b7524747c5e9a234f47c6e3c81d5b0faaf671df54df3c0725adc`
 - `river-sphere-exact-line.py`: `cdc3c55f2998b728422b77ca0321e782e03f0accc0dd4dde579361ef8c9ddccf`
 - `river-sphere-exact-line.json`: `78dc329435098a5b1b10e8e2f90705995b636c4be77c7c9397ea5728a7e9a512`
+
+## Bound idle compute launches while preserving every cell
+
+The river composition now launches at most 16,384 invocations for each owned gated kernel. Active invocations traverse the original slots at that stride; dispatch boundaries, atomics, physical equations and completion tests remain unchanged. These kernels have no workgroup barriers. Small kernels retain their original launch. This removes most inactive launch work at fine levels without an indirect-dispatch round trip.
+
+All four spherical repeats at levels 7/8/9 have exactly the same output SHA-256 values as the preceding checkpoint. Lifecycle/cancellation and coupled-clock fixtures pass. Typecheck and focused lint pass; no extra storage binding or allocation was added. On the same hardware and fixed diagnostic budgets:
+
+| Level | Previous warm GPU ms | Bounded warm GPU ms |
+|---|---|---|
+| 7 | 261.558, 261.755, 261.479 | 240.617, 241.030, 241.103 |
+| 8 | 582.129, 582.502, 582.733 | 433.519, 432.814, 433.019 |
+| 9 | 2455.604, 2454.324, 2454.416 | 1349.316, 1349.131, 1354.308 |
+
+At level 9, alternative bounds of 65,536 and 262,144 workers measured [1381.881,1380.088,1386.422] ms and [1445.643,1445.530,1445.825] ms respectively, with identical output. The selected bound is a dispatch-performance choice, never a physical resolution or convergence limit. These totals include inactive ticks and remain distinct from the pending actual interactive frame measurements.
+
+Reproduce with frozen `gpu-river-bounded` (the identical selected gate in `gpu-river-stride-16384` supplied the level-9 comparison), `runRiverSphereCheck`, `runRiverEvolutionCheck`, and `runRiverScheduleCheck`. Evidence:
+
+- `hardware-gpu-river-bounded-sphere-level-7.json`: `f22e2e23890fe628dcbe0d32c1641ba22074ef9793e5d8604e84f3533ee01679`
+- `hardware-gpu-river-bounded-sphere-level-8.json`: `68b99a204d076e6de0d046116bc9fab0dc7ec59f89f36a68eb35b25960ee9a4e`
+- `hardware-gpu-river-stride-16384-sphere-level-9.json`: `2b67be2bc75dda8d563f09f95f64871dc1f09ebd2da42f6dc511b05eb07add3e`
+- `hardware-gpu-river-bounded-evolution-level-0.json`: `ebb7e4858b606d0029ca864e40f92223afe791d805709b8836773bce2034e242`
+- `hardware-gpu-river-bounded-clock-level-0.json`: `a7b3ae7d0782f7830b5f529dea490fe7a288ce3a3dcb158007b6868e9773406f`
+- `hardware-gpu-river-stride-sphere-level-9.json`: `05bf04623bf903f7c483b5cd89127ab9f3532cb0ce38046dc9490b1d7cad5ea5`
+- `hardware-gpu-river-stride-262144-sphere-level-9.json`: `6fc35f6531d0a95c88443323d737f8094971ac1f5dcadba44c433e8c4e890685`
