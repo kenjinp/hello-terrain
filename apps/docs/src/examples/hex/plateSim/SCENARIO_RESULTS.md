@@ -3862,3 +3862,32 @@ added in-flight request cases. Typecheck and focused lint pass.
 | `hardware-clock-final-live-level-9.json` | `9b42243414c0636b82d4f9bfce1c8e61bf8a471719c04969b6de3b11a7454c39` |
 | `harness-gpu-clock-inflight-frozen.js.map` | `7101065bf3ec5336904b4e90057df771fb44e68f49e589fd868f372c900e8725` |
 | `harness-gpu-clock-final-lifecycle.js.map` | `0151783e05aca4e43e12ec07c817aa7fc14ae6f7fd93b0626813fce7acd8ad7f` |
+
+
+## Isolated curved membrane kinematics
+
+Five hardware groups pass across593 samples using the same spherical velocity/strain
+builder intended for deformation. Independent geodesic finite differences have
+maximum normalized velocity1.77e-7, strain2.25e-7, divergence3.46e-7 and
+dissipation2.85e-6 errors. Rigid rotation and isotropic gauge have exactly zero
+strain; coordinate-rotation error is1.38e-7. Independent spherical quadrature
+agrees with analytic modal Gram matrices to1.16e-8 for velocity and6.29e-8
+for plane-stress dissipation. Repetition is bit exact.
+
+On the same RTX4090,128 warmed evaluations take.423680/.414624/.425984ms
+GPU, median.003310ms per593-point evaluation. This is a component fixture,
+not level-9 transport, force equilibrium, fracture or interactive performance.
+There is no live pass or buffer change. The five global deformation modes are
+a reduced approximation; force balance, conservative transport and localization
+remain unimplemented. The model, units and limitations are in GPU_SYSTEMS.md.
+
+Reproduce `runSphericalMembraneCheck` with frozen `gpu-clock-benchmark-comparison`
+(the final fixture) or `gpu-spherical-membrane-typed` (initial equivalent
+physical builder). Typecheck and focused lint pass.
+
+| Curved membrane evidence | SHA-256 |
+|---|---|
+| `hardware-spherical-membrane-level-0.json` | `a5155465b8ac3870af7b0d74031be6ff5996b908e38c01fa1225ffbc56da8e46` |
+| `hardware-spherical-membrane-final-level-0.json` | `9a35ee4676f3896d5604bc8016bc4464387900ea476a1229bc04046d0a6416c8` |
+| `harness-gpu-spherical-membrane-typed.js.map` | `e2c9f3856089bac87ddd2cd696d4c09e1950541093b6b001b94a2afcb6b4b1d6` |
+| `harness-gpu-clock-benchmark-comparison.js.map` | `8a3a16955563746ee4de3bcfabdda78a1cc3e072b8cdbc1bc9b6cd28a64dc24b` |

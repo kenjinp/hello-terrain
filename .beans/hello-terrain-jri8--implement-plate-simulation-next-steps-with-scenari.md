@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T15:01:46Z
+updated_at: 2026-12-06T15:02:31Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -212,3 +212,5 @@ Live shape-dependent basal resistance now uses finite-cell spherical moments and
 GPU occupied-surface speed bound adds80B; eleven L8/9 fixture groups pass independent geometry/speed, lifecycle, failure and actual positive conservative movement (error<4.86e-9). Compact-plate .1Myr now9/17steps versus49/97. FullL8 retains73/32/4; L9collision11/0 at5956.77m. Planetsteps6304→5042/fullruntime201.78→195.94s, but peak15510→35250m worsens and remains open. L9 bound-cycle median.0878ms slow/.0941ms fast; large between-run timing variation recorded, no interactive pacing claim. L9quarter-dt collision witness also11/0. Public request endpoint can omit the final integer-Myr river due float truncation/runner tolerance; correcting that is next. Physical fracture, readback-free scheduling, feature targets and final validation remain open.
 
 Compensated GPU requests now retain absolute endpoints and freeze each started interval so requests submitted during unfinished exchanges cannot skip motion or lose river events. Reproduced old endpoint failures and six rejected in-flight candidate cases. Final44 scheduler cases and8 public-clock groups atL8/9 pass, including reset after submitted work. FullL8 preserves73/32/4 with exact endpoints/rivers; collision11/0 both levels. Final full280.35s versus195.94s prior; controller-only relative.02754→.03087ms/absolute.02380→.02808ms per batch; performance remains open. Added32B/no per-step pass; typecheck/lint pass and all raw hashes recorded. Physical feature failures, GPU fracture, bounded interactive scheduling and final validation remain outstanding.
+
+Isolated curved-membrane velocity/strain builder passes5 independent GPU groups over593 samples, including geodesic finite differences, null modes, rotations and spherical modal Gram integrals. Strainerror2.25e-7, powererror2.85e-6;128evaluations median.42368msGPU, not live/L9 performance. No live pass/storage change; typecheck/lint pass, model limitations and hashes recorded. Reduced spherical basis is groundwork only: coupled force balance, conservative deformation/localization and physical fracture remain open.
