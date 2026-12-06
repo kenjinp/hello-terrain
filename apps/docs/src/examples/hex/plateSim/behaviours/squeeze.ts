@@ -15,7 +15,8 @@ import type { Parcel } from "./parcel";
  * it, squeeze relaxes in about ten million years.
  */
 export function surveySqueeze(world: World, parcel: Parcel) {
-  const { landCarry, years } = world.uniforms;
+  const { landCarry } = world.uniforms;
+  const { years } = world;
   const incoming = float(0).toVar();
   const incomingTag = vec4(0).toVar();
   return {

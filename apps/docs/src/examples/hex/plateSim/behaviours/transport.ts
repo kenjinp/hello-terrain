@@ -72,7 +72,7 @@ export function transportCrust(
   const rest = world.rest.read[0].element(slot).toVar();
   const crust = world.crust.read[0].element(slot).toVar();
   const tag = world.tag.read[0].element(slot).toVar();
-  const years = world.uniforms.years;
+  const years = world.years;
   const deformation = (r: Node, c: Node, t: Node) =>
     turn(world.plateRotation(max(r.w, 1)), shorteningVelocity(world, c, t));
   const mine = deformation(rest, crust, tag).toVar();

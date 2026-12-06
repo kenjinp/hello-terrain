@@ -24,6 +24,7 @@ export function createPlateRotation(inputs: PlateRotationInputs) {
     .compute(inputs.count)
     .setName("plateSimRotatePlates");
   return {
+    pass,
     run(renderer: WebGPURenderer) {
       renderer.compute(pass as never);
     },

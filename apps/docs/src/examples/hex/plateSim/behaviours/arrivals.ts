@@ -99,7 +99,7 @@ export function findArrivals(
     If(rest.w.greaterThan(0.5), () => {
       const crust = world.crust.read[0].element(theirSlot).toVar();
       const tag = world.tag.read[0].element(theirSlot).toVar();
-      const shortening = shorteningVelocity(world, crust, tag).mul(world.uniforms.years).toVar();
+      const shortening = shorteningVelocity(world, crust, tag).mul(world.years).toVar();
       If(dot(shortening, shortening).greaterThan(0), () => {
         rest.xy.assign(packDirection(normalize(restPosition(rest).add(shortening))));
       });

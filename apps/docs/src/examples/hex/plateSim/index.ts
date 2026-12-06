@@ -1,21 +1,11 @@
 import { Vector3 } from "three/webgpu";
+import { createStepRuntime } from "./systems/stepRuntime";
 import { pulseHotspots } from "./behaviours/hotspots";
-import { exchangeSubsteps } from "./behaviours/exchange";
-import {
-  COUNTERS_PER_PLATE,
-  COUNTER_MAX_CRUST,
-  MAX_CRUST_SCALE,
-  PLANET_RADIUS_KM,
-  PLATE_SIM_MAX_PLATES,
-} from "./constants";
+import { COUNTERS_PER_PLATE, PLANET_RADIUS_KM, PLATE_SIM_MAX_PLATES } from "./constants";
 import { layOutPlanet, layOutScenario } from "./initialState";
 import { describeTile, pickCell } from "./inspect";
-import { turnPlates, uploadPlates } from "./plates/motion";
 import { reorganisePlates } from "./plates/reorganise";
 import { mulberry32 } from "./random";
-import { createAgeCrust } from "./systems/ageCrust";
-import { createExchangeCrust } from "./systems/exchangeCrust";
-import { createMoveCrust } from "./systems/moveCrust";
 import { createProbe } from "./systems/probe";
 import { createRiverErosion } from "./systems/riverErosion";
 import { createSplitPlate } from "./systems/splitPlate";
@@ -70,9 +60,9 @@ export type {
  * - `behaviours/` are the rules, one per file, that the two step passes are
  *   assembled from: arrivals, subduction, docking, spreading; squeeze,
  *   hotspots, relief, mountains, islands, sea floor.
- * - `plates/` is what the plates themselves do, on the CPU: motion, census,
- *   forces (what sets each plate's speed), mantle (the flow beneath),
- *   rifting.
+ * - `systems/plateRotation` and `hotspotSources` advance GPU poses and source
+ *   strengths. `plates/` still contains the CPU census, forces, mantle and
+ *   rift selection pending their GPU migration.
  * - `views/` turns the state into colours; `inspect.ts` and `systems/probe.ts`
  *   read one tile back for the pointer.
  * - `initialState.ts` lays out a new planet.
@@ -84,10 +74,8 @@ export function createPlateSim(
   spreads: Partial<Spreads> = {},
   diagnostics: { trackInitialVolcanic?: boolean } = {},
 ): PlateSim {
-  const world = createWorld(level, spreads, diagnostics.trackInitialVolcanic);
-  const movePass = createMoveCrust(world);
-  const agePass = createAgeCrust(world);
-  const exchangePasses = [createExchangeCrust(world, 1), createExchangeCrust(world, 0)];
+  const world = createWorld(level, spreads, diagnostics.trackInitialVolcanic, true);
+  const stepping = createStepRuntime(world);
   const splitPass = createSplitPlate(world);
   const probe = createProbe(world);
   const rivers = createRiverErosion(world);
@@ -116,14 +104,17 @@ export function createPlateSim(
   };
   let generation = 0;
   let advanceTail = Promise.resolve();
-  let lastRiverTime = 0;
   // A fixed physical cadence gives both grids the same implicit erosion
   // solve, independently of rendering and plate-reorganisation frequency.
   const riverInterval = 1;
 
   return {
     level,
-    bytes: world.slotCount * 16 * 6 + (world.provenance?.bytes ?? 0),
+    bytes:
+      world.slotCount * 16 * 6 +
+      world.plates.attribute.array.byteLength +
+      world.counters.data.byteLength +
+      stepping.bytes,
     colorNode,
     mapColorNode,
     windowColorNode,
@@ -152,6 +143,7 @@ export function createPlateSim(
       uniforms.arcRate.value = params.arcRate;
       uniforms.erosionRate.value = params.erosionRate;
       uniforms.hotspotRate.value = params.hotspotRate;
+      uniforms.hotspotCount.value = params.hotspots;
       tuning.slabPull = params.slabPull;
       tuning.collisionGrip = params.collisionGrip;
       uniforms.shelfDrop.value = world.shelfStep(params.shelfWidthKm);
@@ -160,15 +152,14 @@ export function createPlateSim(
     },
     reset(options) {
       generation++;
-      lastRiverTime = 0;
       rivers.reset();
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
       generation++;
-      lastRiverTime = 0;
       rivers.reset();
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
+      world.uniforms.hotspotCount.value = params.hotspots;
       pulseHotspots(world, params.hotspots, clock.time);
     },
     snapshot: (renderer) => takeSnapshot(world, renderer, plates, clock),
@@ -176,46 +167,23 @@ export function createPlateSim(
       const requestedGeneration = generation;
       const pending = advanceTail.then(async () => {
         if (requestedGeneration !== generation) return;
-        // A long pause must not turn into one enormous catch-up.
-        let left = Math.min(span, world.maxStepYears * 12);
-        while (left > 1e-9) {
-          // Include deformation in the transport Courant bound as well as
-          // rigid rotation, including when the shortening control is raised.
-          const maximumStep = world.maxStepYears / (2 + Math.max(params.mountainRate, 0));
-          const dt = Math.min(left, maximumStep, lastRiverTime + riverInterval - clock.time);
-          left -= dt;
-          turnPlates(plates, dt);
-          uploadPlates(world, plates);
-          pulseHotspots(world, params.hotspots, clock.time);
-          world.uniforms.years.value = dt;
-          renderer.compute(movePass as never);
+        // Keep the existing request limit until physical-time plate balance and
+        // the nonblocking GPU river path replace the remaining CPU bridge.
+        stepping.request(renderer, Math.min(span, world.maxStepYears * 12));
+        for (;;) {
+          stepping.tick(renderer);
           for (const buffer of [world.rest, world.crust, world.tag]) buffer.cpuCurrent = false;
           if (world.provenance) world.provenance.cpuCurrent = false;
-          const counters = new Uint32Array(
-            await renderer.getArrayBufferAsync(world.counters.attribute),
-          );
-          // Reset or disposal can happen while a readback is in flight.
+          const observed = await stepping.observe(renderer);
           if (requestedGeneration !== generation) return;
-          // Three uploads the entire array when creating a storage buffer,
-          // but only later updates consume its ranges. Clear the initial
-          // ranges after the move finishes so a second upload cannot restore
-          // the CPU's reset-time provenance over the GPU's advanced state.
           world.plates.attribute.clearUpdateRanges();
-          const maximumCrust = counters[COUNTER_MAX_CRUST] / MAX_CRUST_SCALE;
-          const exchanges = exchangeSubsteps(world, dt, maximumCrust, params.erosionRate);
-          counters[COUNTER_MAX_CRUST] = 0;
-          world.counters.data.set(counters);
-          world.counters.attribute.needsUpdate = true;
-          world.uniforms.exchangeYears.value = dt / exchanges;
-          for (let step = 0; step < exchanges - 1; step++) {
-            renderer.compute(exchangePasses[step % 2] as never);
-          }
-          renderer.compute(agePass as never);
-          clock.time += dt;
-          clock.steps++;
-          clock.exchangeSteps += exchanges;
-          clock.lastExchangeSubsteps = exchanges;
-          if (clock.time >= lastRiverTime + riverInterval - 1e-9) {
+          clock.time = observed[0] + observed[1];
+          clock.steps = observed[10];
+          clock.exchangeSteps = observed[12];
+          clock.lastExchangeSubsteps = observed[11];
+          if (observed[14] !== 0)
+            throw new Error(`GPU physical-step scheduler error ${observed[14]}`);
+          if (observed[7] === 4) {
             await rivers.run(
               renderer,
               riverInterval,
@@ -223,8 +191,8 @@ export function createPlateSim(
               () => requestedGeneration === generation,
             );
             if (requestedGeneration !== generation) return;
-            lastRiverTime += riverInterval;
-          }
+            stepping.finishRiver(renderer);
+          } else if (observed[7] === 0 && observed[2] + observed[3] <= 0) break;
         }
       });
       // Serialize callers while still returning each operation's own error.
@@ -256,7 +224,8 @@ export function createPlateSim(
     }),
     dispose() {
       generation++;
-      for (const pass of [movePass, agePass, ...exchangePasses, splitPass]) pass.dispose();
+      splitPass.dispose();
+      stepping.dispose();
       probe.dispose();
     },
   };

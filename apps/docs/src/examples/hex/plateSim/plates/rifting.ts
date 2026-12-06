@@ -145,6 +145,13 @@ export async function riftStrainedPlate(
 
   // Lit hotspots under this plate's continents, in its rest frame.
   const parentNow = plates[largest];
+  // Transitional dependency of the legacy CPU cut selection. Pose evolution
+  // is already GPU-owned; this read must disappear with GPU fracture selection.
+  // Read only when a rift candidate actually needs a material/world transform.
+  const source = new Float32Array(await renderer.getArrayBufferAsync(world.plates.attribute));
+  parentNow.rotation = Array.from(
+    source.subarray(largest * 12, largest * 12 + 4),
+  ) as Plate["rotation"];
   const back = [
     -parentNow.rotation[0],
     -parentNow.rotation[1],
@@ -248,7 +255,7 @@ export async function riftStrainedPlate(
   splitTo.value = free + 1;
   splitNormal.value.set(best.normal[0], best.normal[1], best.normal[2]);
   splitOffset.value = 0;
-  uploadPlates(world, plates);
+  uploadPlates(world, plates, free);
   renderer.compute(splitPass as never);
   world.rest.cpuCurrent = false;
   world.crust.cpuCurrent = false;

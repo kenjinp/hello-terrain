@@ -45,6 +45,7 @@ export function createWorld(
   level: number,
   spreads: Partial<Spreads> = {},
   trackInitialVolcanic = false,
+  gpuTime = false,
 ) {
   const n = 2 ** level;
   const width = 2 * n + 1;
@@ -75,18 +76,27 @@ export function createWorld(
 
   // Per plate: rotation quaternion, angular velocity, then the load it puts
   // on its collisions (see `plates/forces.ts`).
-  // Plate motion and plume sources share one small buffer (read-only unless
-  // optional provenance is enabled). Aging
+  // Plate motion and plume sources share one small buffer. Their own update
+  // systems write it; aging reads it (or also writes optional provenance).
+  // Aging
   // needs both, beside six state buffers and the census; separate source
   // buffers would exceed WebGPU's portable eight-storage-binding limit.
-  const sourceFloats = PLATE_SIM_MAX_PLATES * 12 + PLATE_SIM_MAX_HOTSPOTS * 4;
+  const hotspotEnd = PLATE_SIM_MAX_PLATES * 12 + PLATE_SIM_MAX_HOTSPOTS * 4;
+  const clockOffset = hotspotEnd;
+  const sourceFloats = clockOffset + 16;
   // Optional passive provenance shares this binding, with disjoint input and
   // output ranges for the two states. Default simulations allocate none.
   const sourceData = new Float32Array(sourceFloats + (trackInitialVolcanic ? slotCount * 8 : 0));
   const plateData = sourceData.subarray(0, PLATE_SIM_MAX_PLATES * 12);
   const plateAttribute = new StorageBufferAttribute(sourceData, 4);
   const sourceStorage = storage(plateAttribute, "vec4", sourceData.length / 4);
-  const plateInfo = trackInitialVolcanic ? sourceStorage : sourceStorage.toReadOnly();
+  // A pass that writes poses and reads the shared clock must use one storage
+  // view. Binding this same buffer as both read-only and writable in that pass
+  // is an invalid WebGPU synchronization scope.
+  const plateInfo =
+    trackInitialVolcanic || gpuTime
+      ? sourceStorage
+      : storage(plateAttribute, "vec4", sourceData.length / 4).toReadOnly();
   const provenance = trackInitialVolcanic
     ? {
         data: sourceData.subarray(sourceFloats, sourceFloats + slotCount * 4),
@@ -103,7 +113,7 @@ export function createWorld(
   const counterAttribute = new StorageBufferAttribute(counterData, 1);
   const counters = storage(counterAttribute, "uint", counterData.length).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
-  const hotspotData = sourceData.subarray(PLATE_SIM_MAX_PLATES * 12, sourceFloats);
+  const hotspotData = sourceData.subarray(PLATE_SIM_MAX_PLATES * 12, hotspotEnd);
   const hotspots = {
     element: (index: Node) => plateInfo.element(index.add(uint(PLATE_SIM_MAX_PLATES * 3))),
   };
@@ -117,8 +127,19 @@ export function createWorld(
   const cellOfSlot = (slot: Node) =>
     ivec2(int(slot.mod(uint(width))).sub(n), int(slot.div(uint(width))).sub(n));
   const plateRow = (plate: Node) => uint(plate.sub(1)).mul(uint(3));
+  const clock = {
+    data: sourceData.subarray(clockOffset, clockOffset + 16),
+    attribute: plateAttribute,
+    offset: clockOffset,
+    element: (row: Node) => sourceStorage.element(row.add(uint(clockOffset / 4))),
+    readElement: (row: Node) => plateInfo.element(row.add(uint(clockOffset / 4))),
+  };
+  const years = uniform(0),
+    exchangeYears = uniform(0),
+    time = uniform(0);
 
   return {
+    gpuTime,
     level,
     n,
     width,
@@ -157,18 +178,36 @@ export function createWorld(
     landCarryFor,
 
     provenance,
+    clock,
+    /** Physical intervals can share the source binding with poses/provenance. */
+    years: gpuTime ? clock.readElement(uint(1)).x : years,
+    exchangeYears: gpuTime ? clock.readElement(uint(1)).y : exchangeYears,
+    time: gpuTime ? clock.readElement(uint(0)).x.add(clock.readElement(uint(0)).y) : time,
     rest,
     crust,
     tag,
-    plates: { data: plateData, attribute: plateAttribute },
+    plates: {
+      data: plateData,
+      attribute: plateAttribute,
+      /** Mutable pose/velocity/load records. Never upload stale CPU poses. */
+      element: (row: Node) => sourceStorage.element(row),
+    },
     counters: { data: counterData, attribute: counterAttribute, node: counters },
-    hotspots: { data: hotspotData, attribute: plateAttribute, node: hotspots },
+    hotspots: {
+      data: hotspotData,
+      attribute: plateAttribute,
+      node: hotspots,
+      element: (index: Node) => sourceStorage.element(index.add(uint(PLATE_SIM_MAX_PLATES * 3))),
+    },
 
     uniforms: {
       /** Length of the step being taken, in million years. */
-      years: uniform(0),
+      years,
+      /** Prescribed interval start for standalone fixtures using host timing. */
+      time,
+      hotspotCount: uniform(DEFAULT_PARAMS.hotspots, "uint"),
       /** Duration of one exchange substep, independent of physical aging. */
-      exchangeYears: uniform(0),
+      exchangeYears,
       mountainRate: uniform(DEFAULT_PARAMS.mountainRate),
       arcRate: uniform(DEFAULT_PARAMS.arcRate),
       erosionRate: uniform(DEFAULT_PARAMS.erosionRate),

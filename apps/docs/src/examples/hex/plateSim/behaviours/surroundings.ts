@@ -41,7 +41,8 @@ export type Surroundings = {
  * The shared edge calculation preserves what either side gives or takes.
  */
 export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
-  const { exchangeYears, erosionRate, shelfDrop } = world.uniforms;
+  const { erosionRate, shelfDrop } = world.uniforms;
+  const { exchangeYears } = world;
   const continents = float(0).toVar();
   const spreading = float(0).toVar();
   const eroded = float(0).toVar();

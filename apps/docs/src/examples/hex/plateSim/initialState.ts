@@ -118,6 +118,9 @@ export function layOutPlanet(
 /** Everything a new planet starts from zero, however it was laid out. */
 function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   world.counters.data.fill(0);
+  world.clock.data.fill(0);
+  world.clock.data[8] = 1;
+  world.clock.attribute.addUpdateRange(world.clock.offset, world.clock.data.length);
   clock.lastCounters.fill(0);
   clock.time = 0;
   clock.steps = 0;
@@ -138,7 +141,7 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   world.hotspots.attribute.addUpdateRange(PLATE_SIM_MAX_PLATES * 12, world.hotspots.data.length);
   world.hotspots.attribute.needsUpdate = true;
   world.counters.attribute.needsUpdate = true;
-  uploadPlates(world, plates);
+  uploadPlates(world, plates, "all");
   if (world.provenance) {
     const trace = world.provenance;
     trace.cpuCurrent = true;
