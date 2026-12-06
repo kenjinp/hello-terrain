@@ -18,6 +18,8 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
 export const COUNTERS_PER_PLATE = 16;
 /** One shared reduction word after the per-plate counters; no extra binding. */
 export const COUNTER_MAX_CRUST = PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE;
+/** Packed two-word contact tensors follow the existing per-plate/CFL counters. */
+export const COUNTER_CONTACTS = COUNTER_MAX_CRUST + 1;
 /** Round the maximum column upward for the exchange stability bound. */
 export const MAX_CRUST_SCALE = 1024;
 export const COUNTER_CRASHES = 0;

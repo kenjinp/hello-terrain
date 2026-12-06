@@ -110,6 +110,21 @@ including strongly locked and directional contacts, reset and inert completed
 work. It is not live yet: physical contact assembly, force cadence and atomic
 publication of spin/load must be integrated before removing the CPU consumer.
 
+The live collision kernel now also records the geometry needed by that solver.
+For position r and along-boundary tangent t, its angular resistance tensor is
+`(r × t)(r × t)ᵀ` times observed boundary length. Quantizing the axis before
+forming its integer outer product preserves positive semidefiniteness before
+float conversion. Exact signed two-word atomics accumulate six symmetric
+components per unordered pair in the existing counter binding. A separate
+`plateContacts` pass consumes/clears those records after completed steps and
+integrates them in Myr. It adds 54144 B of counters and 36112 B of moments.
+No spin or load uses the new observer yet. Collision/erosion sections, metrics
+and checks remain exactly unchanged. Standalone signed-overflow/negative-quantum
+and composed torque fixtures pass; actual level-8/9 motion fixtures repeat
+exactly with/without provenance. This uses the existing nominal cell-width
+contact measure and overlap detection; it does not establish geometric
+resolution agreement or resolve their discretization error.
+
 ## Tested GPU river components
 
 These builders compose in `riverEvolution`, whose GPU stage controller owns

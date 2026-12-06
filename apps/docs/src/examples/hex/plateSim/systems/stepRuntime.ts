@@ -7,6 +7,7 @@ import {
 import { requiredExchangeCount } from "../behaviours/exchange";
 import {
   COUNTER_MAX_CRUST,
+  COUNTER_CONTACTS,
   MAX_CRUST_SCALE,
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
@@ -17,6 +18,7 @@ import { createExchangeCrust } from "./exchangeCrust";
 import { createHotspotSources } from "./hotspotSources";
 import { createMoveCrust } from "./moveCrust";
 import { createPlateCensus } from "./plateCensus";
+import { createPlateContacts } from "./plateContacts";
 import { createPlateRotation } from "./plateRotation";
 import { createRiverErosion } from "./riverErosion";
 import { createStepSchedule } from "./stepSchedule";
@@ -34,6 +36,14 @@ export function createStepRuntime(world: World) {
   const census = createPlateCensus({
     count: PLATE_SIM_MAX_PLATES,
     counterAttribute: world.counters.attribute,
+    enabled: world.clock.readElement(uint(1)).w.equal(3),
+    years: world.years,
+  });
+  const contacts = createPlateContacts({
+    count: PLATE_SIM_MAX_PLATES,
+    counterAttribute: world.counters.attribute,
+    wordOffset: COUNTER_CONTACTS,
+    boundaryLengthKm: world.cellKm,
     enabled: world.clock.readElement(uint(1)).w.equal(3),
     years: world.years,
   });
@@ -98,6 +108,7 @@ export function createStepRuntime(world: World) {
     p.prepareAge,
     age,
     census.passes.sample,
+    contacts.passes.sample,
     p.finish,
     ...river.passes,
     p.finishRiver,
@@ -111,12 +122,14 @@ export function createStepRuntime(world: World) {
     .compute(1)
     .setName("plateSimObserveClock");
   return {
-    bytes: schedule.bytes + river.bytes + census.bytes + 64,
+    bytes: schedule.bytes + river.bytes + census.bytes + contacts.bytes + 64,
     riverBytes: river.bytes,
     census,
+    contacts,
     resetAuxiliaryState(renderer: WebGPURenderer) {
       river.reset(renderer);
       renderer.compute(census.passes.reset as never);
+      renderer.compute(contacts.passes.reset as never);
     },
     request(renderer: WebGPURenderer, years: number) {
       requestedYears.value = years;
@@ -134,6 +147,7 @@ export function createStepRuntime(world: World) {
       schedule.dispose();
       river.dispose();
       census.dispose();
+      contacts.dispose();
       rotation.dispose();
       sources.dispose();
       for (const pass of [move, first, second, age, copyClock]) pass.dispose();
