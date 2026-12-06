@@ -5169,3 +5169,38 @@ bundle matches all189 included plate-simulation sources.
 | `hardware-local-membrane-complete-level-8.json` | `a61ae5a948949d60d9c6dd2e0bdad05b2b8e099f7645e825ca14540a1c09489f` |
 | `hardware-local-membrane-complete-level-9.json` | `7b8db3c090aed36f1cc26d0b4ee9d05240efa2c592290f49da081d5489a422dd` |
 | `harness-gpu-local-membrane-complete.js.map` | `9cb170175198ad347493d073cdb8b26af7a251ec8af60a7b78d77417d5621742` |
+
+
+## Physical membrane normalization correction
+
+Comparing the local element's independently verified spherical energy with
+`membraneProjection` exposed a factor2 omission in the closed-feedback fixture.
+Projection's documented coefficient is2*eta*H/(basalDrag*R²), but the fixture
+supplied eta*H/(basalDrag*R²). The old analytic reference reused that same
+coefficient, so agreement alone did not catch the dimensional conversion error.
+The old outputs remain valid for half the stated sheet viscosity (5e22 Pa s),
+not the labelled1e23 Pa s. This affects the isolated fixture, not live mechanics.
+
+The fixture now supplies the documented factor2 and derives its continuum
+reference directly from physical work integrals: for ||E||_F=1,
+int|v|²=4*pi/5 and int2*(D:D+trace(D)^2)=88*pi/5, giving total resistance
+basalDrag*R²+22*eta*H. Thus mu=.98547311616 and lambda=.005247034183/Myr.
+No accuracy, temporal-convergence, conservation or rejection bound changes.
+
+All six groups pass L5/L8/L9. Largest amplitude error5.18546e-4, decay-rate
+error9.88521e-3, inventory error7.69048e-9. Temporal ratios2.10972/1.97838/
+2.03469; invalid columns still preserve every physical/source word and reset
+recovers. Warm L9 whole-interval samples278.637/281.410ms GPU were measured
+under contention; they are not paired performance comparisons or frame pacing.
+The remaining physical targets, local solve/coupling and live integration are
+unchanged open gates.
+
+Reproduce `runMembraneRelaxationCheck(level,label)` in frozen bundle
+`gpu-membrane-units-corrected`.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-membrane-units-corrected-level-5.json` | `74db10f25c85b5ac66086761e8eabf3ec9ceabfebc550dc5e2daa0cf1a40c864` |
+| `hardware-membrane-units-corrected-level-8.json` | `eb0635add101c1ad641fbe12c1a25c3cc00d9acdebbe093a1e2a1170da0ac6dd` |
+| `hardware-membrane-units-corrected-level-9.json` | `7536ef767a33cae8bb8093196bccb77f9890ea9dd22e50e416a7a636d67c18ec` |
+| `harness-gpu-membrane-units-corrected.js.map` | `7ba99a9fa2b207cf6fa7e4d2aa4c956b6c9977d5c48f4fdb453da49accc45b2e` |

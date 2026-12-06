@@ -41,7 +41,7 @@ import { createWorld } from "../world";
  * model is internally consistent here, without choosing oceanic thermal or
  * implicit-basalt semantics. A small degree-two thickness perturbation decays
  * analytically at lambda=6*C0*k/(1+11*mu), where k is nondimensional dGPE/dC
- * and mu=eta_l*H/((eta_a/h)*R²). Source fields stay fixed during each solve.
+ * and mu=2*eta_l*H/((eta_a/h)*R²). Source fields stay fixed during each solve.
  * Fixed submitted solve budgets never depend on readback; incomplete/failed
  * work cannot publish motion or advance material. Observations only judge it. */
 export async function checkMembraneRelaxation(
@@ -64,7 +64,7 @@ export async function checkMembraneRelaxation(
     viscosity = 1e23,
     layerMetres = 100000,
     radius = PLANET_RADIUS_KM * 1000,
-    membrane = (viscosity * layerMetres) / (basalDrag * radius * radius),
+    membrane = (2 * viscosity * layerMetres) / (basalDrag * radius * radius),
     pressureScale = (1e12 * secondsPerMyr) / (basalDrag * radius * radius),
     referenceColumn = 40,
     amplitude = 1,
@@ -289,7 +289,12 @@ export async function checkMembraneRelaxation(
   const derivative =
       ((9.81e-6 * (MANTLE_DENSITY - CRUST_DENSITY) * CRUST_DENSITY) / MANTLE_DENSITY) *
       referenceColumn,
-    lambda = (6 * referenceColumn * derivative * pressureScale) / (1 + 11 * membrane),
+    // Derive the reference directly from physical work, not the coefficient
+    // passed to projection. For ||E||_F=1, integral |v|²=4*pi/5 and integral
+    // 2*(D:D+trace(D)^2)=88*pi/5; membrane/basal resistance ratio is22*etaH.
+    lambda =
+      (6 * referenceColumn * derivative * 1e12 * secondsPerMyr) /
+      (basalDrag * radius * radius + 22 * viscosity * layerMetres),
     cases: { name: string; pass: boolean; [key: string]: unknown }[] = [],
     timings: unknown[] = [];
   try {
