@@ -2531,3 +2531,14 @@ Reproduce the task bundles and methods `runPlateSourcesCheck`, `runStepScheduleC
 - `hardware-live-gpu-clock-api-level-8.json`: `83dc315974d49952dcf23ec71c74c8751842710f166e7e769cb388a420827c7a`.
 - `hardware-live-gpu-clock-provenance-level-8.json`: `f2d22bbd062d19be3c260086d71013f1df94a3cd48850fb3ecf5b56e2601fae3`.
 - `hardware-live-gpu-clock-readback-level-5.json`: `25585cb4f121cd9eaf2c5852c30c897f7fbbb15221c09a80e8f18547858b2c60`.
+
+
+## Skip zero-valued global status atomics (December 6)
+
+The nonlinear status collection now skips atomicMax(0) after its destination is cleared to zero. Spherical ocean/padding roots generally need no Newton iterations or backtracks; these writes could not affect the maxima. No physical or convergence decision changes. All 12 fixture arrays, material metrics and controls are identical to the preceding direct-gate result; the 1,000-forest comparison and spherical level-9 conservation/convergence checks pass.
+
+Level-9 warm GPU samples are 341.387/341.291/341.589 ms, instrumented submission 7.3/7.2/7.1 ms and completion 345.4/345.2/346.7 ms, versus about 350 ms GPU previously. This small isolated reduction does not establish final interactive pacing. The nonlinear river solver remains separate from the live CPU river bridge. Focused lint passes. Raw evidence SHA256:
+
+- `hardware-gpu-sediment-status-nonzero-level-0.json`: `2f1633a15ba5862cc2fb7422ca656badf5bfb62729062908ab97da72c40a56f0`.
+- `hardware-gpu-sediment-status-nonzero-random-level-0.json`: `656b0b660f529bf3b8890ebe16bd738bc4bc936b35a02c20dbc4ce9e8fab23d7`.
+- `hardware-gpu-sediment-status-nonzero-level-9.json`: `7c13bff52581b56429ead1865ad93ea03c89398e9274277de93cd4c6cde959c7`.
