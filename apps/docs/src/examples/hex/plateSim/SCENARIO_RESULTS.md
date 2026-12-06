@@ -3468,3 +3468,78 @@ resolve the current planetary margin regression or establish a fracture law.
 |---|---|
 | `hardware-boundary-stress-level-0.json` | `11468b9b010564636b6ff1ff7719d94c907486bb3b218664cee7d26995e6e2bb` |
 | `hardware-boundary-stress-unsigned-level-0.json` | `71ccb2747e0f36b676418ca49c8d0d316e04284dd86ad63e42df52a24b3531ed` |
+
+
+## Closed-face pressure torque correction (acceptance still open)
+
+A constant pressure on a closed irregular plate must produce zero torque. The
+old center-to-center normal is not the normal of the barycentric dual face.
+For a spherical face, the exact integrated normal-pressure torque is proportional
+to its start vertex minus its end vertex. Quantizing each vertex potential before
+differencing additionally makes constant pressure telescope exactly, including
+seams and triple junctions. Opposite plates receive exactly opposite integers.
+This changes no pressure magnitude, continental-contact condition or threshold,
+and adds no storage or pass.
+
+Same RTX 4090; `runPressureClosureCheck(level,label)` assigns three irregular
+closed plates uniform 40 km, 70 km or ocean columns and uses the actual movement
+builder at zero velocity. Before, maximum absolute raw plate-torque component is
+29596 at L8 and 29250 at L9 (FORCE_SCALE=4096). After, every component is exactly
+zero for all three columns and both resolutions, with exact reset/repeat.
+Existing six contact-force fixtures pass (maximum torque error 3.60e-7 relative).
+Both live L9 free-plate/clock cases pass, including conservation and repeatability.
+
+After 128 fixed warmup movements, three 32-move L9 GPU samples are
+41.453568 / 41.478144 / 39.037952 ms before and
+41.082880 / 41.398272 / 39.172096 ms after. Median per move is
+1.295424 / 1.283840 ms; the difference is within device timing spread. These are
+frozen-state movement costs, not interactive pacing. Initial samples without that
+warmup included a large clock/cache ramp and are not steady-state comparisons.
+
+Full L8 preserves every previous passing check: **73 pass / 32 fail / 4 info**.
+Collision remains 11/0. Planet maximum elevation changes 26750 to 19110 m, still
+well above target; drowned continental fraction 12.0 to 11.4% remains below target.
+**L9 collision now fails belt height**; it was already near the upper limit before.
+The 6000 m gate is unchanged and this regression prevents final acceptance.
+
+| Collision metric | L8 | L9 | L8 half dt | L9 half dt |
+|---|---:|---:|---:|---:|
+| Belt height (m) | 5215.0154 | 6004.3324 | 5245.4572 | 6040.8112 |
+| Belt width (km) | 771.9319 | 672.6854 | 771.9319 | 683.7130 |
+| Thickest crust (km) | 69.3508 | 68.2151 | 69.6178 | 68.4274 |
+| Checks pass/fail | 11/0 | 10/1 | 11/0 | 10/1 |
+
+The isolated all-edge signed-pressure experiment is rejected: it changes L8
+collision to 9/2 (7640 m belt, 85 km root) and planet peak to 29510 m. The ocean
+model uses GDH1 thermal subsidence with implicit basement, whereas a zero-C input
+to the current pressure-column helper represents mantle up to that floor. Those
+are not a consistent ocean density column. Applying that helper to all ocean
+edges would introduce an unsupported force model. The retained continental law
+is a reduced repulsive-contact approximation relative to a 35 km continent, not
+a complete, pressure-gauge-independent global gravitational-energy model.
+Future stress assembly must describe that limitation and include every force
+actually used by this reduced model. No failed physical gate is waived.
+
+Reproduce from `gpu-pressure-closure` (full/target/freeplate),
+`gpu-pressure-vertex-half` (half-dt collision), `gpu-pressure-vertex-forces`
+(existing forces), and `gpu-pressure-closure-before-warm` /
+`gpu-pressure-closure-warm` (timed closure). Frozen bundles, source maps and raw
+measurements remain in the task evidence directory. Typecheck and focused lint
+pass. GPU fracture/deformation, bounded scheduling, physical target mismatches
+and final interactive/full-suite gates remain open.
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-pressure-closure-before-level-8.json` | `29f581fe76b16b07f9093996015d7c5575ff1ea5c2cc2e318f0ea6784a8e72e8` |
+| `hardware-pressure-closure-before-level-9.json` | `adebc88ea870904c090d789b124714b64ff24f3a55720f8b30ec609ee630df96` |
+| `hardware-pressure-closure-level-8.json` | `f8e8fd0e8a5263c721267a76641b8f1024cafb19a3dd85a36e13da957cdef7a2` |
+| `hardware-pressure-closure-level-9.json` | `8c2641817bc9b7e33eb6c1763ece16b9a351c7839337d241164da347bc2a1a6f` |
+| `hardware-pressure-closure-before-warm-level-9.json` | `c44912c5123c6845f79e349d245fa3463700c95278df96c1e4adcc9dc60c8234` |
+| `hardware-pressure-closure-warm-level-9.json` | `2bfa6c5945dadacc538c14adee72c166ce99a26bb29661caaee3540886dadf6a` |
+| `hardware-pressure-vertex-forces-level-0.json` | `b20a5f775fb909b4fdcd233648990d99bccbc9b1bde6f5bc2fa939da3e2a9eb6` |
+| `hardware-pressure-closure-freeplate-level-9.json` | `3db1d9d9ab6b62a88fa84638377b7dc40a155b8438f41cc02357d50d31e65e3c` |
+| `hardware-pressure-closure-full-level-8.json` | `d4f3e479af105e113a36a618a19a4da747c646d7c0f548c46f74621dc7973637` |
+| `hardware-pressure-closure-target-level-9.json` | `309bf9618216147b2cd9a9d98dd0c876c25b03d5c1093f8db933170fc752bf30` |
+| `hardware-pressure-vertex-half-level-8.json` | `c232b10012af1ccd9ebed091003f98e1bcc25dac4accdde6ebd4bf018c60df31` |
+| `hardware-pressure-vertex-half-level-9.json` | `31f7cc49216c14b8be5c1aefbea6c0fa95d8190593e0ea266dd07b4793078edb` |
+| `hardware-signed-pressure-target-level-8.json` | `caf8914b4a1c92f6a404d62f86ebf88d71799ad79952f461f48cf3f3e0168e58` |
