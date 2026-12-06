@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T15:33:38Z
+updated_at: 2026-12-06T15:47:44Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -220,3 +220,5 @@ Bounded public submit/observe API retains all requested time with no submission 
 Shared per-world shader geometry preserves every all-slot center/canonical/neighbor result atL3/8/9, no new pass/buffer/binding. L9movement shader419266→330053chars; first-submit CPU median2958.3→1380.1ms across3freshpages, full GPU completion variable5.19–8.26s; not rendered pacing. Pressure closure exactlyzero, all9 bounded lifecycle groups and active river/force composition pass. FullL8 all check values/targets identical73/32/4, L9collision11/0. Reproduced stale single-float CFL fixture failures before extraction; final explicit absolute endpoint and exact paired pending checks pass11groupsL8/9. Movement fixture now10Myr/10rivers, positivity/uniformity/inventory pass. Typecheck/lint and raw hashes recorded. Physical GPUfracture, feature targets and final interactive validation remain open.
 
 Isolated finite-cell membrane energy products pass200 GPU cases against independent80-point cap quadrature: basal3.90e-7/membrane2.49e-7 normalizederror, positive self energies, exactrepeat. Factored coupled weak mode atL9 retains6.06e-12 with2.39e-8relative error, no damping floor. Eight-pass200-sample fixture costs19.08–30.37ms per128 evaluations; not live assembly/frame cost. No live pass/storage; typecheck/lintpass and equations/hashes recorded. Next mechanics work is coupled force assembly/solve and conservative deformation/localization before physical fracture can replace the CPU bridge. Feature targets and final rendered pacing/validation remain open.
+
+Isolated signed64 fixed-point/paired publication passes22 independent BigInt GPU cases: exact words, invalid-input exclusion, rounding boundaries, carries/cancellation and repeat; decoded error0. Synthetic32cycles median1.49504msGPU, <=2bindings, no live pass/storage change. Independent L9 one-cell matrix witness shows float32 soft-mode stiffness8.09times too large; paired entries preserve it. Typecheck/lint pass, hashes recorded. Coupled force matrix/solve, conservative deformation/localization/fracture and all physical/pacing/final gates remain open.

@@ -615,3 +615,28 @@ errors are3.90e-7/2.49e-7. The L9 coupled weak basal mode remains6.0632623e-12,
 with2.39e-8relative error; all self energies are nonnegative and repetition is
 bit exact. No live pass/storage changes. Coupled force assembly/solve,
 conservative deformation, localization and physical rupture remain open.
+
+
+## Compensated matrix accumulation (isolated)
+
+`wideFloat` rounds float32 contributions into two-word signed fixed-point sums,
+using an exact power-of-two scale (0–60 fractional bits). It rejects nonfinite
+inputs and magnitudes reaching2^62 integer units, leaving the sum unchanged.
+The caller must separately bound the accumulated total; this helper does not
+turn a modulo64-bit overflow into a valid physical matrix. Ties round away from
+zero, including neighbors of half-integers and already integral large floats.
+
+Publication converts four exact16-bit limbs into a normalized float32 pair,
+retaining small residuals after large positive/negative cancellation. Plain
+float32 matrix entries can erase the finite-cap weak modes: the independent
+one-cell L9 witness with sheet viscosity1e19Pa·s, thickness100km, basal viscosity
+1e20Pa·s and layer200km has true smallest eigenvalue1.819e-9. Single-float entries
+give1.472e-8 (8.09times too stiff); paired entries give1.819e-9. These witness
+parameters are not a selected live constitutive model.
+
+The isolated22-case GPU fixture compares exact words against an IEEE-bit/BigInt
+reference, including invalid values, carries, individual rounding boundaries,
+4097-contribution partial workgroups and exact repeated publication. All pass;
+paired decoded errors are zero at the JavaScript reference precision. No live
+pass or storage is added. Accurate matrix products, force balance and physical
+deformation/fracture integration still need their own validation.
