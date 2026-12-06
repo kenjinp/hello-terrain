@@ -1659,3 +1659,56 @@ existing analytic rigid-motion flux. Full-suite status remains73 passing/32
 failing/4 deferred at the latest full run. Feature matching, physical localization
 and rupture, live integration, and actual L9 cold/warm/river/rift pacing remain
 open. Typecheck and focused lint pass.
+
+
+## Conservative local material transport (experimental)
+
+`plateMembraneFlux` assembles the same P1 weak-form edge flux as the local
+pressure builder, with a separately supplied rigid background represented by
+shared vertex stream-function differences. Each undirected edge is evaluated
+in canonical order and reversed by negating both words. The local divergence
+is stored separately; rigid rotation has analytically zero divergence. This
+preserves the pressure/volume adjoint and the existing rigid-motion identity.
+It does not resolve the still-failing full-field operator subtraction witness
+or select a multi-plate contact/rupture model.
+
+`plateMembraneAdvection` advances four nonnegative columns by first-order
+upwind finite volumes. Its flux-difference form is algebraically
+sum(F*(upwind-central)) + central*div(F); the exact zero rigid divergence
+preserves a uniform state, including low words. The GPU maximum outgoing
+flux/area selects dt<=.5/(1+2^-20)/maxRate. This is a numerical positivity
+interval, not a physical rate cap. Areas are explicit inputs. Invalid columns,
+areas, intervals or incomplete flux reject the entire publication. The owner
+publishes both high and low density words and advances its GPU clock only
+when complete. No clipping, inventory redistribution or Jacobian rescale is
+used. Fixed experiment submissions never depend on readback.
+
+The first single-word version failed the unchanged2e-6 inventory limit at L9:
+1024 smooth-rotation steps accumulated1.35784e-5 relative mass error. Retaining
+rounding remainders reduced that error to8.835e-14. The first paired variant
+also exposed tiny rounded rigid-divergence errors; the equivalent flux-difference
+form restores exact uniform-column preservation without weakening its assertion.
+Both failures and the initial observer-before-allocation error remain in evidence.
+
+All6 flux groups and10 advection groups now pass L3/L8/L9. At L9 all6,291,456
+directed edge transfers have exact opposite partners; local inflow/divergence
+error7.873e-9 and pressure-work error2.971e-8 are below3e-6. Separate1e-8 local
+corrections survive a large rigid background with relative error9.659e-8.
+Sharp mixed columns retain positivity and tracer bounds; mass errors are
+3.428e-12 with uniform areas and1.079e-12 with deliberately unequal areas.
+Zero intervals, invalid input, whole-publication rejection and exact reset
+recovery pass. Smooth rigid-rotation perturbation errors at L3/L8/L9 are
+.06670488/.00262703/.00141399 over a fixed.25 interval, consistent with the
+expected first-order spatial accuracy; this is not a higher-order claim.
+
+New optional L9 flux state is58,835,008B (three passes); transport scratch and
+control use33,620,056B (seven passes), plus the owner's paired columns and
+publication pass. On the hardware RTX4090/Chrome158 path, the final1024-step
+L9 run costs983.586ms GPU, largest step2.805ms, CPU submission14.4ms for the
+whole budget. Eight flux rebuilds cost68.623/64.222/64.472ms in the final run;
+earlier repeated trials ranged4.098–69.267ms, showing substantial device
+contention. These are isolated compute measurements, not rendered frame pacing.
+Typecheck and focused lint pass. The live full feature result remains73 passing,
+32 failing and4 deferred; live material/contact integration, thermal state,
+yielding/rupture, feature matching and actual L9 cold/warm/river/rift pacing
+remain open.
