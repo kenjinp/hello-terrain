@@ -153,6 +153,9 @@ const angleOf = (dropMetres: number, km: number) =>
  * `seaward` is a line of samples in that order. The shelf runs from the
  * shore to the shelf break, which is the first place the sea bed falls
  * away at more than one degree; the slope runs from there down to 3,000 m.
+ * Samples are half a cell apart and averaged along the coast, so the fall
+ * is taken over two of them: over one, a sample that is half shelf and
+ * half slope reads as the deepest of the shelf.
  */
 function marginShape(seaward: Sample[], step: number) {
   const none = {
@@ -168,8 +171,8 @@ function marginShape(seaward: Sample[], step: number) {
   shore++;
   if (shore <= 0 || shore >= seaward.length - 1) return none;
   let edge = -1;
-  for (let k = shore; k < seaward.length - 1; k++) {
-    if (angleOf(seaward[k].elevation - seaward[k + 1].elevation, step) > 1) {
+  for (let k = shore; k < seaward.length - 2; k++) {
+    if (angleOf(seaward[k].elevation - seaward[k + 2].elevation, 2 * step) > 1) {
       edge = k;
       break;
     }

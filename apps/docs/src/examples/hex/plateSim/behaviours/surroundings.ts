@@ -1,6 +1,6 @@
 import { float, If, max, min, pow, select } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { EROSION_MYR, PLAINS, SEA_LEVEL_CRUST, USUAL_EROSION } from "../constants";
+import { EROSION_MYR, SEA_LEVEL_CRUST, USUAL_EROSION } from "../constants";
 import { elevationOf, isContinent } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
@@ -36,6 +36,8 @@ const WAVE_BASE = 0.016;
 export type Surroundings = {
   /** How many neighbours are continent. */
   continents: Node;
+  /** How many neighbours a river could reach this parcel across: land, or shelf already filled to the waves. */
+  shores: Node;
   /** Continental crust flowing in from thicker crust next door, less what flows out to thinner. */
   spreading: Node;
   /** Bedrock this parcel loses to erosion, and sediment it gains less what it passes on. */
@@ -63,20 +65,26 @@ export type Surroundings = {
  * All of these are set as distances covered in a time (see `constants.ts`),
  * not as shares per cell, so a range is as wide in km at one level of the
  * grid as at another.
- * - Erosion. Uplands wear down in proportion to how steeply they fall to
- *   the neighbour, counting the fall only as far as the level of the
- *   plains: lowlands and coasts do not wear away, and flat ground does not
- *   erode however high. What comes off is laid on that neighbour as
- *   sediment.
+ * - Erosion. Land wears down towards the level its rivers can cut to: sea
+ *   level at the coast, rising gently inland (`systems/grade.ts`). The
+ *   further above that level it stands the faster it goes, so a range is
+ *   cut down quickly and a plain hardly at all. What comes off goes to
+ *   the coasts (`rivers.ts`).
  * - Sediment moves on downhill wherever the slope is steeper than it can
  *   rest at. In shallow water that is almost no slope at all, so what
  *   rivers bring to a coast is swept outward into a flat shelf, as wide as
  *   however much has arrived; at the shelf's edge it drops down the
  *   continental slope, which is the slope it rests at in deep water.
  */
-export function surveySurroundings(world: World, parcel: Parcel, fault: Node): Surroundings {
+export function surveySurroundings(
+  world: World,
+  parcel: Parcel,
+  fault: Node,
+  grade: Node,
+): Surroundings {
   const { years, erosionRate, shelfDrop } = world.uniforms;
   const continents = float(0).toVar();
+  const shores = float(0).toVar();
   const spreading = float(0).toVar();
 
   const silting = float(0).toVar();
@@ -91,17 +99,19 @@ export function surveySurroundings(world: World, parcel: Parcel, fault: Node): S
   // that once made a parcel give to all six neighbours and receive from one.
   const share = years.mul(world.sharePerSpread).toVar();
   const erosion = erosionRate.div(USUAL_EROSION).toVar();
-  // Erosion: land loses height above the plains at a rate that goes with
-  // that height (see `EROSION_MYR`). It does not depend on the neighbours,
-  // so it is the same at every level of the grid.
+  // Erosion: land loses height above the level its rivers can cut to
+  // (`systems/grade.ts`) at a rate that goes with that height (see
+  // `EROSION_MYR`). Neither depends on the size of a cell, so it is the same
+  // at every level of the grid.
   const eroded = select(
     mineErodes,
-    max(mine.sub(PLAINS), 0).mul(min(years.mul(erosion).div(EROSION_MYR), 0.2)),
+    max(mine.sub(grade), 0).mul(min(years.mul(erosion).div(EROSION_MYR), 0.2)),
     float(0),
   ).toVar();
   const carry = min(share.mul(erosion).mul(world.spreads.sediment), MOST_CARRIED).toVar();
   return {
     continents,
+    shores,
     spreading,
     eroded,
     silting,
@@ -136,6 +146,16 @@ export function surveySurroundings(world: World, parcel: Parcel, fault: Node): S
 
       const theirs = elevationOf(theirRest, theirCrust, theirTag).toVar();
       const fall = mine.sub(theirs).toVar();
+      // A river reaches the sea across land, and across a shelf it has
+      // already filled. A volcanic island has no river to speak of.
+      If(
+        theirs
+          .greaterThan(-WAVE_BASE)
+          .and(isContinent(theirCrust).or(theirRest.z.greaterThan(theirTag.w))),
+        () => {
+          shores.addAssign(1);
+        },
+      );
       // Sediment: down any slope steeper than it rests at, and never more
       // than a sixth of what is there, so six neighbours cannot overdraw it.
       // Rivers carry it across land on a gentle slope. In water shallower

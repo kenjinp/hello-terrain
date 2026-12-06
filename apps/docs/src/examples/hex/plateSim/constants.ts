@@ -108,7 +108,8 @@ export const HEAT_FADE_YEARS = 9;
  *   continent beside it.
  */
 /**
- * How long land takes to lose all but 1/e of its height above the plains,
+ * How long land takes to lose all but 1/e of its height above the level its
+ * rivers can cut to,
  * in million years, at the usual erosion setting. Rivers lower a range at a
  * rate that goes with its relief (about 0.15 mm a year for each km), and
  * the crust below floats back up for most of what is taken, so the height
@@ -116,6 +117,14 @@ export const HEAT_FADE_YEARS = 9;
  * years, whatever the width of the range or the size of a cell.
  */
 export const EROSION_MYR = 70;
+/**
+ * The slope a river keeps once it has finished cutting, in metres of rise
+ * for each km inland: the grade of a large lowland river. Land is not worn
+ * below the level this gives it (`systems/grade.ts`), so a continent's
+ * interior 1,000 km from the sea settles near 500 m and its coasts near
+ * sea level.
+ */
+export const RIVER_GRADE = 0.5;
 export const SEDIMENT_SPREAD = 15000;
 export const COLLAPSE_SPREAD = 12000;
 export const CREEP_SPREAD = 12;

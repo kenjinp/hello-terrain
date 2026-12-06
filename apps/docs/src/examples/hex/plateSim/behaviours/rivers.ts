@@ -4,8 +4,8 @@ import { COUNTER_COAST, COUNTER_RIVER_LAID, COUNTER_RIVER_LOAD, RIVER_SCALE } fr
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
-/** Rivers fill the sea at a coast to this far below sea level and no higher (as a height; about 50 m). */
-const FILLS_TO = 0.006;
+/** Rivers fill the sea at a coast to this far above sea level and no higher (as a height; about 20 m): a delta's plain. */
+const FILLS_TO = 0.003;
 
 /**
  * Rivers: what is worn off the land is carried to the sea.
@@ -14,9 +14,11 @@ const FILLS_TO = 0.006;
  * to the coast, so the rock that erosion takes off the land is not handed
  * from cell to cell. It is added to one account for the whole planet
  * (`plates/rivers.ts`), and laid down as sediment in the sea along the
- * coasts, filling it towards sea level and no higher. From there it slumps
- * seaward at its own resting slope (`surroundings.ts`), which is what
- * builds a shelf out from a coast.
+ * coasts, filling it to just above sea level and no higher: a delta's
+ * plain, which is new land. A river crosses what it has already filled, so
+ * a delta builds outward from the shore, nearest water first. What is laid
+ * also slumps seaward at its own resting slope (`surroundings.ts`), and
+ * that is what makes the shelf in front of the plain.
  *
  * The account is exact: what is taken and what is laid are both counted in
  * whole units, each amount rounded up or down at random in proportion, so
@@ -38,7 +40,7 @@ export function carryToSea(world: World, parcel: Parcel, eroded: Node, coastal: 
     atomicAdd(world.counters.node.element(row.add(uint(COUNTER_RIVER_LOAD))), uint(taken));
   });
   // Room left in the sea here, if this is sea at a coast.
-  const room = max(parcel.elevation().negate().sub(FILLS_TO), 0).toVar();
+  const room = max(float(FILLS_TO).sub(parcel.elevation()), 0).toVar();
   If(coastal.and(room.greaterThan(0)), () => {
     atomicAdd(world.counters.node.element(row.add(uint(COUNTER_COAST))), uint(1));
     const laid = floor(min(world.uniforms.riverDrop, room).mul(RIVER_SCALE).add(chance)).toVar();

@@ -23,7 +23,7 @@ const PARTING = -0.25;
  */
 export function fillGap(world: World, slot: Node, center: Node, home: Node, arrival: Arrival) {
   const position = turnBack(world.plateRotation(max(home, 1)), center);
-  const parting = world.fault.node.element(slot).lessThan(PARTING);
+  const parting = world.fault.node.element(slot).x.lessThan(PARTING);
   If(
     arrival.strangers.lessThan(0.5).or(parting.not()).and(arrival.nearestGap.lessThan(1e8)),
     () => {

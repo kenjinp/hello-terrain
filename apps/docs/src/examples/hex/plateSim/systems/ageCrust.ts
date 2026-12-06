@@ -29,14 +29,15 @@ export function createAgeCrust(world: World) {
       const center = hexCenter(cell, int(world.level)).toVar();
       const parcel = readParcel(world, slot);
 
-      const around = surveySurroundings(world, parcel, world.fault.node.element(slot).toVar());
+      const here = world.fault.node.element(slot).toVar();
+      const around = surveySurroundings(world, parcel, here.x, here.y);
       const squeeze = surveySqueeze(world, parcel);
       world.forEachNeighbour(cell, (found) => {
         const theirSlot = found.toVar();
         const theirRest = world.rest.read[1].element(theirSlot).toVar();
         const theirCrust = world.crust.read[1].element(theirSlot).toVar();
         const theirTag = world.tag.read[1].element(theirSlot).toVar();
-        around.visit(theirRest, theirCrust, theirTag, world.fault.node.element(theirSlot));
+        around.visit(theirRest, theirCrust, theirTag, world.fault.node.element(theirSlot).x);
         squeeze.visit(theirRest, theirCrust, theirTag);
       });
       squeeze.settle();
@@ -46,7 +47,7 @@ export function createAgeCrust(world: World) {
       // What is taken is carried off to the coasts by rivers (`rivers.ts`).
       parcel.sediment.assign(max(parcel.sediment.add(around.silting), 0));
       // A trench is no place for a delta: what reaches it goes down with the floor.
-      const coastal = around.continents
+      const coastal = around.shores
         .greaterThan(0.5)
         .and(floor(parcel.tag.x).notEqual(CAUSE_SINKING));
       const taken = carryToSea(world, parcel, around.eroded, coastal);

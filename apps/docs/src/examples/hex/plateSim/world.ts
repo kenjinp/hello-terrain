@@ -88,8 +88,10 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   // For each cell near a plate boundary: how head-on the plates there are
   // closing, from 1 through 0 (sliding past) to -1 (parting). See
   // `systems/faults.ts`.
-  const faultAttribute = new StorageBufferAttribute(new Float32Array(slotCount).fill(1), 1);
-  const fault = storage(faultAttribute, "float", slotCount);
+  // Beside it, for every cell: how low rivers can cut the land there
+  // (`systems/grade.ts`).
+  const faultAttribute = new StorageBufferAttribute(new Float32Array(slotCount * 2).fill(1), 2);
+  const fault = storage(faultAttribute, "vec2", slotCount);
   // Hotspots: where each is and how strongly it burns. A handful of
   // numbers, so they go as uniforms too.
   const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
