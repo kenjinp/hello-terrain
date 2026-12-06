@@ -9,6 +9,7 @@ import {
   COUNTER_ARC_LAID,
   COUNTER_ARC_SITES,
   COUNTER_COAST,
+  COUNTER_CRUST_LAID,
   COUNTER_SEA_SEDIMENT_MOVED,
   COUNTER_SEA_SEDIMENT_SETTLED,
   SEA_SEDIMENT_SCALE,
@@ -50,6 +51,8 @@ export type PlateCount = {
   /** Continental crust the last moves lost from this plate, per step, and the weight of collision belt it has to take it back. */
   crustLost: number;
   joins: number;
+  /** Crust its collision belts were handed back, per step. */
+  crustLaid: number;
 };
 
 export type Census = {
@@ -129,6 +132,7 @@ export function takeCensus(
     const settled = count(COUNTER_CRUST_SETTLED) / CRUST_COUNT_SCALE;
     const moved = count(COUNTER_CRUST_MOVED) / CRUST_COUNT_SCALE;
     const plateJoins = count(COUNTER_JOINS) / JOIN_SCALE;
+    const crustLaid = count(COUNTER_CRUST_LAID) / RIVER_SCALE;
     crustSettled += settled;
     crustMoved += moved;
     joins += plateJoins;
@@ -167,6 +171,7 @@ export function takeCensus(
       resist,
       crustLost: settled - moved,
       joins: plateJoins,
+      crustLaid,
     });
   }
   return {

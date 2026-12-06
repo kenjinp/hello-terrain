@@ -1,9 +1,6 @@
 import type { Clock } from "../types";
 import type { Census } from "./census";
 
-/** The most crust a cell of collision belt is handed back in one step. */
-const MOST_PER_STEP = 0.05;
-
 /**
  * Ledger: rock is not lost by moving it.
  *
@@ -30,8 +27,8 @@ export function settleLedger(census: Census, clock: Clock, stepped: number) {
   // Each plate keeps its own account, so crust lost in one collision is
   // handed back in that collision and not in another across the planet.
   let counted = 0;
-  for (const { plate, crustLost, joins } of census.counts) {
-    plate.owed = (plate.owed ?? 0) + crustLost * stepped - (plate.repaying ?? 0) * joins * stepped;
+  for (const { plate, crustLost, crustLaid } of census.counts) {
+    plate.owed = (plate.owed ?? 0) + (crustLost - crustLaid) * stepped;
     counted += crustLost;
   }
   // What plates that no longer exist lost is shared among the rest.
@@ -45,7 +42,8 @@ export function settleLedger(census: Census, clock: Clock, stepped: number) {
     // Pay a third of what is owed over about as many steps again, spread
     // over the belt the plate has now.
     const due = joins * Math.max(stepped, 1) * 3;
-    plate.repaying = plate.owed > 0 && joins >= 1 ? Math.min(plate.owed / due, MOST_PER_STEP) : 0;
+    // No cap here: each cell takes no more than it can (`mountains.ts`).
+    plate.repaying = plate.owed > 0 && due > 0 ? plate.owed / due : 0;
     clock.owed += plate.owed;
   }
   // Land that docks changes plate, so one plate's loss can be another's

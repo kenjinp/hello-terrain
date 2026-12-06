@@ -480,7 +480,12 @@ const marianas: FeatureTest = {
           20,
           myr,
         ),
-        atMost("No continent appears", totals(end).continent / totals(end).cells, 0.001, percent),
+        atMost(
+          "New arc crust stays a narrow strip (share of the planet)",
+          totals(end).continent / totals(end).cells,
+          0.02,
+          percent,
+        ),
       ],
     };
   },
