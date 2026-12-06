@@ -97,7 +97,11 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const windowColorNode = createColorNode(world, mantle, "window");
 
   const params: PlateSimParams = { ...DEFAULT_PARAMS };
-  const tuning = { slabPull: params.slabPull, collisionGrip: params.collisionGrip };
+  const tuning = {
+    slabPull: params.slabPull,
+    collisionGrip: params.collisionGrip,
+    mantleDrive: params.mantleDrive,
+  };
   const plates: Plate[] = [];
   const dice: Dice = { next: mulberry32(1) };
   const clock: Clock = {
@@ -152,6 +156,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       uniforms.hotspotRate.value = params.hotspotRate;
       tuning.slabPull = params.slabPull;
       tuning.collisionGrip = params.collisionGrip;
+      tuning.mantleDrive = params.mantleDrive;
       uniforms.shelfDrop.value = world.shelfStep(params.slopeWidthKm);
       uniforms.landCarry.value = world.landCarryFor(params.crumpleDepthKm);
       pulseHotspots(world, params.hotspots, clock.time);
@@ -197,6 +202,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         mergePass,
         surveyor,
         pieces,
+        mantle,
         plates,
         clock,
         dice,
@@ -221,6 +227,9 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       plateSpeedsCmPerYear: plates
         .filter((plate) => plate.active)
         .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1),
+      plateDriftsCmPerYear: plates
+        .filter((plate) => plate.active)
+        .map((plate) => Math.hypot(...plate.flow) * PLANET_RADIUS_KM * 0.1),
     }),
     dispose() {
       for (const pass of [movePass, agePass, splitPass]) pass.dispose();

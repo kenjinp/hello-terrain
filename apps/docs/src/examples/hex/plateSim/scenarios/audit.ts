@@ -257,8 +257,9 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
         {
           const acc = planet.status().accounts;
           const pc = (v: number) => ((100 * v) / rock0).toFixed(1);
+          const dr = [...planet.status().plateDriftsCmPerYear].sort((a, b) => a - b);
           say(
-            `        of the starting rock: crust ${pc(crustSum)}%, sediment on continents ${pc(landSed)}%, on sea floor ${pc(seaSed)}%, volcanic ${pc(volc)}%; accounts: collisions ${pc(acc.crust)}%, rivers ${pc(acc.rivers)}%, arcs ${pc(acc.arcs)}%; plates merged so far: ${planet.status().welds}`,
+            `        of the starting rock: crust ${pc(crustSum)}%, sediment on continents ${pc(landSed)}%, on sea floor ${pc(seaSed)}%, volcanic ${pc(volc)}%; accounts: collisions ${pc(acc.crust)}%, rivers ${pc(acc.rivers)}%, arcs ${pc(acc.arcs)}%; plates merged so far: ${planet.status().welds}; mantle drift under the plates med/max cm/yr: ${(dr[Math.floor(dr.length / 2)] ?? 0).toFixed(1)}/${(dr[dr.length - 1] ?? 0).toFixed(1)}`,
           );
         }
         if (T + EVERY > END) {

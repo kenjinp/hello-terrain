@@ -19,6 +19,12 @@ export type PlateSimParams = {
   slabPull: number;
   /** How hard colliding continents hold each other back; 1 is the tuned strength. */
   collisionGrip: number;
+  /**
+   * How much of a plate's drift comes from the flow of the mantle under it,
+   * read off the mantle's heat; 1 is all of it. At 0 the flow under each
+   * plate turns at random instead, as it did before the mantle was kept.
+   */
+  mantleDrive: number;
 };
 
 export const DEFAULT_PARAMS: PlateSimParams = {
@@ -31,6 +37,7 @@ export const DEFAULT_PARAMS: PlateSimParams = {
   hotspotRate: 0.12,
   slabPull: 1,
   collisionGrip: 1,
+  mantleDrive: 1,
 };
 
 export const PLATE_SIM_VIEWS = [
@@ -123,6 +130,8 @@ export type PlateSimStatus = {
   land: number;
   /** How fast each plate is turning, as the speed of its fastest point on an Earth-sized planet. */
   plateSpeedsCmPerYear: number[];
+  /** How fast the mantle under each plate would carry it with nothing else acting, on the same scale. */
+  plateDriftsCmPerYear: number[];
   /** Rock in the books and not on the map: crust collisions have yet to be handed back, and river load not yet laid at a coast (as heights summed over cells). */
   inTransit: number;
   /** The three accounts behind that, signed: crust owed to collision belts, river load not yet laid, trench sediment not yet returned by arcs. */
