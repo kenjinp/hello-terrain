@@ -1477,3 +1477,31 @@ All nine analytic checks now pass within1e−8m (`vertical-units-before.json`, `
 The fresh full `physical-units-before` checkpoint has completed eleven scenarios: ridge5/2, Andes10/3, island-arc8/1, collision11/0, rift6/3, margin9/2/1, hotspot6/2/1, transform5/2/1, accretion3/3, erosion7/0/1, level agreement3/2. Its level7/8 Andes height differs44% and width67%; erosion height differs4% and width0%. Margin physical volume is92.9047% despite100% in the old model-unit check. Planet is still running. Cross-level results now include five comparisons, so totals must be counted from the completed suite, not the historical108-check count.
 
 The sliding gauge queue also records the maximum outgoing column fraction in one extra counter word (18,436bytes total added counters). Its curved level8 probe requires at most1/2 outgoing fraction: volcanic reconstruction is bounded at1.5× the source column, but the monotone continental/sediment face reconstruction can reach2×. The stricter bound covers all three reservoirs. This diagnostic adds no pass or binding and is still pending.
+
+
+## Completed full checkpoint before physical-unit corrections
+
+The full level8 suite frozen at1f28198 finishes **80pass,25fail,4deferred** in4809.72s of summed scenario time. Chrome145 reports the Google SwiftShader adapter; the eight-storage-binding guard remains active. CPU diagnostics overlapped parts of this correctness run, so this is not a warmed frame benchmark. Original targets and thresholds are unchanged. The present five-check level-agreement scenario makes109total checks, versus108in the historical baseline.
+
+| Scenario | Pass | Fail | Deferred | Seconds |
+| --- | ---: | ---: | ---: | ---: |
+| ridge | 5 | 2 | 0 | 265.14 |
+| andes | 10 | 3 | 0 | 256.28 |
+| island-arc | 8 | 1 | 0 | 255.43 |
+| collision | 11 | 0 | 0 | 284.54 |
+| rift | 6 | 3 | 0 | 339.78 |
+| margin | 9 | 2 | 1 | 823.30 |
+| hotspot | 6 | 2 | 1 | 273.94 |
+| transform | 5 | 2 | 1 | 199.59 |
+| accretion | 3 | 3 | 0 | 195.39 |
+| erosion | 7 | 0 | 1 | 412.53 |
+| levels | 3 | 2 | 0 | 87.02 |
+| planet | 7 | 5 | 0 | 1416.79 |
+
+Planet passes bimodality7.6%, mean land690m, land above3000m3.1%, drowned continental margins26.3%, old model-unit rock95.9%,11plates and median speed2.4cm/yr. Land20.5%, continental area27.6%, maximum11210m, sea4920m and shallow sea2.4% still fail. Its physical column-volume ratio is88.34%; the95.9% model-unit result does not establish physical conservation.
+
+Complete raw evidence is `physical-units-before-level-8.json`, preserved as `preserved-20261206-physical-units-before-level-8.json`; SHA256 `b0471db27a3f7384a1f048ed810ea9ee59489940ad4fc20927714f4d46ce538a`. `physical-units-before-checks.json` contains every check without map/height arrays. The comparison after dimensional correction is queued, and final-head evidence remains outstanding.
+
+Firstmate's steering004 reports checkpoint77f5571 pushed and verified on `origin/fm/terrain-plate-scenarios`. That checkpoint publication is separate from final feature validation. Work continues on the same branch.
+
+A stricter movement-bound prototype retries only the move pass when measured outgoing fractions exceed0.5, before the input state is overwritten. It restores plate rotations and move-owned counters, retains prior aging counts, and advances physical time only for accepted steps. It adds no GPU buffer/binding; rejected steps add a movement dispatch and readback, whose cost remains unmeasured. A high-spin level5 stress probe will verify conservation, nonnegative columns, passive source bounds, age and exact census totals. Virtual full-docs typecheck passes. This prototype is task-only and unselected.

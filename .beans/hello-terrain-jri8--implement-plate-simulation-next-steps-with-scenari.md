@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T04:48:30Z
+updated_at: 2026-12-06T05:03:19Z
 ---
+
 
 
 
@@ -120,3 +121,6 @@ Sliding-potential additive gauge defect reproduced: curvedL8 contact requests484
 
 
 Repeated tests reject the earlier rounded coupled solver. Bounded hybrid transport with conservative paired fallback passes10pond/coast and9repeatedterrain probes, withphysicalvolumeerror≤3.43e−10 and exacttracked/untracked physical equivalence. CPU-only oldrangeL8/9 stillfailsheight; GPU preservationqueued. Separatecommonverticalunitcandidate corrects five analytic height failures (including1230.77m rise from1000m lava); all9analyticchecks andfullvirtualdocstypecheckpass. Minimumcontinental-endmember mixture is explicit andunselected. FullcandidateGPU suitequeued; before-suite11scenarioscomplete,planetstillrunning. Featuretargets,finalL8/9agreement,warmcost,no-mistakes andpublicationremainopen.
+
+
+Full1f28198 L8before-physical-unit suite completed80/25/4 in4809.72s onSwiftShader. Collision11/0,erosion7/0; planet7/5, levels3/2. Complete rawproofpreservedwithSHA256andallchecks; physicalplanetvolume88.34% exposesold95.9%model-unitpass. Firstmate reportscheckpoint77f5571 pushedtoorigin/fm/terrain-plate-scenarios; notfinalvalidation. Numericalaudit tightensoutgoingpositivityboundto0.5forallreservoirs; task-onlymeasured-CFLretryprototype typechecks, GPUstresspending. Newphysicsunselectedandfinalgoalsremainopen.
