@@ -117,6 +117,7 @@ export function profile(snapshot: Snapshot, from: number, to: number, halfWidth 
       volcanic: average((c) => c.volcanic),
       age: average((c) => c.age),
       squeeze: average((c) => c.squeeze),
+      cause: columns[0].cause,
       heat: average((c) => c.heat),
     });
   }

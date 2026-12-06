@@ -1,6 +1,7 @@
 import { hexCanonical, hexLocate, hexNeighbors } from "@hello-terrain/hex";
 import * as THREE from "three/webgpu";
 import { CRUST_KM_PER_HEIGHT, LAND_METRES, SEDIMENT_METRES } from "../constants";
+import { CAUSE_COLLISION, CAUSE_UNDER_CONTINENT } from "../crust";
 import { DEFAULT_PARAMS, createPlateSim } from "../index";
 import type { PlateSimParams } from "../types";
 
@@ -151,6 +152,10 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           sea = 0,
           shallow = 0,
           oldest = 0;
+        // Land above 3 km by what holds it up: nothing now, a collision, a slab under the continent, anything else.
+        const highBy = [0, 0, 0, 0];
+        const highCrust = [0, 0, 0, 0];
+        const highSqueeze = [0, 0, 0, 0];
         snap.forEachCell((c, d) => {
           hexLocate(d[0], d[1], d[2], LEVEL, cell);
           const s = cell[0] + n + (cell[1] + n) * width;
@@ -169,6 +174,19 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
             if (c.elevation > -200) shallow++;
           }
           if (!c.continent) oldest = Math.max(oldest, c.age);
+          if (c.elevation > 3000) {
+            const kind =
+              c.squeeze < 0.05
+                ? 0
+                : c.cause === CAUSE_COLLISION
+                  ? 1
+                  : c.cause === CAUSE_UNDER_CONTINENT
+                    ? 2
+                    : 3;
+            highBy[kind]++;
+            highCrust[kind] += c.crustKm;
+            highSqueeze[kind] += c.squeeze;
+          }
         });
         const cells = slots.length;
         const parent = new Int32Array(N);
@@ -272,6 +290,19 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
         }
         const cells_ = row.split("|").map((cell_) => Number.parseFloat(cell_));
         if (T >= END / 2) late.push(cells_);
+        say(
+          `        land above 3 km, % of land (mean crust km, mean squeeze): ${[
+            "unsqueezed",
+            "collision",
+            "over a slab",
+            "other",
+          ]
+            .map(
+              (name, k) =>
+                `${name} ${((100 * highBy[k]) / Math.max(hs.length, 1)).toFixed(2)} (${(highCrust[k] / Math.max(highBy[k], 1)).toFixed(0)}, ${(highSqueeze[k] / Math.max(highBy[k], 1)).toFixed(2)})`,
+            )
+            .join("; ")}`,
+        );
         if (T + EVERY > END) {
           for (const [name, low, high, column, swings] of ACCEPT) {
             const mean = late.reduce((sum, cells) => sum + cells[column + 1], 0) / late.length;

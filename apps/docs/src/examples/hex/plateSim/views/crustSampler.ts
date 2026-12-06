@@ -23,7 +23,7 @@ export function sampleCrust(world: World, direction: Node): CrustSample {
       world.rest.read[0].element(cell.slot),
       crust,
       world.tag.read[0].element(cell.slot),
-      world.fault.node.toReadOnly().element(cell.slot).z,
+      world.fault.read.element(cell.slot).z,
     ).toVar();
     sum.addAssign(
       vec4(elevation, one(elevation.greaterThan(0)), crust.y, crust.w).mul(cell.weight),

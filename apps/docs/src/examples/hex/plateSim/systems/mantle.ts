@@ -117,6 +117,8 @@ export function createMantle(world: World) {
   const own = 6 / (FLOW_REACH_KM / cellKm) ** 2;
   const settled = heats();
   const between = heats();
+  // For drawing. A node of its own: marking `settled` read-only would mark it for the passes that write it.
+  const settledRead = storage(settled.value, "vec2", slotCount).toReadOnly();
   const tally = storage(
     new StorageBufferAttribute(new Uint32Array(slotCount * TALLIES), 1),
     "uint",
@@ -279,7 +281,7 @@ export function createMantle(world: World) {
     },
     /** The heat under a direction, blended between the mantle cells around it. For drawing. */
     heatAt(direction: Node): Node {
-      const read = settled.toReadOnly();
+      const read = settledRead;
       const around = hexTriadUV(octEncode(direction), level);
       const total = float(1e-9).toVar();
       const heat = float(0).toVar();
