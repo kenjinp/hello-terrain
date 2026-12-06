@@ -1076,3 +1076,38 @@ legacy L8 checks/values remain exactly 73/32/4; L9 collision retains 11 passes.
 SCENARIO_RESULTS records hashes, invalid initial timing rows, paired comparisons
 and limits. Consistent live thermal GPE, local deformation/rupture, physical
 feature mismatches and actual rendered performance remain open.
+
+
+## Plate-cooling density moments (isolated)
+
+`behaviours/plateCooling` integrates the same temperature deficit for both
+thermal buoyancy and depth-integrated pressure. For an initially hot plate
+with zero surface temperature and fixed hot base, normalized deficit is
+`u=1-z/H-sum[2*sin(n*pi*z/H)*exp(-n²*pi²*F)/(n*pi)]`, where
+`F=kappa*t/H²`. Its zeroth moment is
+`I0/H=1/2-4/pi²*sum_odd exp(-n²*pi²*F)/n²`, and first depth moment is
+`I1/H²=1/6+2/pi²*sum_all (-1)^n*exp(-n²*pi²*F)/n²`.
+Inputs are physical Myr, km and km²/Myr. Multiplying these moments by
+`rho_m*alpha*Tm` supplies density moments, with the corresponding length-unit
+conversion. The constitutive model and GDH1 parameter examples are described
+by [Cadio and Korenaga (2012), section 3/Table 1](https://doi.org/10.1029/2012JB009524).
+
+For F<=.01, half-space moments `2*sqrt(kappa*t/pi)` and `kappa*t` avoid
+cancellation. At the switch, omitted finite-base corrections to normalized
+moments are about 5.93e-14. Above it, 16 Fourier modes suffice; the first
+omitted exponential is below 4.2e-13. Paired accumulation retains weak moment
+differences. For F>=16, transients are negligible at float32 precision and the
+steady moments H/2 and H²/6 are used. These branches approximate one heat
+equation, not different physical laws. Invalid inputs report invalid and zero
+scratch output; a caller must reject them.
+
+All 58 GPU checks pass against independent temperature-image solutions and
+nested Gaussian quadrature of erfc, over H=25/95/200 km, Fourier numbers from
+0 through 1000, both sides of the numerical switch, unit changes, invalid
+inputs and exact repetition. Maximum relative error is 8.941e-7, below the
+3e-6 criterion. The 56-sample fixture uses 1,792 B and two bindings; 128
+whole-fixture evaluations cost 5.617 / 6.058 / 6.102 ms GPU under contention.
+This is not a whole-grid or rendered timing. The helper adds no live pass or
+storage and does not alter GDH1 elevation. Oceanic basalt semantics, a
+continental geotherm, common compensation and volcanic support still need to
+be selected consistently before live pressure and elevation share this model.
