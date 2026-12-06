@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T03:06:42Z
+updated_at: 2026-12-06T04:05:42Z
 ---
+
 
 
 
@@ -110,3 +111,8 @@ Level8 passive provenance nowpassesallfourprobes: transport2.09e-10,exchange1.08
 
 
 Inspection units now match snapshots, including sea-level elevation and submerged surface-column thickness. Live final-river witness has zero elevation/crust/sediment difference; docs typecheck and focused lint pass. Traced current accretion3/3; whole-column capture candidate6/0 atL8 (57.8% original island solid retained,122km growth,34km root), pending preservation and level agreement. New delivery steering: retain history from718db80; validate without rebasing onto advanced original branch; publish only origin/fm/terrain-plate-scenarios. No publication or completion claim.
+
+
+Physical-volume audit finds direct continental/surface-column transfers use42.9km vs6.5km units: saved margin retains92.9455% physical volume despite its100% model-unit check. Whole-arc6/0 is not physical conservation evidence; its pending old-unit preservation/level9 runs were cancelled. Fresh full1f28198 before-suite is running, firstfour34/6, collision11/0. Unit-conversion candidate preserves volume but exposes land sediment loading and downstream deposition feedback defects. Task-only coupled candidate passes unchanged pond/coast invariants atL5–9 (maxvolumeerror1.43e-8,pond650.0006m,exacttracked/untrackedphysicalequivalence), adds26.27MB CPU scratch atL9; GPU provenance/collision/margin/erosion queued. New physics unselected.
+
+Sliding-potential additive gauge defect reproduced: curvedL8 contact requests484.6% column/step; alignedoffsetreduces10.8%. Task-onlygaugeprototypeadds18,432counterbytes,noextraGPUbinding/pass/readback. L7transform6/1/1 after removingfacefallback, curvedL6uniformfailure remains; classifiercoverageL8/L9is100%, finerGPUtestqueued. Browserrestoredsessionqueues had resumed concurrently and overwrote anearlierpartialfullrawfile; reportcorrected,fullbaselinespreserved,freshsinglepageprofileactive. Featureincomplete,no no-mistakes run orpublication.
