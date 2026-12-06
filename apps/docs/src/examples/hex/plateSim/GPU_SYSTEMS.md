@@ -109,3 +109,11 @@ routing GPU time averages 31.207 ms, area 0.697 ms (three warm repetitions).
 The integration must distribute work across frames and preserve physical time.
 These components do not yet replace `systems/riverErosion.ts`; transport,
 deposition and the authoritative GPU scheduler remain required.
+
+
+`systems/riverIncision.ts` adds an exact capped-affine implicit stream-power solve
+on the GPU receiver forest. Four analytic cases plus time-step refinement pass;
+L7/8/9 equation residuals stay below 7.2e-7 km. L9 incision averages 0.253 ms GPU,
+with 33,620,000 bytes of scratch. It only requests height lowering: conservative
+C/S/V conversion, provenance, transport and deposition are still required before
+it can replace the live CPU river path.

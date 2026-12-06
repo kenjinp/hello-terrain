@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T05:46:50Z
+updated_at: 2026-12-06T05:57:04Z
 ---
+
 
 
 
@@ -136,3 +137,6 @@ GPU-only steering005 acknowledged and prioritized. Isolated Windows Chrome158 no
 
 
 GPU drainage routing builder passes6/6 isolated hardware cases; area remains4/4. Combined real spherical graphL7/8/9 reaches exact contributing counts, zero height error and no unreachable cells. L9 means over3warm repetitions: routes31.207ms GPU/87.233ms completion, area0.697ms GPU/4.433ms completion; newGPUstorage50,430,020B. Runtime integration and bounded frame scheduling still pending. Full dimensional candidate75/30/4 in112.2894s hardware; collision6060m and erosionwidth1.64 regress unchanged gates, so candidate not selected. Typecheck/four-filelintpass. No final completion or publication claim.
+
+
+GPU implicit incision builder passes4analyticfixtures and1/2/4/8-step refinement. It composes capped-affine downstream dependencies inlogarithmicpasses; no CPU behavior calculations/readback. Real spherical L7/8/9 residual<=7.16e-7km, no height bound violations. WarmL9 incision0.253msGPU/4.10mscompletion,33,620,000B scratch; route+area+incision84,050,020B. Produces lowering requests only; conservative material/marker conversion, transport/deposition and live scheduler integration remain required. Typecheck/lintpass.
