@@ -1,5 +1,5 @@
 import { materialPlate } from "../material";
-import { If, float, max, min, select } from "three/tsl";
+import { If, float, max, min, select, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { SEA_LEVEL_CRUST, USUAL_EROSION } from "../constants";
 import { elevationOf, isContinent } from "../crust";
@@ -14,8 +14,9 @@ export type Surroundings = {
   /** Bedrock this parcel loses to erosion, and sediment it gains less what it passes on. */
   eroded: Node;
   silting: Node;
+  provenance?: Node;
   /** Call for each neighbour's records. */
-  visit: (theirRest: Node, theirCrust: Node, theirTag: Node) => void;
+  visit: (theirRest: Node, theirCrust: Node, theirTag: Node, theirProvenance?: Node) => void;
 };
 
 /**
@@ -45,6 +46,7 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
   const spreading = float(0).toVar();
   const eroded = float(0).toVar();
   const silting = float(0).toVar();
+  const provenance = parcel.provenance ? vec3(0).toVar() : undefined;
   const incomingOrigin = float(0).toVar();
   const mine = parcel.elevation().toVar();
   // Shares of a difference that pass between two neighbours this step. All
@@ -62,7 +64,8 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
     spreading,
     eroded,
     silting,
-    visit(theirRest, theirCrust, theirTag) {
+    provenance,
+    visit(theirRest, theirCrust, theirTag, theirProvenance) {
       If(isContinent(theirCrust), () => {
         continents.addAssign(1);
       });
@@ -76,6 +79,14 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
       const ease = share.mul(creep.add(higher.mul(higher).mul(higher).mul(world.spreads.collapse)));
       const transfer = theirCrust.x.sub(parcel.continental).mul(ease).toVar();
       spreading.addAssign(transfer);
+      if (provenance && parcel.provenance && theirProvenance) {
+        const donor = select(
+          transfer.greaterThan(0),
+          theirProvenance.x.div(max(theirCrust.x, 1e-20)),
+          parcel.provenance.x.div(max(parcel.continental, 1e-20)),
+        ).clamp(0, 1);
+        provenance.x.addAssign(transfer.mul(donor));
+      }
       If(transfer.greaterThan(incomingOrigin).and(parcel.continental.lessThanEqual(0)), () => {
         incomingOrigin.assign(transfer);
         parcel.origin.assign(materialPlate(theirCrust.z));
@@ -86,10 +97,21 @@ export function surveySurroundings(world: World, parcel: Parcel): Surroundings {
       // Marine sediment relaxes between submerged neighbours. Rivers
       // deliver land sediment directly to their outlets at sea level.
       If(mine.lessThanEqual(0).and(theirs.lessThanEqual(0)), () => {
-        silting.subAssign(min(max(fall.sub(shelfDrop), 0).mul(carry), parcel.sediment.div(6)));
-        silting.addAssign(
-          min(max(fall.negate().sub(shelfDrop), 0).mul(carry), max(theirRest.z, 0).div(6)),
-        );
+        const sent = min(max(fall.sub(shelfDrop), 0).mul(carry), parcel.sediment.div(6)).toVar();
+        const received = min(
+          max(fall.negate().sub(shelfDrop), 0).mul(carry),
+          max(theirRest.z, 0).div(6),
+        ).toVar();
+        silting.subAssign(sent);
+        silting.addAssign(received);
+        if (provenance && parcel.provenance && theirProvenance) {
+          provenance.y.subAssign(
+            sent.mul(parcel.provenance.y.div(max(parcel.sediment, 1e-20)).clamp(0, 1)),
+          );
+          provenance.y.addAssign(
+            received.mul(theirProvenance.y.div(max(theirRest.z, 1e-20)).clamp(0, 1)),
+          );
+        }
       });
     },
   };

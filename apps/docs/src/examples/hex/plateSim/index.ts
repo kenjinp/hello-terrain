@@ -79,8 +79,12 @@ export type {
  *
  * This file only wires them together.
  */
-export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): PlateSim {
-  const world = createWorld(level, spreads);
+export function createPlateSim(
+  level: number,
+  spreads: Partial<Spreads> = {},
+  diagnostics: { trackInitialVolcanic?: boolean } = {},
+): PlateSim {
+  const world = createWorld(level, spreads, diagnostics.trackInitialVolcanic);
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const exchangePasses = [createExchangeCrust(world, 1), createExchangeCrust(world, 0)];
@@ -119,7 +123,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
 
   return {
     level,
-    bytes: world.slotCount * 16 * 6,
+    bytes: world.slotCount * 16 * 6 + (world.provenance?.bytes ?? 0),
     colorNode,
     mapColorNode,
     windowColorNode,
@@ -185,11 +189,18 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
           pulseHotspots(world, params.hotspots, clock.time);
           world.uniforms.years.value = dt;
           renderer.compute(movePass as never);
+          for (const buffer of [world.rest, world.crust, world.tag]) buffer.cpuCurrent = false;
+          if (world.provenance) world.provenance.cpuCurrent = false;
           const counters = new Uint32Array(
             await renderer.getArrayBufferAsync(world.counters.attribute),
           );
           // Reset or disposal can happen while a readback is in flight.
           if (requestedGeneration !== generation) return;
+          // Three uploads the entire array when creating a storage buffer,
+          // but only later updates consume its ranges. Clear the initial
+          // ranges after the move finishes so a second upload cannot restore
+          // the CPU's reset-time provenance over the GPU's advanced state.
+          world.plates.attribute.clearUpdateRanges();
           const maximumCrust = counters[COUNTER_MAX_CRUST] / MAX_CRUST_SCALE;
           const exchanges = exchangeSubsteps(world, dt, maximumCrust, params.erosionRate);
           counters[COUNTER_MAX_CRUST] = 0;

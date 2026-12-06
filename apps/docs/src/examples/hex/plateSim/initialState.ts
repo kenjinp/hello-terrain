@@ -131,12 +131,23 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   clock.nextSplit = 60 + dice.next() * 80;
   clock.nextTurn = 30 + dice.next() * 40;
 
+  for (const buffer of [world.rest, world.crust, world.tag]) buffer.cpuCurrent = true;
   world.rest.attributes[0].needsUpdate = true;
   world.crust.attributes[0].needsUpdate = true;
   world.tag.attributes[0].needsUpdate = true;
+  world.hotspots.attribute.addUpdateRange(PLATE_SIM_MAX_PLATES * 12, world.hotspots.data.length);
   world.hotspots.attribute.needsUpdate = true;
   world.counters.attribute.needsUpdate = true;
   uploadPlates(world, plates);
+  if (world.provenance) {
+    const trace = world.provenance;
+    trace.cpuCurrent = true;
+    trace.data.fill(0);
+    for (let slot = 0; slot < world.slotCount; slot++)
+      trace.data[slot * 4 + 2] = world.tag.data[slot * 4 + 3];
+    trace.attribute.addUpdateRange(trace.offset, trace.data.length);
+    trace.attribute.needsUpdate = true;
+  }
 }
 
 /**

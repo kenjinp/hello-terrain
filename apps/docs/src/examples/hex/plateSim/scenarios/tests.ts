@@ -1041,9 +1041,17 @@ const accretion: FeatureTest = {
       });
       return sum;
     };
-    const arrived = volcanicOn(start, null);
-    // Islands welded on are counted as new continental crust from then on.
-    const turned = (totals(end).crust - totals(start).crust) * LAND_METRES;
+    const arrived = volcanicOn(start, null) / LAND_METRES;
+    let retained = 0;
+    let remaining = 0;
+    let converted = 0;
+    end.forEachCell((column) => {
+      const traced = column.initialVolcanic;
+      if (!traced) throw new Error("Accretion requires initial volcanic provenance");
+      converted += traced.continental;
+      if (column.plate === 1) retained += traced.continental + traced.volcanic;
+      if (column.plate === 0) remaining += traced.continental + traced.volcanic;
+    });
     // The original continental edge follows the prescribed upper plate.
     // Newly welded continent lies seaward of that material edge, not
     // seaward of the new continent's own first continental sample.
@@ -1059,17 +1067,12 @@ const accretion: FeatureTest = {
       checks: [
         within(
           "Island rock that ends up on the continent's plate, as volcanic rock or new crust",
-          (volcanicOn(end, 1) + turned) / arrived,
+          retained / arrived,
           0.5,
           1.1,
           percent,
         ),
-        atMost(
-          "Island rock still riding the sinking plate",
-          volcanicOn(end, 0) / arrived,
-          0.1,
-          percent,
-        ),
+        atMost("Island rock still riding the sinking plate", remaining / arrived, 0.1, percent),
         within("The continent's plate has grown seaward by", added.widthKm, 50, 400, km),
         within(
           "The sea floor behind carries on going under (share of what was swallowed)",
@@ -1080,7 +1083,7 @@ const accretion: FeatureTest = {
         ),
         atLeast(
           "The continent loses no crust of its own",
-          after.crust / before.crust,
+          (after.crust - converted) / before.crust,
           0.98,
           percent,
         ),

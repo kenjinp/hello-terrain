@@ -1,3 +1,4 @@
+import { readSettledColumns } from "./readback";
 import type { WebGPURenderer } from "three/webgpu";
 import {
   CONTINENT_MIN,
@@ -24,16 +25,10 @@ export async function measurePlanet(
   plates: Plate[],
   clock: Clock,
 ): Promise<Measurements> {
-  // Before the first step the state is only on the CPU.
-  const started = clock.steps > 0;
-  const read = async (buffer: World["rest"]) =>
-    started
-      ? new Float32Array(await renderer.getArrayBufferAsync(buffer.attributes[0]))
-      : buffer.data;
   const [rest, crust, tag] = await Promise.all([
-    read(world.rest),
-    read(world.crust),
-    read(world.tag),
+    readSettledColumns(world.rest, renderer),
+    readSettledColumns(world.crust, renderer),
+    readSettledColumns(world.tag, renderer),
   ]);
 
   let cells = 0;

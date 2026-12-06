@@ -79,6 +79,9 @@ export function transportCrust(
   const columnOf = (r: Node, c: Node, t: Node) => vec3(c.x, r.z, t.w);
   const remaining = columnOf(rest, crust, tag).toVar();
   const rock = vec3(0).toVar();
+  const provenance = world.provenance ? vec3(0).toVar() : undefined;
+  const remainingTrace = world.provenance?.element(0, slot).xyz.toVar();
+  const fraction = (trace: Node, column: Node) => trace.div(max(column, vec3(1e-20))).clamp(0, 1);
   const continentalShare = float(0).toVar();
   const continentalRest = vec4(rest).toVar();
   const continentalCrust = vec4(crust).toVar();
@@ -127,8 +130,9 @@ export function transportCrust(
     );
   };
 
-  const deposit = (r: Node, c: Node, t: Node, amount: Node) => {
+  const deposit = (r: Node, c: Node, t: Node, amount: Node, traced?: Node) => {
     const column = amount.toVar();
+    const retainedTrace = traced?.toVar();
     If(materialPlate(c.z).greaterThan(0).and(column.x.greaterThan(continentalShare)), () => {
       continentalShare.assign(column.x);
       continentalRest.assign(r);
@@ -142,9 +146,15 @@ export function transportCrust(
       // x records continental material, including a thin diluted fringe.
       // Buoyancy thresholds decide ownership, never whether this rock exists.
       column.y.mulAssign(WEDGE_SHARE);
-      column.z.mulAssign(select(elevationOf(r, c, t).greaterThan(0), 1, 0));
+      const island = select(elevationOf(r, c, t).greaterThan(0), 1, 0);
+      column.z.mulAssign(island);
+      if (retainedTrace) {
+        retainedTrace.y.mulAssign(WEDGE_SHARE);
+        retainedTrace.z.mulAssign(island);
+      }
     });
     rock.addAssign(column);
+    if (provenance && retainedTrace) provenance.addAssign(retainedTrace);
   };
 
   const neighbours = Array.from({ length: 6 }, (_, k) => {
@@ -212,17 +222,28 @@ export function transportCrust(
       ).toVar();
       const myColumn = columnOf(rest, crust, tag).toVar();
       const theirColumn = columnOf(theirRest, theirCrust, theirTag).toVar();
-      remaining.subAssign(
-        faceColumn(cell, theirCell, myColumn, theirColumn, outgoing.mul(1.5)).mul(outgoing),
-      );
+      const sent = faceColumn(cell, theirCell, myColumn, theirColumn, outgoing.mul(1.5))
+        .mul(outgoing)
+        .toVar();
+      const received = faceColumn(theirCell, cell, theirColumn, myColumn, incoming.mul(1.5))
+        .mul(incoming)
+        .toVar();
+      remaining.subAssign(sent);
+      if (remainingTrace && world.provenance)
+        remainingTrace.subAssign(
+          sent.mul(fraction(world.provenance.element(0, slot).xyz, myColumn)),
+        );
       deposit(
         theirRest,
         theirCrust,
         theirTag,
-        faceColumn(theirCell, cell, theirColumn, myColumn, incoming.mul(1.5)).mul(incoming),
+        received,
+        world.provenance
+          ? received.mul(fraction(world.provenance.element(0, theirSlot).xyz, theirColumn))
+          : undefined,
       );
     });
   }
-  deposit(rest, crust, tag, remaining);
-  return { rock, continentalRest, continentalCrust, continentalTag };
+  deposit(rest, crust, tag, remaining, remainingTrace);
+  return { provenance, rock, continentalRest, continentalCrust, continentalTag };
 }

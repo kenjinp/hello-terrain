@@ -47,5 +47,6 @@ export function uploadPlates(world: World, plates: Plate[]) {
     data.set(plate?.active ? [...plate.spin, 0] : [0, 0, 0, 0], p * 12 + 4);
     data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
   }
+  attribute.addUpdateRange(0, data.length);
   attribute.needsUpdate = true;
 }

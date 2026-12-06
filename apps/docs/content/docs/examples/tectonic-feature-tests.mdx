@@ -44,7 +44,7 @@ By default a scenario switches off everything the plates do of their own accord:
 
 The checks look at three kinds of thing. *Shape*: how high, how wide, how far from the boundary. *Bookkeeping*: whether crust that should be kept is kept, and whether the right plate went under. *Absence*: that a transform fault raises no mountains, that the far interior of a continent stays low, that a hotspot does not erupt a thousand km from its plume. A few checks are marked *not modelled*, where the simulation keeps nothing that the feature could be measured from.
 
-For island accretion, **old edge** follows the original continent with its prescribed plate motion. Growth and the welded root are measured between the trench and that material edge. Root sampling stops one cell before the old edge, keeping the continent's pre-existing root out of the measurement.
+For island accretion, **old edge** follows the original continent with its prescribed plate motion. Growth and the welded root are measured between the trench and that material edge. Root sampling stops one cell before the old edge, keeping the continent's pre-existing root out of the measurement. Island retention follows a passive marker through volcanic rock, weathered sediment and converted continental crust. Only marked volcanic rock and marked continental crust on the receiving plate count as retained solid island rock. The original continent's inventory excludes that added material; erosion of the old continent therefore cannot be mistaken for loss of the islands.
 
 ## Continental margins
 
@@ -78,11 +78,13 @@ sim.resetScenario({
 
 After the run, `sim.snapshot(renderer)` reads the whole state back once, and `snapshot.at(direction)` gives the column of crust at any place in plain units: height in metres, crust in km, age in million years. `scenarios/geometry.ts` has the helpers the tests are written with: `place(x, north)` for a point on the bench, `profile` for a cross-section averaged along the boundary, `across` and `along` for single lines, and `totals` for what the whole planet holds.
 
+For source accounting, `createPlateSim(level, spreads, { trackInitialVolcanic: true })` marks the volcanic reservoir at each reset. Snapshots then include `column.initialVolcanic` with continental, sediment and volcanic inventories in the model's column units. New magma is unmarked. The accretion runner enables this automatically; ordinary simulations allocate no tracer storage. The optional pair of tracer states uses 32 bytes per grid slot (33.62 MB at level 9), shares an existing GPU binding, and adds no compute pass. River routing also uses an optional 8-byte load per slot.
+
 A test is one entry in `scenarios/tests.ts`: its setup, how long to run, where the window looks, and a `judge` function that turns the two snapshots into checks. `sim.setWindow(center, up, widthKm)` with `sim.windowColorNode` is the square window: the planet seen straight down over one place, in whichever view is set.
 
 ## Limitations
 
 - The bench is still on a sphere. Closing speed falls off towards the poles of the turning, as the cosine of latitude, so only the middle few thousand km behave like a flat tank.
-- Heights are read on the simulation's own scales, on which land and sea are stretched differently (see the plate tectonics page). A pile of volcanic rock is reported as the height it would add on land.
+- Heights are read on the simulation's own scales, on which land and sea are stretched differently (see the plate tectonics page). A pile of volcanic rock is reported as the height it would add on land. Material conversion and provenance conserve equivalent-height column units; they are not a density-resolved geological mass budget.
 - Targets are ranges read off Earth's best-known examples. They are meant to tell a Himalaya from a hill, not to grade a simulation that is within ten percent.
 - At level 6 a cell is 176 km across, and anything narrower than a few cells (shelves, trenches, volcanic lines) cannot pass whatever the rules are. Level 8 or 9 is the fair test.

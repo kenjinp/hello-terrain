@@ -15,6 +15,7 @@ export function createRivers(level: number) {
   const spill = createSedimentSpill(slots, graph.cells.length, graph.neighbours);
   const height = new Float64Array(slots);
   const load = new Float64Array(slots);
+  let tracedLoad: Float64Array | undefined;
   const queued = new Uint8Array(slots);
   const seaQueue: number[] = [];
   const surface = (slot: number, rest: Float32Array, crust: Float32Array, tag: Float32Array) => {
@@ -23,15 +24,40 @@ export function createRivers(level: number) {
   };
 
   return {
-    bytes: graph.bytes + spill.bytes + height.byteLength + load.byteLength + queued.byteLength,
+    get bytes() {
+      return (
+        graph.bytes +
+        spill.bytes +
+        height.byteLength +
+        load.byteLength +
+        queued.byteLength +
+        (tracedLoad?.byteLength ?? 0)
+      );
+    },
     /** Mutate only material columns, preserving plate coordinates and metadata. */
-    erode(rest: Float32Array, crust: Float32Array, tag: Float32Array, years: number, rate: number) {
+    erode(
+      rest: Float32Array,
+      crust: Float32Array,
+      tag: Float32Array,
+      years: number,
+      rate: number,
+      provenance?: Float32Array,
+    ) {
       if (years <= 0 || rate <= 0) return { routeMilliseconds: 0, worn: 0, delivered: 0 };
       for (const slot of graph.cells) height[slot] = surface(slot, rest, crust, tag);
       const began = performance.now();
       const land = graph.route(height);
       const routeMilliseconds = performance.now() - began;
       load.fill(0);
+      const trace = provenance ? (tracedLoad ??= new Float64Array(slots)) : undefined;
+      trace?.fill(0);
+      const removeTraced = (slot: number, reservoir: number, removed: number, column: number) => {
+        if (!provenance || !trace) return;
+        const k = slot * 4 + reservoir;
+        const amount = removed * Math.min(1, Math.max(0, provenance[k] / Math.max(column, 1e-20)));
+        provenance[k] -= amount;
+        trace[slot] += amount;
+      };
       queued.fill(0);
       seaQueue.length = 0;
       // Land lowered exactly to zero still belongs to this routing solve;
@@ -66,12 +92,15 @@ export function createRivers(level: number) {
         const cut = Math.max(0, ((height[slot] - base) * weight) / (1 + weight));
         let remaining = cut;
         const loose = Math.min(rest[k + 2], remaining);
+        removeTraced(slot, 1, loose, rest[k + 2]);
         rest[k + 2] -= loose;
         remaining -= loose;
         const lava = Math.min(tag[k + 3], remaining);
+        removeTraced(slot, 2, lava, tag[k + 3]);
         tag[k + 3] -= lava;
         remaining -= lava;
         const bedrock = Math.min(crust[k], remaining);
+        removeTraced(slot, 0, bedrock, crust[k]);
         crust[k] -= bedrock;
         const removed = loose + lava + bedrock;
         load[slot] += removed;
@@ -86,6 +115,9 @@ export function createRivers(level: number) {
         const next = graph.receiver[slot];
         const k = slot * 4;
         const available = load[slot] + rest[k + 2];
+        const fraction =
+          provenance && trace ? (trace[slot] + provenance[k + 1]) / Math.max(available, 1e-20) : 0;
+        if (trace) trace[slot] = 0;
         load[slot] = 0;
         rest[k + 2] = 0;
         const bed = surface(slot, rest, crust, tag);
@@ -99,10 +131,12 @@ export function createRivers(level: number) {
           Math.max(0, (available - weight * (bed - base)) / (1 + weight)),
         );
         rest[k + 2] = deposited;
+        if (provenance) provenance[k + 1] = deposited * fraction;
         height[slot] = surface(slot, rest, crust, tag);
         const carried = available - deposited;
         if (next >= 0 && carried > 0) {
           load[next] += carried;
+          if (trace) trace[next] += carried * fraction;
           if (queued[next] !== 2) {
             delivered += carried;
             if (!queued[next]) {
@@ -124,11 +158,14 @@ export function createRivers(level: number) {
         const slot = seaQueue[read];
         queued[slot] = 0;
         const available = load[slot];
+        const fraction = trace ? trace[slot] / Math.max(available, 1e-20) : 0;
+        if (trace) trace[slot] = 0;
         load[slot] = 0;
         const k = slot * 4;
         const capacity = Math.max(-height[slot] * 2, 0);
         const deposited = Math.min(available, capacity);
         rest[k + 2] += deposited;
+        if (provenance) provenance[k + 1] += deposited * fraction;
         height[slot] = surface(slot, rest, crust, tag);
         const excess = available - deposited;
         if (excess <= 0) continue;
@@ -146,10 +183,12 @@ export function createRivers(level: number) {
         if (next < 0) {
           const result = spill.fill(slot, excess, height, (at, amount) => {
             rest[at * 4 + 2] += amount;
+            if (provenance) provenance[at * 4 + 1] += amount * fraction;
             height[at] = surface(at, rest, crust, tag);
           });
           if (result.receiver >= 0 && result.excess > 0) {
             load[result.receiver] += result.excess;
+            if (trace) trace[result.receiver] += result.excess * fraction;
             if (!queued[result.receiver]) {
               queued[result.receiver] = 1;
               seaQueue.push(result.receiver);
@@ -157,6 +196,7 @@ export function createRivers(level: number) {
           }
         } else {
           load[next] += excess;
+          if (trace) trace[next] += excess * fraction;
           if (!queued[next]) {
             queued[next] = 1;
             seaQueue.push(next);

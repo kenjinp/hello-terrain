@@ -24,10 +24,13 @@ export function createExchangeCrust(world: World, from: 0 | 1) {
         const rest = world.rest.read[from].element(neighbour).toVar();
         const crust = world.crust.read[from].element(neighbour).toVar();
         const tag = world.tag.read[from].element(neighbour).toVar();
-        around.visit(rest, crust, tag);
+        around.visit(rest, crust, tag, world.provenance?.element(from, neighbour).xyz);
       });
       applyErosion(parcel, around);
+      if (parcel.provenance && around.provenance) parcel.provenance.addAssign(around.provenance);
       parcel.continental.assign(max(parcel.continental.add(around.spreading), 0));
+      if (world.provenance && parcel.provenance)
+        world.provenance.element(to, slot).assign(vec4(parcel.provenance, 0));
       claimContinentalMaterial(world, parcel, center);
       parcel.age.assign(
         riftThermalAge(
