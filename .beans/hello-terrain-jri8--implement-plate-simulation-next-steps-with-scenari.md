@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T08:45:18Z
+updated_at: 2026-12-06T08:55:49Z
 ---
+
 
 
 
@@ -192,3 +193,6 @@ Integrated GPU poses, prescribed plume strengths and shared physical-step clock 
 
 
 Skipped ineffective zero-valued global status atomics in isolated nonlinear GPU solver. All12 fixture arrays/material/controls identical,1000forests and sphericalL9 pass. Warm L9GPU~350→341.4ms, submit7.2ms; proof recorded, no live-river completion claim. Continuing physical-unit and GPU river integration.
+
+
+Composed physical GPU river builders:6 end-to-end column/marker/metadata cases pass, solid inventory error<7e-10. Seven water-loaded basement cases plus existing12 rock/loading cases pass. Typecheck/focused lintpass; hashesrecorded. Still isolated, host convergence polling and live unit/marine migration remain pending.

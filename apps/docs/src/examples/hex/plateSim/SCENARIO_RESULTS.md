@@ -2542,3 +2542,25 @@ Level-9 warm GPU samples are 341.387/341.291/341.589 ms, instrumented submission
 - `hardware-gpu-sediment-status-nonzero-level-0.json`: `2f1633a15ba5862cc2fb7422ca656badf5bfb62729062908ab97da72c40a56f0`.
 - `hardware-gpu-sediment-status-nonzero-random-level-0.json`: `656b0b660f529bf3b8890ebe16bd738bc4bc936b35a02c20dbc4ce9e8fab23d7`.
 - `hardware-gpu-sediment-status-nonzero-level-9.json`: `7c13bff52581b56429ead1865ad93ea03c89398e9274277de93cd4c6cde959c7`.
+
+## Combined physical GPU river pipeline (transitional host polling)
+
+The tested builders now compose routing, exact catchment area, implicit incision, physical rock conversion, nonlinear capacity and positive bulk/solid-marker transfer. This checkpoint is isolated from live rivers. It still polls GPU convergence between command batches; replacing that scheduling is the next step. Ocean outlets retain delivered sediment; marine redistribution is not established by these cases.
+
+Seven additional analytic basement checks include water displacement below sea level and prevent zero continental stock from imposing a phantom crustal root above the cooling floor. These pass alongside six rock conversions and six sediment-loading cases. The live elevation/unit model remains unchanged pending consistent migration.
+
+| Combined case | Relative solid inventory error | Relative marker error | Minimum stock/marker | Pass |
+|---|---:|---:|---:|---|
+| zero erosion preserves every column | 0.000e+00 | 0.000e+00 | 0.000e+00 | True |
+| bedrock incision supplies conservative bulk sediment | 5.551e-10 | 8.765e-10 | 0.000e+00 | True |
+| loose cover and lava are removed before basement | 6.919e-10 | 3.052e-10 | 0.000e+00 | True |
+| no outlet retains an isolated land basin | 0.000e+00 | 0.000e+00 | 0.000e+00 | True |
+| submerged sediment remains an outlet reservoir | 0.000e+00 | 0.000e+00 | 0.000e+00 | True |
+| a dry sill retains sediment in its closed lowland | 1.532e-11 | 1.104e-10 | 0.000e+00 | True |
+
+All cases retain metadata and marker bounds. Zero erosion, no outlet and wholly submerged cases are unchanged. The dry-sill lowland retains its sediment. Maximum storage bindings are seven. Docs typecheck and focused lint pass.
+
+Reproduction: task harness `runRockColumnsCheck("hardware-gpu-river-columns")` and `runRiverEvolutionCheck("hardware-gpu-river-columns-evolution")`, frozen bundle `gpu-river-columns`, same hardware adapter as the preceding runs. Raw evidence under the task data directory:
+
+- `hardware-gpu-river-columns-level-0.json` SHA-256 `230a20cf7c2cca3692707d9d4bd40dfc5665248c3311ed0bc99d46fca8f0a333`
+- `hardware-gpu-river-columns-evolution-level-0.json` SHA-256 `77aacbb7d48c728cd04008fe71df85854d53b14da9f08a6c21be3e6105f70626`
