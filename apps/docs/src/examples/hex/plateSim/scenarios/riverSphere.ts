@@ -150,10 +150,12 @@ export async function checkRiverSphere(
       const status = Array.from(
         new Uint32Array(await renderer.getArrayBufferAsync(river.statusAttribute)),
       );
-      const after = summarize(
-        new Float32Array(await renderer.getArrayBufferAsync(attribute)),
-        initial,
-      );
+      const output = await renderer.getArrayBufferAsync(attribute);
+      const after = summarize(new Float32Array(output), initial);
+      const outputHash = Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", output)),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
       const inventoryError = Math.abs(after.solid / before.solid - 1),
         markerError = Math.abs(after.marked / before.marked - 1);
       const removedSolidKm3 =
@@ -174,6 +176,7 @@ export async function checkRiverSphere(
         control,
         status,
         after,
+        outputHash,
         inventoryError,
         markerError,
         removedSolidKm3,

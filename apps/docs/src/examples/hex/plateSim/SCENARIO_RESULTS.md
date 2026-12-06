@@ -2616,3 +2616,63 @@ Reproduce with `runRiverEvolutionCheck`, `runRiverScheduleCheck`, and `runRiverS
 - `river-sphere-warm-start.json`: `da1ebc3748dc5c25a1c26b8bc0628afc60e9cf44421148492ea5428e1e1fd363`
 - `river-sphere-coefficient-path.py`: `466c1d75f34ab1a23c0b159b22062645ffb3b5b2c843b5d13c631f634b3c1674`
 - `river-sphere-coefficient-path.json`: `4f06be34b3074ec74daece7cc24d001a27da18ccf979a140a6b45d9eb4b06151`
+
+## Resolve large-basin convergence by eliminating local loading
+
+The selected nonlinear formulation preserves the physical equations. On a loading branch `h=B+alpha*(A-q)`, substitute that relation into capacity before Newton: `q=clamp(k*(B+alpha*A-h_parent)/(1+alpha*k),0,A)`. This changes the numerical residual and bounds its derivatives; it does not change sediment supply, transport, loading, targets or the final original-equation check. The same rational-tree solver evaluates the resulting correction with a distinct parent coefficient and no self-height coefficient. Smooth continuation is no longer needed.
+
+The independent double-precision reference solves the captured 12,993-node basin in 22 Newton updates with original residual 1.90e-13 and zero inventory error; all 1000 seeded forests pass, maximum 7 updates. GPU fixtures retain their existing tolerances. The first local formulation still stalled just above the original 2e-6 threshold at level 9. Paired loading arithmetic removed one roundoff floor; paired comparisons of the available load and parent height removed the remaining nearly-flat branch-selection error. The threshold and line-search failure bound remain unchanged.
+
+A diagnostic worst cell had height 1.437499914556394km and parent height 1.4374999173336604km, with outgoing 2.1969173430865744e-6km despite a slightly negative gradient. Rounding absolute heights during the local decision hid the difference. The selected code evaluates capacity at the dry and fully loaded bounds using high/low pairs, including the continuous water/land branch test. It can now finish the same level-9 basin without relaxing its original capacity test.
+
+| Level | Old capacity steps / outcome | Selected capacity steps | Newton updates / backtracks | Relative solid / marker inventory error | Warm GPU ms, fixed diagnostic budget |
+|---|---|---:|---:|---|---|
+| 7 | 2227 / complete | 138 | 22 / 27 | 9.311e-13 / 4.444e-12 | [261.558, 261.755, 261.479] |
+| 8 | 4096 / exhausted | 230 | 37 / 44 | 2.561e-12 / 9.779e-13 | [582.129, 582.502, 582.733] |
+| 9 | 151 / line-search failure | 369 | 61 / 63 | 1.648e-12 / 5.254e-13 | [2455.604, 2454.324, 2454.416] |
+
+All four repetitions at each level pass and produce identical full output SHA-256 values within that level. Metadata, stock and markers remain bounded, and only completed results are applied. The six lifecycle/material cases, coupled GPU-clock barriers, twelve nonlinear/material fixtures and all 1000 random forests pass; docs typecheck and focused lint pass. Maximum storage bindings remain eight. The GPU river composition still awaits live physical-unit and marine integration.
+
+These timing budgets are 640/768/1024 submitted ticks at levels 7/8/9, including inactive work after completion; they are not interactive frame measurements. Level 9 retains 537,920,108 B of solver scratch plus fixture input. Optimizing inactive work and measuring the live scene remain necessary. The initial-condition cap removes 14.386/12.124/10.120 million km³ of continental solid at levels 7/8/9. That comparison is recorded, but is not the feature-suite level-agreement gate; final feature resolution/dt validation remains outstanding.
+
+Unselected numerical experiments are retained for reproducibility: smaller or larger smoothing, extra local Jacobi warm-up, coefficient/source continuation, scaled/nonmonotone/different-norm merit functions, regularized directions and Anderson acceleration did not give the selected improvement. Exact piecewise-linear line minimization converged in 79 updates but needed substantially more numerical machinery. Extending the line-search depth to 2^-30 avoided the early failure but remained slow and was reverted. None of these changes was used to weaken physical checks.
+
+Reproduction: frozen `gpu-river-local-final`, `runImplicitSedimentCheck`, `runRandomSedimentCheck`, `runRiverEvolutionCheck`, `runRiverScheduleCheck`, and `runRiverSphereCheck(level,label)`. Same hardware environment as preceding runs. Raw evidence and SHA-256 hashes:
+
+- `hardware-gpu-river-local-final-sphere-level-7.json`: `7ebdd070ac27a93ac8cbcdf08d5d947dfdf49a11f0131bba18b9be26927cde2a`
+- `hardware-gpu-river-local-final-sphere-level-8.json`: `d5664255bd6cffa7b1c1a9aa619ef4fa48e36def81f8c591668616afec0a1677`
+- `hardware-gpu-river-local-final-sphere-level-9.json`: `3bbcf25ee8fccce7c9589b0bdde7f3a09185964cb7ba88ee8deb5cdfdcbac0e1`
+- `hardware-gpu-river-local-final-clock-level-0.json`: `700b4d982d0682d8ea8466ee35ffb1515e16a876705fcc2a692c93ea6a44d3f1`
+- `hardware-gpu-river-local-final-evolution-level-0.json`: `bbd9079b2babe15168e9c26f4cc148a8cc8f975cd60703812f31fd6de11f899d`
+- `hardware-gpu-river-local-final-random-level-0.json`: `078e37d375a3b8c3ee3c51e645916c503320f30ebed464458c71eb5a83cf799d`
+- `hardware-gpu-river-local-final-sediment-level-0.json`: `58f8d62b47d3ba729208b3afac8c41b18bf51970fb691addd7ddd8553f39f8cb`
+- `hardware-gpu-river-local-newton-sphere-level-9.json`: `5ba0010785451c1bd84af5d0f7750dc7673858a556881014f05b9ac8d7129239`
+- `hardware-gpu-river-local-paired-sphere-level-9.json`: `49daba400053c37f439ab4b06075366b2e1d9e7953d85c6732d4565fd6e8a68a`
+- `hardware-gpu-river-local-policy-probe-level-9.json`: `2c837070fbe7e05d2c8c7cc1135c25bfa7f6624467b69b6e260db32175d6a185`
+- `hardware-gpu-river-directional-residual-level-9.json`: `45f3e51883007b27426cc850cc271df5d746c936f28ed54e60665153f49de3da`
+- `hardware-gpu-river-line-depth-level-9.json`: `9a736059392c9f384106976b1e13b7669ac921aa4defda54b28d1af6e993d09e`
+- `river-sphere-residual-diagnostics.ts`: `76aaaf73727418d33d420f2e4ad56f72fd916694e78067a23d2e1cfcea64ab5b`
+- `river-sphere-local-newton.py`: `864e2a676723565f018bf98e4b9365b59e1f512220acc9faa5bd9fd8c61e6d76`
+- `river-sphere-local-newton.json`: `9b3b9bf568fa2af507a951b5bbef67027ee4c3b0dc1fbedda4271683ba01c6da`
+- `river-local-newton-random.py`: `3e1baea6a8ecb9f20af96619d652979e7d7ce35ff0bd15ae84c4d320c5c263e8`
+- `river-local-newton-random.json`: `de0ca5d758a18f1b97d6474cf06cf3bda4a001a02750f1733726606202e40d5c`
+- `river-sphere-continuation.py`: `1d2c73a18d85cb0de952c43bc28b175952da45e81c31bdda9e6ef807f1903971`
+- `river-sphere-continuation.json`: `44a8e96a60d0f4b51d085235b5e0775db2da2f25333b5f31816bf18695391d65`
+- `river-sphere-coefficient-path.py`: `466c1d75f34ab1a23c0b159b22062645ffb3b5b2c843b5d13c631f634b3c1674`
+- `river-sphere-coefficient-path.json`: `4f06be34b3074ec74daece7cc24d001a27da18ccf979a140a6b45d9eb4b06151`
+- `river-sphere-warm-start.py`: `923093c6591fe10ad1c8f7a3d070883202e363abaada5c36855c92220db09a68`
+- `river-sphere-warm-start.json`: `da1ebc3748dc5c25a1c26b8bc0628afc60e9cf44421148492ea5428e1e1fd363`
+- `river-sphere-scaled-merit.py`: `1dc2de58e062b6b8ed94266e050badfb28f12aeaa71a8f585c2f24b0c3abccec`
+- `river-sphere-scaled-merit.json`: `3f75da0406c42facbb3204a263f7d968b049cd8b8ff8634e575485b80a6f3420`
+- `river-sphere-nonmonotone.py`: `a6f6e873e8877d296d2d44fda758f7eb9f89abf37b5f1cdab5db11501779fe30`
+- `river-sphere-nonmonotone.json`: `e966229a63ecdd9752132fc442d02110ae4b144df37df29e3b60212386a8e4a6`
+- `river-sphere-other-norms.py`: `00055a37d9bb42f2991481af1a756df4654609583c7766547b376abcb18ee6c2`
+- `river-sphere-other-norms.json`: `dec0f9313a76e5e4274a5c5361c28248f4a8b707140b190e2862c651f471d189`
+- `river-sphere-source-path.py`: `420a2affa37b9433885163b6a99bbd7f122b86dfce1c866ba806bc394145095b`
+- `river-sphere-source-path.json`: `27f3d8aa6f6583ae14d5e6ee325083030f54e180c855e12f124daa435d3de518`
+- `river-sphere-regularized.py`: `7bb0b107027d929d53257422bb36e435d139961c398708ac25886b82406c4b43`
+- `river-sphere-regularized.json`: `bece2fd5023523ce02ac021206130686212d0895baaaafb8444a353eaefc1db3`
+- `river-sphere-anderson.py`: `e7ce1a091b4ad92bc2f9607152abf6667d4e44cf24e756c074d16f08e458626b`
+- `river-sphere-anderson.json`: `56050105af91b7524747c5e9a234f47c6e3c81d5b0faaf671df54df3c0725adc`
+- `river-sphere-exact-line.py`: `cdc3c55f2998b728422b77ca0321e782e03f0accc0dd4dde579361ef8c9ddccf`
+- `river-sphere-exact-line.json`: `78dc329435098a5b1b10e8e2f90705995b636c4be77c7c9397ea5728a7e9a512`
