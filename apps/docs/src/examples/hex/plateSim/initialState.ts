@@ -6,12 +6,20 @@ import {
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   SEA_LEVEL_CRUST,
+  SEDIMENT_FLOATS,
+  CONTINENT_MIN,
 } from "./constants";
 import { packDirectionCpu } from "./crust";
 import { newFlow, uploadPlates } from "./plates/motion";
 import { createNoise, mulberry32, randomDirection } from "./random";
 import type { Clock, Dice, Plate, PlateSimOptions, PlateSimParams, ScenarioSetup } from "./types";
 import type { World } from "./world";
+
+/** How much continental margin lies under the sea, as a share of the land. */
+const MARGIN_SHARE = 0.35;
+/** A margin's sediment is laid to this far below the sea (about 100 m), in piles no thicker than this (about 3 km). */
+const MARGIN_DEPTH = 0.012;
+const MARGIN_PILE = 0.46;
 
 /**
  * Lay out a new planet: plates, continents and hotspots.
@@ -72,7 +80,13 @@ export function layOutPlanet(
     if (slot % 7 === 0) sample.push(height);
   });
   sample.sort((a, b) => a - b);
-  const shore = sample[Math.floor(sample.length * (1 - Math.max(0, Math.min(1, options.land))))];
+  const landShare = Math.max(0, Math.min(1, options.land));
+  const shore = sample[Math.floor(sample.length * (1 - landShare))];
+  // Continents do not end at the shore. Beyond it lies their margin: crust
+  // thinning seaward, under a shelf of sediment and the slope beyond it. On
+  // Earth the drowned part is about a third as large as the dry part.
+  const margin =
+    sample[Math.max(0, Math.floor(sample.length * (1 - landShare * (1 + MARGIN_SHARE))))];
 
   world.rest.data.fill(0);
   world.crust.data.fill(0);
@@ -93,14 +107,27 @@ export function layOutPlanet(
     const land = heights[slot] > shore;
     const detail = noise(center[0], center[1], center[2], 6, 3);
     // (rest position, sediment, plate) and (continental crust, squeeze, heat, age).
+    // How far across the margin this is: 1 at the shore, 0 at its outer edge.
+    const across = (heights[slot] - margin) / Math.max(shore - margin, 1e-6);
+    const drowned = !land && across > 0;
+    // Margin crust thins from what stands at sea level to the least that
+    // still counts as continent, and sediment fills it towards the depth
+    // waves reach, as far as a pile a few km thick will go.
+    const thinned = CONTINENT_MIN + 0.01 + (SEA_LEVEL_CRUST - 0.01 - CONTINENT_MIN - 0.01) * across;
+    const fill = Math.min(
+      Math.max((SEA_LEVEL_CRUST - MARGIN_DEPTH - thinned) / SEDIMENT_FLOATS, 0),
+      MARGIN_PILE,
+    );
     world.rest.data.set(
-      [...packDirectionCpu(center[0], center[1], center[2]), 0, best + 1],
+      [...packDirectionCpu(center[0], center[1], center[2]), drowned ? fill : 0, best + 1],
       slot * 4,
     );
     world.crust.data.set(
       land
         ? [SEA_LEVEL_CRUST + 0.12 + detail * 0.02, 0, 0, 500]
-        : [0, 0, 0, 80 + (detail + 0.5) * 80],
+        : drowned
+          ? [thinned, 0, 0, 500]
+          : [0, 0, 0, 80 + (detail + 0.5) * 80],
       slot * 4,
     );
   });
