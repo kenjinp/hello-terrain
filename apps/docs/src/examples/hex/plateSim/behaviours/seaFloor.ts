@@ -1,11 +1,17 @@
 import { If, max, min, select } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { CONTINENT_MIN, SEAMOUNT_HEIGHT } from "../constants";
+import {
+  CONTINENT_MIN,
+  CRUST_KM_PER_HEIGHT,
+  SURFACE_KM_PER_HEIGHT,
+  SEAMOUNT_HEIGHT,
+} from "../constants";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 import type { Surroundings } from "./surroundings";
 import { arcMelt } from "./arcMelt";
 import { erupt } from "./volcanism";
+import { SEDIMENT_SOLID_FRACTION } from "./rockColumns";
 
 /**
  * Sea floor: what happens to crust with little or no continent in it.
@@ -61,24 +67,36 @@ export function shapeSeaFloor(
     .and(around.continents.greaterThan(2.5))
     .and(squeeze.greaterThan(0.3));
   If(silted.or(caught), () => {
-    const needed = max(continental.negate().add(CONTINENT_MIN + 1e-4), 0).toVar();
-    const preferred = select(silted, sediment, volcanism).toVar();
+    const ratio = SURFACE_KM_PER_HEIGHT / CRUST_KM_PER_HEIGHT;
+    const needed = max(continental.negate().add(CONTINENT_MIN + 1e-4), 0)
+      .div(ratio)
+      .toVar();
+    const beforeSediment = sediment.toVar(),
+      beforeVolcanic = volcanism.toVar();
+    const sedimentSolid = sediment.mul(SEDIMENT_SOLID_FRACTION).toVar();
+    const preferred = select(silted, sedimentSolid, volcanism).toVar();
     const first = min(preferred, needed).toVar();
-    const second = min(select(silted, volcanism, sediment), needed.sub(first)).toVar();
+    const second = min(select(silted, volcanism, sedimentSolid), needed.sub(first)).toVar();
+    sediment.subAssign(select(silted, first, second).div(SEDIMENT_SOLID_FRACTION));
+    volcanism.subAssign(select(silted, second, first));
+    const removedSediment = beforeSediment.sub(sediment).toVar();
+    const removedVolcanic = beforeVolcanic.sub(volcanism).toVar();
     if (parcel.provenance) {
-      const fromSediment = select(silted, first, second)
-        .mul(parcel.provenance.y.div(max(sediment, 1e-20)).clamp(0, 1))
+      const fromSediment = removedSediment
+        .mul(parcel.provenance.y.div(max(beforeSediment, 1e-20)).clamp(0, 1))
         .toVar();
-      const fromVolcanic = select(silted, second, first)
-        .mul(parcel.provenance.z.div(max(volcanism, 1e-20)).clamp(0, 1))
+      const fromVolcanic = removedVolcanic
+        .mul(parcel.provenance.z.div(max(beforeVolcanic, 1e-20)).clamp(0, 1))
         .toVar();
-      parcel.provenance.x.addAssign(fromSediment.add(fromVolcanic));
+      parcel.provenance.x.addAssign(
+        fromSediment.mul(SEDIMENT_SOLID_FRACTION).add(fromVolcanic).mul(ratio),
+      );
       parcel.provenance.y.subAssign(fromSediment);
       parcel.provenance.z.subAssign(fromVolcanic);
     }
-    sediment.subAssign(select(silted, first, second));
-    volcanism.subAssign(select(silted, second, first));
-    continental.addAssign(first.add(second));
+    continental.addAssign(
+      removedSediment.mul(SEDIMENT_SOLID_FRACTION).add(removedVolcanic).mul(ratio),
+    );
     If(first.add(second).greaterThan(0).and(parcel.origin.lessThan(0.5)), () => {
       parcel.origin.assign(parcel.plate);
     });

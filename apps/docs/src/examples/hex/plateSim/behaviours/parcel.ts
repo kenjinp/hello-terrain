@@ -11,7 +11,7 @@ export type Parcel = {
   position: Node;
   plate: Node;
   packedPosition: Node;
-  /** The column: continental crust, sediment and volcanic rock, as the height each adds. */
+  /** The column: normalized solid continental crust, bulk sediment and solid volcanic rock. */
   continental: Node;
   /** Initial volcanic material in continental, sediment and volcanic reservoirs, in model column units. */
   provenance?: Node;

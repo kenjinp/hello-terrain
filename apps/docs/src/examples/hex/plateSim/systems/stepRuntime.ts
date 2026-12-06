@@ -17,18 +17,19 @@ import { createExchangeCrust } from "./exchangeCrust";
 import { createHotspotSources } from "./hotspotSources";
 import { createMoveCrust } from "./moveCrust";
 import { createPlateRotation } from "./plateRotation";
+import { createRiverErosion } from "./riverErosion";
 import { createStepSchedule } from "./stepSchedule";
 
 /**
- * Shared GPU physical-step sequence. Every batch submits the same commands;
- * clock/CFL/phase state chooses actual work. A 64-byte observation is currently
- * used by the transitional CPU river adapter, not to choose dt or exchanges.
- * finishRiver must become the GPU river-completion gate before that bridge is
- * removed. This module does not claim the entire runtime is GPU-only yet.
+ * Shared GPU physical-step and river sequence. Every batch submits the same
+ * commands; clock/CFL/river phase state chooses actual work and completion.
+ * The observation is diagnostic. The transitional outer API still waits on it
+ * while CPU plate forces and rifting await migration.
  */
 export function createStepRuntime(world: World) {
   if (!world.gpuTime) throw new Error("Step runtime requires a world with GPU clock bindings");
   const requestedYears = uniform(0);
+  const river = createRiverErosion(world);
   const schedule = createStepSchedule({
     state: world.clock,
     requestedYears,
@@ -40,9 +41,8 @@ export function createStepRuntime(world: World) {
         float(atomicLoad(world.counters.node.element(COUNTER_MAX_CRUST))).div(MAX_CRUST_SCALE),
       ),
     clearMaximumCrust: () => atomicStore(world.counters.node.element(COUNTER_MAX_CRUST), uint(0)),
-    // This acknowledgement is submitted only after the legacy CPU river solve.
-    // The final GPU river system will supply its own completion field here.
-    riverDone: float(1).greaterThan(0),
+    riverDone: river.complete,
+    riverFailed: river.failed,
     workgroups: {
       rotation: Math.ceil(PLATE_SIM_MAX_PLATES / 64),
       move: Math.ceil(world.slotCount / 64),
@@ -91,6 +91,8 @@ export function createStepRuntime(world: World) {
     p.prepareAge,
     age,
     p.finish,
+    ...river.passes,
+    p.finishRiver,
   ];
   const observationAttribute = new StorageBufferAttribute(new Float32Array(16), 4);
   const observation = storage(observationAttribute, "vec4", 4);
@@ -101,7 +103,9 @@ export function createStepRuntime(world: World) {
     .compute(1)
     .setName("plateSimObserveClock");
   return {
-    bytes: schedule.bytes + 64,
+    bytes: schedule.bytes + river.bytes + 64,
+    riverBytes: river.bytes,
+    resetRiver: river.reset,
     request(renderer: WebGPURenderer, years: number) {
       requestedYears.value = years;
       schedule.request(renderer);
@@ -109,13 +113,14 @@ export function createStepRuntime(world: World) {
     tick(renderer: WebGPURenderer, batches = 8) {
       for (let i = 0; i < batches; i++) renderer.compute(batch as never);
     },
-    finishRiver: schedule.finishRiver,
+
     async observe(renderer: WebGPURenderer) {
       renderer.compute(copyClock as never);
       return new Float32Array(await renderer.getArrayBufferAsync(observationAttribute));
     },
     dispose() {
       schedule.dispose();
+      river.dispose();
       rotation.dispose();
       sources.dispose();
       for (const pass of [move, first, second, age, copyClock]) pass.dispose();

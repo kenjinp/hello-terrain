@@ -5,7 +5,6 @@ import {
   exp,
   float,
   max,
-  min,
   normalize,
   select,
   sign,
@@ -18,14 +17,30 @@ import {
 import type { Node } from "three/webgpu";
 import { slabFlexure, slabFlexureCpu } from "./behaviours/flexure";
 import { settleTagWord } from "./tags";
-import { CONTINENT_MIN, RIDGE_HEIGHT, SEA_LEVEL_CRUST, SEA_METRES } from "./constants";
+import {
+  CONTINENT_MIN,
+  CRUST_KM_PER_HEIGHT,
+  NORMAL_CRUST_KM,
+  RIDGE_HEIGHT,
+  SEA_METRES,
+  SURFACE_KM_PER_HEIGHT,
+} from "./constants";
+import {
+  bareRockElevationKm,
+  sedimentLoadedElevation,
+  CONTINENT_SURFACE_RESPONSE,
+  CONTINENT_SEA_RESPONSE,
+  SEDIMENT_LAND_RESPONSE,
+  SEDIMENT_SEA_RESPONSE,
+} from "./behaviours/rockColumns";
 
 /**
  * The crust column: what a parcel of crust is made of, how that is packed
  * into its three records, and what follows from it.
  *
  * A parcel is a column of rock. Three thicknesses are stored, all in the
- * same unit (the height they add to the surface; see `SEA_LEVEL_CRUST`):
+ * normalized storage units: C is 42.9 km of solid rock per unit, while
+ * S is 6.5 km of saturated bulk sediment and V is 6.5 km of solid lava:
  *
  * - continental crust (none under the open ocean; about 0.8 where a
  *   continent stands at sea level; more under mountains),
@@ -119,31 +134,36 @@ export const oceanDepthCpu = (age: number) => {
     : -(5651 - 2473 * Math.exp(-0.0278 * elapsed)) / SEA_METRES;
 };
 
-/**
- * Height above sea level, from the column. Crust floats: continental crust
- * of the thickness that stands at sea level is `SEA_LEVEL_CRUST`, and more
- * or less than that stands higher or lower by the difference, though never
- * lower than bare sea floor of its age. Submerged sediment displaces water
- * and depresses its basement by half its thickness. Once the column reaches
- * sea level, no more water is displaced. Rock is retained in the column.
- */
+/** Physical basement, excluding sediment, from the normalized live columns. */
+export const bareElevationKm = (
+  continental: Node,
+  age: Node,
+  volcanic: Node,
+  boundary: Node = float(0),
+) =>
+  bareRockElevationKm(
+    continental.mul(CRUST_KM_PER_HEIGHT),
+    volcanic.mul(SURFACE_KM_PER_HEIGHT),
+    oceanDepth(age).mul(SURFACE_KM_PER_HEIGHT),
+    slabFlexure(age, boundary).mul(SURFACE_KM_PER_HEIGHT),
+  );
+
+/** Airy loading with displaced water; all elevations use one physical scale. */
 export const elevationFrom = (
   continental: Node,
   age: Node,
   sediment: Node,
   volcanic: Node,
   boundary: Node = float(0),
-) => {
-  const basement = max(oceanDepth(age), continental.sub(SEA_LEVEL_CRUST))
-    .add(volcanic)
-    .add(slabFlexure(age, boundary));
-  // Solving depression = 0.5 * submerged thickness includes the extra
-  // accommodation the load itself creates; it does not depend on the grid.
-  const depression = min(max(sediment, 0), max(basement.negate(), 0).mul(2)).mul(0.5);
-  return basement.add(sediment).sub(depression);
-};
+) =>
+  sedimentLoadedElevation(
+    bareElevationKm(continental, age, volcanic, boundary),
+    sediment.mul(SURFACE_KM_PER_HEIGHT),
+  ).div(SURFACE_KM_PER_HEIGHT);
 export const elevationOf = (rest: Node, crust: Node, tag: Node) =>
   elevationFrom(crust.x, crust.w, rest.z, tag.w, tag.x);
+
+/** Read-only counterpart for snapshots and inspection; no simulation decisions. */
 export const elevationCpu = (
   continental: number,
   age: number,
@@ -151,12 +171,21 @@ export const elevationCpu = (
   volcanic: number,
   boundary = 0,
 ) => {
+  const excess = continental * CRUST_KM_PER_HEIGHT - NORMAL_CRUST_KM;
   const basement =
-    Math.max(oceanDepthCpu(age), continental - SEA_LEVEL_CRUST) +
-    volcanic +
-    slabFlexureCpu(age, boundary);
-  const depression = Math.min(Math.max(sediment, 0), Math.max(-basement, 0) * 2) * 0.5;
-  return basement + sediment - depression;
+    Math.max(
+      oceanDepthCpu(age) * SURFACE_KM_PER_HEIGHT,
+      excess * (excess >= 0 ? CONTINENT_SURFACE_RESPONSE : CONTINENT_SEA_RESPONSE),
+    ) +
+    (volcanic + slabFlexureCpu(age, boundary)) * SURFACE_KM_PER_HEIGHT;
+  const bulk = sediment * SURFACE_KM_PER_HEIGHT;
+  const submerged = Math.min(Math.max(bulk, 0), Math.max(-basement, 0) / SEDIMENT_SEA_RESPONSE);
+  return (
+    (basement +
+      submerged * SEDIMENT_SEA_RESPONSE +
+      Math.max(bulk - submerged, 0) * SEDIMENT_LAND_RESPONSE) /
+    SURFACE_KM_PER_HEIGHT
+  );
 };
 
 /** Continent: enough continental crust that it floats and cannot sink into the mantle. */

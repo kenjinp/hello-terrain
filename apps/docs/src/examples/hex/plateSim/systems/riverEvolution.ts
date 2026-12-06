@@ -80,6 +80,9 @@ export function createRiverEvolution(inputs: RiverEvolutionInputs) {
         If(request.interval.lessThan(0).or(request.rate.lessThan(0)), () => {
           phase().assign(9);
           state().w.assign(1);
+        }).ElseIf(request.rate.equal(0).or(request.interval.equal(0)), () => {
+          // The exact zero-forcing solution preserves every input bit.
+          phase().assign(8);
         });
       },
     );

@@ -86,7 +86,7 @@ export type Dynamics = {
   rifting: boolean;
 };
 
-/** What a scenario puts at one place on the planet. Thicknesses are in metres of height they add. */
+/** Initial physical columns: crust in solid km, sediment in bulk metres, lava in solid metres. */
 export type ScenarioColumn = {
   /** Index into the scenario's `plates`. */
   plate: number;
@@ -121,12 +121,9 @@ export type PlateSimStatus = {
   /** Total exchanges, and the number used by the latest physical step. */
   exchangeSteps: number;
   lastExchangeSubsteps: number;
-  /** Cumulative CPU drainage costs, including reads but excluding later GPU uploads. */
+  /** Completed GPU river barriers and persistent solver storage. */
   rivers: {
     runs: number;
-    readbackMilliseconds: number;
-    routeMilliseconds: number;
-    cpuMilliseconds: number;
     bytes: number;
   };
   /** Share of the surface that is continental crust, 0 to 1 (updated now and then). */
@@ -153,7 +150,7 @@ export type Measurements = {
   /** Share of the surface that is continental crust, and that stands above the sea. */
   continentShare: number;
   landShare: number;
-  /** Continental crust, sediment and volcanic rock on the whole planet. */
+  /** Solid continental volume, bulk sediment volume and solid volcanic volume. */
   crustVolume: number;
   sedimentVolume: number;
   volcanicVolume: number;
@@ -182,10 +179,10 @@ export type Column = {
   elevation: number;
   /** Continental crust, in km. */
   crustKm: number;
-  /** Sediment and volcanic rock, as metres of height they add. */
+  /** Sediment bulk thickness and volcanic solid thickness, in physical metres. */
   sediment: number;
   volcanic: number;
-  /** Optional initial-volcanic provenance, in model column units (not physical km³). */
+  /** Optional initial-volcanic provenance, in solid-equivalent km per reservoir. */
   initialVolcanic?: { continental: number; sediment: number; volcanic: number };
   /** Million years since the plate underneath formed. */
   age: number;

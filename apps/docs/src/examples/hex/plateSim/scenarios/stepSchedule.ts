@@ -43,6 +43,18 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
       expectedPhase: 4,
     },
     {
+      name: "failed river stops without acknowledging or losing backlog",
+      request: 2.5,
+      maxStep: 0.25,
+      batches: 32,
+      expectedTime: 1,
+      expectedPending: 1.5,
+      expectedRivers: 0,
+      expectedPhase: 5,
+      expectedError: 3,
+      failedRiver: true,
+    },
+    {
       name: "small increments at a large elapsed time",
       request: 0.002,
       maxStep: 0.0001,
@@ -105,6 +117,7 @@ export async function checkStepSchedule(renderer: WebGPURenderer) {
         requiredExchanges: () => (fixture.invalidCount ? float(1e30) : counts.element(9).toFloat()),
         clearMaximumCrust: () => counts.element(9).assign(uint(0)),
         riverDone: counts.element(10).equal(uint(1)),
+        riverFailed: float(fixture.failedRiver ? 1 : 0).greaterThan(0),
         workgroups: { rotation: 1, move: 1, exchange: 1, age: 1 },
       });
       const rotation = Fn(() => counts.element(0).addAssign(uint(1)))()

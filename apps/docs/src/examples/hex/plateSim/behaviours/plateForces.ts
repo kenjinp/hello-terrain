@@ -1,6 +1,12 @@
 import { atomicAdd, float, floor, int, select, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { CRUST_COUNT_SCALE, FORCE_SCALE } from "../constants";
+import {
+  CRUST_COUNT_SCALE,
+  FORCE_SCALE,
+  CRUST_KM_PER_HEIGHT,
+  SURFACE_KM_PER_HEIGHT,
+} from "../constants";
+import { SEDIMENT_SOLID_FRACTION } from "./rockColumns";
 import { isContinent } from "../crust";
 import type { World } from "../world";
 
@@ -35,4 +41,10 @@ export function countCrust(world: World, plate: Node, continental: Node, counter
  * rock, against the new crust that volcanic arcs add.
  */
 export const rockOf = (crust: Node, rest: Node) =>
-  crust.x.add(select(isContinent(crust), rest.z, float(0)));
+  crust.x.add(
+    select(
+      isContinent(crust),
+      rest.z.mul((SURFACE_KM_PER_HEIGHT * SEDIMENT_SOLID_FRACTION) / CRUST_KM_PER_HEIGHT),
+      float(0),
+    ),
+  );

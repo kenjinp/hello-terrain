@@ -14,6 +14,7 @@ export type StepScheduleInputs = {
   requiredExchanges: (years: Node) => Node;
   clearMaximumCrust: () => void;
   riverDone: Node;
+  riverFailed?: Node;
   workgroups: { rotation: number; move: number; exchange: number; age: number };
   initialTime?: number;
   /** Optional shared source binding; element addresses four writable vec4 rows. */
@@ -46,11 +47,11 @@ function addTimePair(high: Node, low: Node, delta: Node) {
  * final exchange in age1to0. Physical time advances only after that aging pass.
  * River work is a GPU-gated barrier at each integer Myr. Runtime integration must
  * supply the same GPU river implementation used by scenario tests; this isolated
- * controller does not make the existing CPU river path readback-free.
+ * controller accepts completion from the GPU river system.
  *
  * Records: (timeHi,timeLo,pendingHi,pendingLo), (dt,exchangeDt,remaining,phase),
  * (nextRiver,endsAtRiver,steps,lastExchangeCount), (totalExchanges,rivers,error,0).
- * Phases:0idle,1move,2exchange,3age,4river,5error. Error1 invalid step;2 invalid count.
+ * Phases:0idle,1move,2exchange,3age,4river,5error. Error1 invalid step;2 invalid count;3 river failure.
  */
 export function createStepSchedule(inputs: StepScheduleInputs) {
   const initialTime = inputs.initialTime ?? 0;
@@ -180,6 +181,12 @@ export function createStepSchedule(inputs: StepScheduleInputs) {
       totals().y.addAssign(1);
       step().w.assign(0);
     });
+    if (inputs.riverFailed) {
+      If(step().w.equal(4).and(inputs.riverFailed), () => {
+        step().w.assign(5);
+        totals().z.assign(3);
+      });
+    }
   })()
     .compute(1)
     .setName("plateSimScheduleFinishRiver");

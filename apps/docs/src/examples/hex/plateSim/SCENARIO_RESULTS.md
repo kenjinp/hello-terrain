@@ -2700,3 +2700,145 @@ Reproduce with frozen `gpu-river-bounded` (the identical selected gate in `gpu-r
 - `hardware-gpu-river-bounded-clock-level-0.json`: `a7b3ae7d0782f7830b5f529dea490fe7a288ce3a3dcb158007b6868e9773406f`
 - `hardware-gpu-river-stride-sphere-level-9.json`: `05bf04623bf903f7c483b5cd89127ab9f3532cb0ce38046dc9490b1d7cad5ea5`
 - `hardware-gpu-river-stride-262144-sphere-level-9.json`: `6fc35f6531d0a95c88443323d737f8094971ac1f5dcadba44c433e8c4e890685`
+
+## Live GPU rivers and dimensional column integration — preservation still open
+
+The live runtime now uses the same GPU routing, incision, material conversion, nonlinear capacity and positive transfer builders as the isolated fixtures. The fixed physical-step sequence includes their stage controller and GPU completion/error gate. No river material readback or CPU river solve remains in advancement. A failed solver stops the clock with pending time intact; zero forcing preserves inputs without running the solve. Reset clears river sequence state before the next request. The outer complete-request API still polls a clock observation, and CPU plate reactions/clamps remain; the GPU-only interactive contract is not complete.
+
+Material units are corrected together: continental storage is 42.9 km of solid per unit, sediment is 6.5 km of saturated bulk, and lava is 6.5 km of solid. A common 6500-m elevation unit applies above and below water. Continental water loading and continuous sediment Airy loading use the tested densities. Volcanic weathering emits removed solid divided by sediment solid fraction 2/3; surface incorporation converts the physical volume and marker scales. Snapshot markers are physical solid km, and measurement volumes distinguish solid C/V from bulk S. Conservation judges now compare physical solid quantities with unchanged limits. Their former sum of incompatible normalized column units was not a physical inventory.
+
+The first adapter probe omitted the erosion slider's division by its default 0.004, making K 250 times too small. This was corrected to the existing K=1/Myr calibration; no rate was fitted to a target. An accidental fourth marker-scale argument in that intermediate bundle was caught by typecheck and removed. Both intermediate bundles and their physical results remain recorded.
+
+`checkLiveRiver` independently supplies physical columns and K=1/Myr to the shared builder, then compares it to public `advance` and repeats after reset. Maximum difference is 8.24e-6/9.26e-6/8.39e-6 km at levels 5/8/9; relative solid inventory error is 1.39e-9/7.02e-9/5.32e-9. Every reset repeats exactly. Removed continental solid is 18,759,334/18,748,941/18,748,788 km³ respectively; level 8/9 differ by 0.00082% for this one-Myr cap fixture. This is an adapter/resolution check, not the full feature agreement gate. Provenance transport/exchange/conversion/magma cases pass, with identical tracked/untracked physical results and worst marked inventory error 7.90e-8. Volcanic weathering has zero measured solid error; final-river snapshot/probe values agree exactly. Public clock/reset tests, shared physical clock tests at levels 8/9 and composed river lifecycle/barrier tests pass.
+
+The full unchanged-target level-8 comparison is **79 pass / 26 fail / 4 info before**, **73 pass / 32 fail / 4 info after**. This is an integration checkpoint, not a selected final feature result. Collision loses its belt-height pass (6070 m against 6000 m), erosion loses its width pass (2.64× against 1.60×), shelf geometry remains inadequate, and whole-planet distributions regress. Solid conservation now passes using correct units. No threshold was relaxed and deferred checks remain visible. The table records every result:
+
+| Scenario | Check | Before | After | Target | Before / after |
+|---|---|---|---|---|---|
+| ridge | New sea floor on each side matches what the plates opened | 1316 km and 1198 km | 1316 km and 1198 km | 1034 km to 1366 km each | pass / pass |
+| ridge | Age of the floor grows evenly away from the ridge (mean error) | 1 Myr | 1 Myr | at most 3 Myr | pass / pass |
+| ridge | Old floor left stranded inside the new | 0.0% | 0.0% | at most 1.0% | pass / pass |
+| ridge | Depth of the ridge crest | 2,960 m | 2,960 m | 2,300 m to 2,900 m | fail / fail |
+| ridge | Floor 28 to 40 million years old lies deeper than floor under 8 by | 1,440 m | 1,450 m | 1,100 m to 1,700 m | pass / pass |
+| ridge | No land or continental crust is made | 0 km | 0 km | at most 0 km | pass / pass |
+| ridge | The ridge is broken into segments offset along transform faults | 19 km | 19 km | at least 100 km | fail / fail |
+| andes | The sea floor goes under, not the continent (share of what was swallowed) | 89.3% | 89.2% | 85.0% to 110.0% | pass / pass |
+| andes | A trench runs along the boundary, deeper than the floor beside it | 2,420 m | 2,510 m | 1,500 m to 5,000 m | pass / pass |
+| andes | A narrow shelf off the coast, as on an active margin | 0 km | 0 km | 5 km to 120 km | fail / fail |
+| andes | Height of the range (averaged along it) | 2,580 m | 2,570 m | 3,000 m to 5,500 m | fail / fail |
+| andes | Width of the range above 1,500 m | 176 km | 198 km | 150 km to 700 km | pass / pass |
+| andes | Crest stands this far inland of the boundary | 165 km | 165 km | 100 km to 500 km | pass / pass |
+| andes | Thickest crust under the range | 40 km | 40 km | 50 km to 75 km | fail / fail |
+| andes | Volcanoes sit this far inland of the boundary | 148 km | 149 km | 100 km to 400 km | pass / pass |
+| andes | The volcanic line is this wide | 265 km | 265 km | at most 250 km | fail / fail |
+| andes | Sediment scraped off at the edge is thicker than what arrives by | 4.95× | 5.22× | at least 3.00× | pass / pass |
+| andes | The interior, 1,500 km and more inland, stays low | 230 m | 430 m | at most 800 m | pass / pass |
+| andes | Area of continent kept | 100.0% | 100.0% | 97.0% to 108.0% | pass / pass |
+| andes | Continental crust kept | 98.7% | 99.0% | 98.0% to 106.0% | pass / pass |
+| island-arc | The older plate is the one that goes under (share of what was swallowed) | 96.9% | 96.9% | 85.0% to 110.0% | pass / pass |
+| island-arc | A trench runs along the boundary, deeper than the floor beside it | 2,750 m | 2,780 m | 1,500 m to 5,000 m | pass / pass |
+| island-arc | Volcanoes sit this far behind the boundary | 189 km | 189 km | 100 km to 350 km | pass / pass |
+| island-arc | The volcanic line is this wide | 243 km | 243 km | at most 250 km | pass / pass |
+| island-arc | Separate islands along 4,000 km of the arc | 5 | 5 | at least 3 | pass / pass |
+| island-arc | Share of the arc that stands above the sea | 45.6% | 16.5% | 3.0% to 60.0% | pass / pass |
+| island-arc | Volcanic rock on the rest of the upper plate (mean thickness) | 0 m | 0 m | at most 50 m | pass / pass |
+| island-arc | A back-arc basin opens: youngest floor behind the arc | 70 Myr | 70 Myr | at most 20 Myr | fail / fail |
+| island-arc | No continent appears | 0.0% | 0.0% | at most 0.1% | pass / pass |
+| collision | Sea floor left between the continents | 0 km | 0 km | at most 44 km | pass / pass |
+| collision | Joins between the two plates across the belt | 1 | 1 | 1 to 1 | pass / pass |
+| collision | Continental crust kept, whole planet | 97.2% | 98.6% | 97.0% to 103.0% | pass / pass |
+| collision | Crust kept on the line across the bench | 97.3% | 99.0% | 92.0% to 108.0% | pass / pass |
+| collision | Height of the belt (averaged along it) | 5,800 m | 6,070 m | 4,000 m to 6,000 m | pass / fail |
+| collision | Highest single point | 6,030 m | 6,410 m | at most 9,000 m | pass / pass |
+| collision | Width of the belt above 2,000 m | 992 km | 1147 km | 300 km to 1500 km | pass / pass |
+| collision | Thickest crust under the belt | 73 km | 74 km | 55 km to 80 km | pass / pass |
+| collision | The interiors, 1,500 km and more from the join, stay low | 80 m | 210 m | at most 800 m | pass / pass |
+| collision | The plates slow once the continents meet (closing speed against the start) | 10.8% | 10.9% | at most 60.0% | pass / pass |
+| collision | Sediment shed from the belt, thickest pile | 5,790 m | 4,100 m | at least 1,000 m | pass / pass |
+| rift | Width of the new ocean | 1941 km | 1941 km | 1700 km to 2300 km | pass / pass |
+| rift | The ridge is this far from half way | 22 km | 22 km | at most 200 km | pass / pass |
+| rift | Oldest floor in the new ocean | 40 Myr | 40 Myr | 40 Myr to 53 Myr | pass / pass |
+| rift | Area of continent kept | 104.5% | 104.5% | 97.0% to 103.0% | fail / fail |
+| rift | No mountains on either new coast (highest ground within 500 km) | 80 m and 70 m | 220 m and 240 m | at most 1,500 m each | pass / pass |
+| rift | Shelf: sea shallower than 200 m off each coast | 44 km and 66 km | 22 km and 22 km | 30 km to 400 km each | pass / fail |
+| rift | Slope: from the shelf edge down to 3,000 m | 221 km and 198 km | 243 km and 221 km | 15 km to 200 km each | fail / fail |
+| rift | Stretched crust, thinner than 30 km, under each margin | 198 km and 221 km | 198 km and 221 km | 50 km to 400 km each | pass / pass |
+| rift | Sediment piled against each margin, thickest | 400 m and 630 m | 1,780 m and 1,460 m | at least 500 m each | fail / pass |
+| margin | Width of the shelf | 198 km and 221 km | 44 km and none | 30 km to 400 km each | pass / fail |
+| margin | Depth of the water at the shelf break | 390 m and 1,800 m | 360 m and none | 60 m to 250 m each | fail / fail |
+| margin | Tilt of the shelf | 0.1° and 0.4° | 0.3° and none | 0.0° to 0.5° each | pass / fail |
+| margin | Tilt of the slope, from the break down to 3,000 m | 0.9° and 0.9° | 0.8° and none | 1.0° to 10.0° each | fail / fail |
+| margin | Sediment under the margin, thickest | 7,240 m and 4,670 m | 6,470 m and 6,690 m | at least 2,000 m each | pass / pass |
+| margin | Share of the rock worn off the continent that rests on its margins | 97.8% | 74.2% | at least 50.0% | pass / pass |
+| margin | Rock kept: crust and sediment together | 100.0% | 100.0% | 98.0% to 102.0% | pass / pass |
+| margin | A rise: sediment at the foot of the slope against the open floor | 9.76× and 7.80× | 7.45× and 11.59× | at least 2.00× each | pass / pass |
+| margin | The rock under the pile sinks beneath its weight (share of the pile's thickness) | 48.3% | 50.4% | 30.0% to 80.0% | pass / pass |
+| margin | The shore has stayed near where it was | 66 km and 82 km away | 22 km and 38 km away | at most 200 km each | pass / pass |
+| margin | A quiet margin: volcanic rock made, thickest | 0 m | 0 m | at most 50 m | pass / pass |
+| margin | Shelves drowned and laid bare as the sea rises and falls | not measurable | not measurable | Sea level here never changes; on Earth it stood 100 to 120 m lower in the last ice age and most shelves were dry land | info / info |
+| hotspot | Length of the track against how far the plate travelled | 103.2% | 103.2% | 80.0% to 115.0% | pass / pass |
+| hotspot | Separate volcanoes along the track | 5 | 5 | at least 5 | pass / pass |
+| hotspot | Longest unbroken stretch of volcano | 507 km | 507 km | at most 400 km | fail / fail |
+| hotspot | Width of the track | 198 km | 176 km | at most 300 km | pass / pass |
+| hotspot | Eruptions reach no farther from the plume than | 348 km | 348 km | at most 400 km | pass / pass |
+| hotspot | Height of the island over the plume | -530 m | -1,380 m | 500 m to 4,500 m | fail / fail |
+| hotspot | The old end of the chain is lower: pile there against the young end | 56.2% | 55.0% | at most 80.0% | pass / pass |
+| hotspot | No island is left more than 1,500 km down the track | 0 km | 0 km | at most 0 km | pass / pass |
+| hotspot | A flood of lava where the plume first arrived | not measurable | not measurable | Plumes here have no beginning: no plume head, so no plateau at the old end of a track | info / info |
+| transform | The two halves are out of line by | 1500 km | 1500 km | 1350 km to 1650 km | pass / pass |
+| transform | Area of continent kept | 102.2% | 102.3% | 98.0% to 102.0% | fail / fail |
+| transform | Continental crust kept | 98.8% | 99.1% | 98.0% to 102.0% | pass / pass |
+| transform | Highest ground within 300 km of the fault | 3,050 m | 3,650 m | at most 1,200 m | fail / fail |
+| transform | Sea let in along the fault | 0.0% | 0.0% | at most 5.0% | pass / pass |
+| transform | The fault strays from its line by | 36 km | 36 km | at most 44 km | pass / pass |
+| transform | Volcanic rock made, thickest | 0 m | 0 m | at most 50 m | pass / pass |
+| transform | Basins and ranges where the fault bends | not measurable | not measurable | A fault here is the edge between cells; it has no bends of its own to pull apart or press together | info / info |
+| accretion | Island rock that ends up on the continent's plate, as volcanic rock or new crust | 3.8% | 8.5% | 50.0% to 110.0% | fail / fail |
+| accretion | Island rock still riding the sinking plate | 0.1% | 0.2% | at most 10.0% | pass / pass |
+| accretion | The continent's plate has grown seaward by | -11 km | -11 km | 50 km to 400 km | fail / fail |
+| accretion | The sea floor behind carries on going under (share of what was swallowed) | 86.5% | 86.2% | 85.0% to 110.0% | pass / pass |
+| accretion | The continent loses no crust of its own | 98.9% | 99.2% | at least 98.0% | pass / pass |
+| accretion | In time the welded islands count as continent (crust under them) | none | none | at least 15 km | fail / fail |
+| erosion | Height left after 60 million years | 42.9% | 46.2% | 35.0% to 85.0% | pass / pass |
+| erosion | Rock kept: crust and sediment together | 100.0% | 100.0% | 98.0% to 102.0% | pass / pass |
+| erosion | Sediment shed to the west, as a share of all of it (the range is the same both ways) | 45.5% | 48.4% | 40.0% to 60.0% | pass / pass |
+| erosion | Width of the range against its width at the start | 1.57× | 2.64× | at most 1.60× | pass / fail |
+| erosion | Mean height of the lowlands | 180 m | 380 m | 100 m to 700 m | pass / pass |
+| erosion | Share of the worn rock that reached the sea | 96.3% | 47.2% | at least 30.0% | pass / pass |
+| erosion | Crust left under the crest | 48 km | 49 km | 40 km to 65 km | pass / pass |
+| erosion | Valleys cut into the range | not measurable | not measurable | Each cell stores one mean surface height; channels and valleys within a cell remain unresolved | info / info |
+| levels | Sea floor under a continent: crest height | 2,577 at level 8, 1,601 at level 7 (47% apart) | 2,575 at level 8, 1,601 at level 7 (47% apart) | within 15% | fail / fail |
+| levels | Sea floor under a continent: range width | 176 at level 8, 88 at level 7 (67% apart) | 198 at level 8, 88 at level 7 (77% apart) | within 15% | fail / fail |
+| levels | Sea floor under a continent: thickest crust | 40 at level 8, 39 at level 7 (3% apart) | 40 at level 8, 39 at level 7 (3% apart) | within 15% | pass / pass |
+| levels | An old range wears down: share of height left | 0.43 at level 8, 0.41 at level 7 (4% apart) | 0.46 at level 8, 0.44 at level 7 (4% apart) | within 15% | pass / pass |
+| levels | An old range wears down: width against the start | 1.57 at level 8, 1.57 at level 7 (0% apart) | 2.64 at level 8, 2.71 at level 7 (3% apart) | within 15% | pass / pass |
+| planet | Land | 20.4% | 23.0% | 25.0% to 35.0% | fail / fail |
+| planet | Continental crust, drowned or dry | 27.6% | 27.5% | 33.0% to 45.0% | fail / fail |
+| planet | Two levels: the commonest heights between them are this rare against the two peaks | 7.6% | 16.0% | at most 50.0% | pass / pass |
+| planet | Mean height of the land | 710 m | 1,730 m | 600 m to 1,000 m | pass / fail |
+| planet | Land above 3,000 m | 3.3% | 19.3% | 0.5% to 5.0% | pass / fail |
+| planet | Highest point | 5,840 m | 9,690 m | 6,000 m to 9,500 m | fail / fail |
+| planet | Mean depth of the sea | 4,920 m | 5,050 m | 3,300 m to 4,100 m | fail / fail |
+| planet | Sea shallower than 200 m | 2.4% | 0.6% | 4.0% to 12.0% | fail / fail |
+| planet | Continental crust that lies under the sea: the margins | 26.7% | 16.7% | 15.0% to 35.0% | pass / pass |
+| planet | Rock kept: crust and sediment together | 95.7% | 98.7% | 95.0% to 105.0% | pass / pass |
+| planet | Plates | 11 | 11 | 6 to 20 | pass / pass |
+| planet | Median plate speed | 2.4 cm/yr | 2.2 cm/yr | 2.0 cm/yr to 8.0 cm/yr | pass / pass |
+
+Reproduce frozen `gpu-river-bounded` before and `gpu-live-river-adapter` after via `runScenarios(8,[],label)`. Auxiliary methods: `runLiveRiverCheck`, `runProvenanceCheck`, `runRiverReadback`, `runWeatheringCheck`, `runLiveClockCheck`, and `runSharedClockCheck`. Hardware is the same nonfallback RTX 4090/Chrome 158 environment; these suite durations are not interactive pacing measurements. Evidence SHA-256:
+
+- `hardware-before-live-physical-river-full-level-8.json`: `bff45461953aea23cb238bc297703ce3a80712e6a790a861f7da68890b3fd785`
+- `hardware-gpu-live-physical-river-full-level-8.json`: `550d4cae6351b134c396619a874dcb8b5d6aca42358472911c3835a77028f6e2`
+- `hardware-gpu-live-river-adapter-level-5.json`: `7697fdbefaecf7bdafd62c6d23dd0715ddf7f3b1a0005de20b2549918e3b843f`
+- `hardware-gpu-live-river-adapter-level-8.json`: `35e53280ac0692bc79b04f6661dc28d5bd7f41a9db5b126dfd1e57f1d46626e8`
+- `hardware-gpu-live-river-adapter-level-9.json`: `94ac1667b1dda2e090729a5c69ff809208d72bc0b5ab5935b9b66890c77f760e`
+- `hardware-gpu-live-river-sharedclock-level-8.json`: `92feb35f635f995f3814282e5f5136abc0b323cefcb9b56fe9185b71a0a74112`
+- `hardware-gpu-live-river-sharedclock-level-9.json`: `d17bbc6fc6182f68dbe6146704f15b264ae043089a048007de0b8c53c4418dbe`
+- `hardware-gpu-live-river-rate-provenance-level-5.json`: `2099e813cd574d51d1ce1cfe844c2f22cb2192af3c96abdec1594eaaeaf11af2`
+- `hardware-gpu-live-river-rate-readback-level-5.json`: `920d862d300ece20e36590c716e1e28cb59564c6dd0166cf7951b8f2cbb1af3d`
+- `hardware-gpu-live-river-first-weathering-level-5.json`: `85e9e2bee5921815fb7eaabcd6d7181943c180cc1f213f305c22343e2c874a8a`
+- `hardware-gpu-live-river-first-liveclock-level-5.json`: `55c52ee3ac5f4bcdaae1305edca8240c041ee543c6c8b433428494e9b4fb50de`
+- `hardware-gpu-live-river-first-targeted-level-8.json`: `335bb0410ab64b74f15f74730c27458a2504086c355d9939f71ebf686f7b2b53`
+- `hardware-gpu-live-river-rate-targeted-level-8.json`: `faad78f61a6c2e2e88ceeb1b74eaf8d67c6def95fa6e07c52adf9f6d4afe1602`
+
+The clock suite now has 18 passing cases, including shared and independent storage for a failed river. Both stop at 1 Myr with 1.5 Myr still pending, zero acknowledged rivers and error 3; 32 submitted batches do not advance through the failure. Evidence: `hardware-gpu-live-river-errors-clock-level-0.json`, SHA-256 `c7ee7da153d25bfd1ae4c283d2022f31e2a7045d180930e2d47a886ca71cd741`. Final docs typecheck and focused lint pass.
