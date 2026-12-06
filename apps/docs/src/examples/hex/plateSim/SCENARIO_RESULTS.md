@@ -4286,3 +4286,68 @@ material transport/localization, physical rupture and final pacing remain open.
 | `hardware-membrane-boundary-edge-preservation-level-0.json` | `e675f93053a562734f405ac7c142ff9de5bd133af14ec5f703a70091affc519b` |
 | `hardware-membrane-boundary-projection-preservation-level-9.json` | `1517d46b60c36b22523cc468d1c983bb0418e382e316b30aefafe29f81debde0` |
 | `harness-gpu-membrane-boundary-final.js.map` | `e9cf10a0f3e328586dec8c74a7424b7cac769e52fd18d3c2a9e10cec8d346c55` |
+
+
+## GPU compact edges on the actual folded grid
+
+Final implementation is frozen in `gpu-plate-edge-measured` (only a TypeScript
+overload disambiguation follows, producing the same shader nodes).
+`runPlateEdgeListCheck` passes all nine groups at L3/8/9; L3 was checked in
+`gpu-plate-edge-typed`, and final L8/9 in the measured bundle. CPU comparison
+visits every canonical slot and all six neighbor directions independently.
+The GPU set has exactly 768 / 786,432 / 3,145,728 distinct edges, including
+folds and square cells. Irregular selected boundaries contain 95 / 3,087 / 6,171
+edges; excluded material reduces them to 70 / 2,208 / 4,396. Empty reset,
+capacity overflow, oversized source count, upstream failure and valid zero-length
+publication all pass. Invalid sources preserve the prior matrix/load sentinel.
+
+A GPU list feeds actual dual-face geometry and the bounded force assembler
+without a readback. Rotation contact blocks agree with independently constructed
+CPU vertices/integrals at relative errors 1.323e-7 / 2.233e-7 / 5.008e-7.
+Constant pressure has exactly zero torque on each irregular plate. All output
+matrix values repeat exactly after rebuilding the unordered list. The original
+eight boundary/equilibrium groups pass with 48 allocated slots. Typecheck and
+focused lint pass; live world consumers remain unchanged.
+
+| Level | List bytes | Active boundary batches | Complete active composition GPU (ms), three samples |
+|---|---:|---:|---|
+| 8 | 3,145,740 | 13 | 1.629184 / 1.640448 / 1.627136 |
+| 9 | 12,582,924 | 25 | 2.964480 / 2.964480 / 2.957312 |
+
+The active composition includes list creation, count setup and force assembly;
+it excludes cell projection, equilibrium solve, deformation and rendering. The
+fixed active budgets come from independent CPU fixture geometry, not GPU
+readback. GPU completion is checked afterward. L9 CPU submission is
+0.3 / 0.3 / 0.4 ms, queue completion 8.5 / 6.6 / 5.7 ms; maximum active batch
+0.124928 / 0.114688 / 0.114688 ms. In the preceding final-head run, 32 isolated
+L9 list builds take 4.455424 / 4.447232 / 4.431872 ms GPU, and the 256-batch
+composition with idle tails takes 15.783936 / 15.784960 / 15.791104 ms.
+These are hardware compute fixtures, not cold-render or frame-pacing results.
+
+The first composition correctly finished but count setup still scanned all
+potential edges: L9 2.223104 / 2.247680 / 2.205696 ms. A GPU-written indirect
+count dispatch reduces that to 0.182272 / 0.182272 / 0.183296 ms in the final
+active samples. An intermediate shader failed parsing a cached uint compared
+with a float literal; explicitly typed integer limits correct it. The failure
+artifact is retained. The GPU-sized path adds 16 B to the earlier assembler;
+fixed-size sources add only the frozen-count word (4 B). No additional pass.
+The 48-slot static fixture now uses 913,076 B. List kernels use at most two
+bindings; composed boundary kernels at most three.
+
+The full physical outcome remains 73/32/4. This checkpoint does not supply the
+missing internal pressure work, a consistent thermal GPE model, conservative
+membrane deformation, spatial rupture, or final interactive pacing.
+
+| Edge-list evidence | SHA-256 |
+|---|---|
+| `hardware-plate-edge-list-level-3.json` | `34f02226cc8cbb79ca1186bc6a1b709f7e8d5073ee9590feb862e5688f9c100c` |
+| `hardware-plate-edge-list-level-8.json` | `655cba6d36f600cceab5893fef805faf731213b60ec06ce80af094a7574ff1f1` |
+| `hardware-plate-edge-list-level-9.json` | `adbd2c982a54d5c95333c2ee66143afe2ffc9c5ca214fca4a59eb9e15676ecf0` |
+| `hardware-plate-edge-composed-level-9.json` | `18ccb80db214ae34c6f14a1b1302f55d9014449d7f04690fc7c4ce8306d9d8bd` |
+| `hardware-plate-edge-indirect-failure-level-3.json` | `e698f6ae271c2c87aa37873576277c0761cc063daf831fd35b8fa064721a9393` |
+| `hardware-plate-edge-typed-level-3.json` | `7a75a5c1ca76675dc8a7da6fae4fa1d695cd5159c380a06ab320c28628cd3764` |
+| `hardware-plate-edge-measured-level-8.json` | `39e0d8ab722c3ca5175cd7b2a2a82c2ed2a221bcefd915c135d503e3dd41b034` |
+| `hardware-plate-edge-measured-level-9.json` | `5a06327d4b0a235b1ac2818fe2676305ab30449b6050b51b3da48218e4bc90ea` |
+| `hardware-plate-edge-final-head-level-9.json` | `54299f690431eddcd8980e14a55e4e8bd3f9cb43df94a623d545004425e8d6e9` |
+| `hardware-plate-edge-static-preservation-level-0.json` | `69f8ce498d1148eb37fbbe6f78f9065459091333d0a8b12a5cfbdd51eb3bfc58` |
+| `harness-gpu-plate-edge-measured.js.map` | `40d46b0ef42a811ac629297c489a5e5b349a8d05529470d12ecc088847957269` |

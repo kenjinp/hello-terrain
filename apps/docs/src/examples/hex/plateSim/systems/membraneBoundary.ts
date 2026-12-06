@@ -14,7 +14,7 @@ import {
   uint,
   vec3,
 } from "three/tsl";
-import { StorageBufferAttribute, type Node } from "three/webgpu";
+import { IndirectStorageBufferAttribute, StorageBufferAttribute, type Node } from "three/webgpu";
 import {
   membraneEdgeGeometry,
   membraneEdgeMode,
@@ -26,6 +26,10 @@ import { addWideFloat, wideIntegerToFloatPair } from "../behaviours/wideFloat";
 
 export type MembraneBoundaryInputs = {
   edgeCount: number;
+  /** Optional GPU list length, frozen at initialization. The source list must
+   * already be complete and stay immutable until this assembly completes. */
+  activeEdgeCount?: Node;
+  inputFailed?: Node;
   plateCount: number;
   maximumSlip: number;
   maximumPressure: number;
@@ -79,10 +83,11 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
     totalOffset = countOffset + pairCount,
     errorOffset = totalOffset + 1,
     cursorOffset = errorOffset + 1,
-    phaseOffset = errorOffset + 2;
-  const counterAttribute = new StorageBufferAttribute(new Uint32Array(phaseOffset + 1), 1);
-  const counters = storage(counterAttribute, "uint", phaseOffset + 1).toAtomic(),
-    read = storage(counterAttribute, "uint", phaseOffset + 1).toReadOnly();
+    phaseOffset = errorOffset + 2,
+    limitOffset = errorOffset + 3;
+  const counterAttribute = new StorageBufferAttribute(new Uint32Array(limitOffset + 1), 1);
+  const counters = storage(counterAttribute, "uint", limitOffset + 1).toAtomic(),
+    read = storage(counterAttribute, "uint", limitOffset + 1).toReadOnly();
   const outputSize = pairCount * 64 + plateCount * 8;
   const attribute = new StorageBufferAttribute(new Float32Array(outputSize * 2), 2),
     output = storage(attribute, "vec2", outputSize);
@@ -139,25 +144,59 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
       .and(edge.slip.greaterThanEqual(0))
       .and(edge.slip.lessThanEqual(maximumSlip))
       .and(edge.pressure.abs().lessThanEqual(maximumPressure));
+  const countDispatchAttribute = inputs.activeEdgeCount
+    ? new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1)
+    : undefined;
+  const countDispatch = countDispatchAttribute
+    ? storage(countDispatchAttribute, "uint", 3)
+    : undefined;
   const reset = Fn(() => {
     const i = uint(instanceIndex);
-    atomicStore(counters.element(i), select(i.equal(phaseOffset), uint(1), uint(0)));
+    const limit = (inputs.activeEdgeCount ? uint(inputs.activeEdgeCount) : uint(edgeCount)).toVar();
+    const invalid = limit
+      .greaterThan(uint(edgeCount))
+      .or(inputs.inputFailed ?? uint(0).notEqual(0));
+    if (countDispatch)
+      If(i.equal(0), () => {
+        countDispatch
+          .element(0)
+          .assign(select(invalid, uint(0), limit.add(uint(63)).div(uint(64))));
+        countDispatch.element(1).assign(1);
+        countDispatch.element(2).assign(1);
+      });
+    atomicStore(
+      counters.element(i),
+      select(
+        i.equal(phaseOffset),
+        uint(1),
+        select(
+          i.equal(limitOffset),
+          min(limit, uint(edgeCount)),
+          select(i.equal(errorOffset), uint(invalid), uint(0)),
+        ),
+      ),
+    );
   })()
-    .compute(phaseOffset + 1)
+    .compute(limitOffset + 1)
     .setName("plateSimMembraneBoundaryReset");
   const count = Fn(() => {
-    const edge = readEdge(uint(instanceIndex));
-    If(edge.first.lessThan(plateCount).and(edge.first.notEqual(edge.second)), () => {
-      If(valid(edge), () => {
-        atomicAdd(counters.element(pair(edge.first, edge.second).add(countOffset)), uint(1));
-        atomicAdd(counters.element(totalOffset), uint(1));
-      }).Else(() => {
-        atomicMax(counters.element(errorOffset), uint(1));
+    If(uint(instanceIndex).lessThan(atomicLoad(counters.element(limitOffset))), () => {
+      const edge = readEdge(uint(instanceIndex));
+      If(edge.first.lessThan(plateCount).and(edge.first.notEqual(edge.second)), () => {
+        If(valid(edge), () => {
+          atomicAdd(counters.element(pair(edge.first, edge.second).add(countOffset)), uint(1));
+          atomicAdd(counters.element(totalOffset), uint(1));
+        }).Else(() => {
+          atomicMax(counters.element(errorOffset), uint(1));
+        });
       });
     });
   })()
     .compute(edgeCount)
     .setName("plateSimMembraneBoundaryCount");
+  if (countDispatchAttribute)
+    (count as typeof count & { dispatchSize: IndirectStorageBufferAttribute }).dispatchSize =
+      countDispatchAttribute;
   const sample = Fn(() => {
     const cursor = atomicLoad(counters.element(cursorOffset)).toVar();
     const index = uint(instanceIndex),
@@ -173,7 +212,7 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
       atomicLoad(counters.element(phaseOffset))
         .equal(1)
         .and(atomicLoad(counters.element(errorOffset)).equal(0))
-        .and(slot.lessThan(edgeCount)),
+        .and(slot.lessThan(atomicLoad(counters.element(limitOffset)))),
       () => {
         const input = readEdge(slot);
         If(
@@ -238,8 +277,11 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
         atomicStore(counters.element(phaseOffset), uint(4));
       }).Else(() => {
         const next = atomicLoad(counters.element(cursorOffset)).add(cellsPerBatch).toVar();
-        atomicStore(counters.element(cursorOffset), min(next, uint(edgeCount)));
-        If(next.greaterThanEqual(edgeCount), () => {
+        atomicStore(
+          counters.element(cursorOffset),
+          min(next, atomicLoad(counters.element(limitOffset))),
+        );
+        If(next.greaterThanEqual(atomicLoad(counters.element(limitOffset))), () => {
           atomicStore(counters.element(phaseOffset), uint(2));
         });
       });
@@ -300,13 +342,17 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
       error: errorOffset,
       cursor: cursorOffset,
       phase: phaseOffset,
+      limit: limitOffset,
     },
     complete: read.element(phaseOffset).equal(2).or(read.element(phaseOffset).equal(3)),
     failed: read.element(errorOffset).notEqual(0),
     contact: (first: Node, second: Node, row: Node, col: Node) =>
       block(pair(first, second), row, col),
     load,
-    bytes: counterAttribute.array.byteLength + attribute.array.byteLength,
+    bytes:
+      counterAttribute.array.byteLength +
+      attribute.array.byteLength +
+      (countDispatchAttribute?.array.byteLength ?? 0),
     dispose() {
       for (const pass of [...initializationPasses, ...stepPasses]) pass.dispose();
     },

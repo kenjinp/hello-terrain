@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T17:07:46Z
+updated_at: 2026-12-06T17:23:48Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -230,3 +230,6 @@ Bounded finite-cell GPU matrix projection passes seven L8/9 fixture groups and f
 
 
 Finite-edge GPU contact/pressure builder passes171 quadrature/weak-slip cases and8 assembly/lifecycle/unequal-area coupled-solve groups at3/48 allocated plate slots. Assembly error<1.33e-7, solution error<2.51e-7; exact action-reaction and closed constant-pressure torque. Unit-vector refinement fixes2.909e-6 weak-slip error; rejected angle-series experiment retained.48-slot storage913,072B, two bindings;257-edge worst batch.08704ms, not live L9 cost. Projection/equilibrium preservation, typecheck/lint pass. Internal pressure virtual work and thermal consistency remain necessary before deformation integration; conservative transport/localization/rupture, physical73/32/4 and final rendered pacing remain open.
+
+
+GPU compact edge list and actual-face force composition pass9 groups atL3/8/9, exact3,145,728 L9 edges and6,171 irregular boundaries. Direct list-to-force assembly has <5.01e-7 contact error, exact constant-pressure torque closure and repeat-identical matrices. Upstream/overflow/empty guards pass; original8 boundary/equilibrium groups retained. L9 list12,582,924B;25 active batches plus list/count cost2.957–2.964msGPU, largest active batch.124928ms. Count launch2.2→.183ms viaGPU indirect length; +16B dynamic/+4B static, no new assemblerpass. Typecheck/lintpass;raw hashes/rejected type-cache shader recorded. No live consumer changed. Complete internal pressure/thermal GPE, deformation/localization/rupture, physical73/32/4 and final interactive pacing remain open.

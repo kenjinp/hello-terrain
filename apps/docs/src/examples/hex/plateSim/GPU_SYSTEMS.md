@@ -756,3 +756,45 @@ The internal pressure term, ocean thermal-pressure consistency, physical edge
 selection, conservative material deformation and spatial rupture remain open.
 These isolated boundary tractions must not be treated as a complete deformation
 force law. No live pass, storage or physical feature outcome changes here.
+
+
+## GPU edge enumeration and force composition (isolated)
+
+`systems/plateEdgeList` enumerates each distinct selected spherical edge once,
+using the lower slot ID as owner and encoding `slot*6+direction`. The caller
+supplies the physical inclusion predicate; no fracture or boundary criterion is
+built into compaction. Folded duplicates and repeated square-cell directions
+are excluded. List order is unspecified. Consumers use the GPU-published count
+only after completion, retain immutable inputs through their transaction, and
+reduce independently of append order. Capacity overflow sets failure and never
+writes outside storage. This list is scratch, not a persistent physical state.
+The maximum capacity is the exact grid edge count `3*N-6`.
+
+`plateEdgeGeometry` recovers actual dual-face vertices using the same neighbor
+ordering and shared triangle-vertex function as conservative transport. The
+membrane boundary assembler now accepts a GPU-owned active length and upstream
+failure flag. Initialization freezes the length, validates capacity, and writes
+an indirect dispatch for counting only those edges. Fixed-size sources retain
+the direct launch. This adds four bytes to the assembler control state, plus
+12 bytes of indirect dispatch storage only for GPU-sized sources; no pass is
+added. Source overflow/failure preserves prior output, and an empty valid source
+publishes zero blocks and loads.
+
+Exact all-edge and selected-edge comparisons pass at L3/8/9, as do exclusions,
+repeat/reset, empty sets and source/capacity failures. For an irregular three-plate
+fixture, the GPU list directly drives force assembly on 95 / 3,087 / 6,171 edges.
+The rotation contact blocks agree with independent CPU geometry within 5.01e-7,
+constant-pressure torque is exactly zero, and all matrix values repeat exactly
+despite unordered append. These fixtures select prescribed ownership; they do
+not evolve or select a fracture.
+
+L9 list capacity is 3,145,728 edges and storage is 12,582,924 B. The complete
+L9 fixture list plus 25 active boundary batches measures 2.957–2.964 ms GPU;
+count setup is 0.182–0.183 ms and the largest active batch is 0.124928 ms. The
+count setup previously scanned full potential capacity and took 2.206–2.248 ms.
+The list uses at most two bindings and the composed assembler at most three.
+The separate 256-batch diagnostic includes idle tails and costs about 15.8 ms.
+The active-only timing budget comes from the independent static fixture, never
+from a production readback scheduler. No live pass or allocation is added yet;
+physical pressure work, material deformation/rupture, all scenario mismatches
+and final rendered L9 pacing remain open.
