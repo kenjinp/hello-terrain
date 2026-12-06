@@ -4874,3 +4874,44 @@ interpretation are still not wired into live material or forces.
 |---|---|
 | `hardware-plate-cooling-level-0.json` | `3f42e4d9a2a87b2c540842e8506e404d7fbdf322572a7aaa1e5519e137993ed9` |
 | `harness-gpu-plate-cooling.js.map` | `8da789c9ca85395232bbb08da07016b57dfc7f21c464bf2aa2a6bbcb1e884633` |
+
+
+## Full membrane velocity at existing boundary consumers
+
+`gpu-membrane-boundary-motion-fixed` / `runMembraneBoundaryMotionCheck(label)`
+passes 20 groups: 18 rigid/local-velocity equivalences, three explicit
+rigid-only omission witnesses, and exact repeated output. Pure deformation
+and 70% deformation/30% spin cover closing, separating and transverse motion
+for subduction, docking and gap opening. Maximum normalized output error is
+8.940697e-8. These are kinematic adapter checks, not validation of the legacy
+squeeze, docking thresholds or approximate slab forces as physical laws.
+Those limitations remain visible before live membrane integration.
+
+The initial witness mistakenly selected transverse rather than separating
+motion for opening, so only that group failed. The corrected fixture selects
+the separating case and uses properly packed material words/rest coordinates.
+A TypeScript-only Node annotation fixes the final mutable-result inference
+error; it does not change emitted JavaScript or the checked arithmetic.
+
+No new live pass/storage/binding. The three-pass 18-case fixture uses 1,152 B
+of output and at most five bindings. Three 128-cycle GPU trials cost
+5.196800 / 5.143552 / 13.553664 ms (largest group .045056 / .048128 / 2.683904 ms).
+L9 full mover retains all five groups with every measured value identical to
+`hardware-membrane-material-final-level-9.json`; shader text grows from
+327,171 to 336,655 characters, still eight bindings. Its cold submission is
+510 ms CPU / 3,941.4 ms through completion / 27.884 ms GPU including setup.
+Warm eight-move runs cost 13.192 / 13.722 / 13.305 ms GPU. This large change
+from earlier timings occurs amid shared-device variation and is not a claimed
+speedup. L8 ridge, collision and transform preserve every check/value/target
+from the preceding full 73/32/4 suite. Typecheck and focused lint pass.
+Physical feature mismatches, thermal-column selection, rupture and final
+rendered pacing remain open.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-membrane-boundary-motion-level-0.json` | `3bfb75b41587497cfdb97b46dbbcf085387b99dbe67e74b0d09a7de4ca22f613` |
+| `hardware-membrane-boundary-motion-fixed-level-0.json` | `3bceca691cd763bee5bd3b0b5c6cd67d274225b968faf7043b46f68295e39988` |
+| `hardware-membrane-boundary-motion-material-level-9.json` | `cc2bd011eb358abe7fe4aa59a99280543035a327f019496fbd27bd59cbf38e68` |
+| `hardware-membrane-boundary-motion-legacy-level-8.json` | `f51eb2d2ad2930da0cd0a872d080072b929b66524e01bb5162a6817476a5ea78` |
+| `harness-gpu-membrane-boundary-motion.js.map` | `e502b15b3e8835176387df01b80b718b5999ed76aa377786a7e47c52972f5b2c` |
+| `harness-gpu-membrane-boundary-motion-fixed.js.map` | `e3519b95e1c5c7016203ecc51621f4e9163192a534d8f0d142d344f0ce8a0ea9` |

@@ -18,6 +18,7 @@ import { CAUSE_COLLISION, packPush, packRest, plateRank, turnBack } from "../cru
 import { boundaryTag } from "../tags";
 import type { World } from "../world";
 import { type Arrival, facingFrom } from "./arrivals";
+import type { MaterialMotion } from "./transport";
 
 /**
  * Docking: land that runs into a bigger body of land on another plate does
@@ -27,7 +28,7 @@ import { type Arrival, facingFrom } from "./arrivals";
  * continent's edge instead of cutting a channel through it. Which body is
  * bigger is judged locally, by counting each plate's land parcels in sight.
  */
-export function dock(world: World, center: Node, arrival: Arrival) {
+export function dock(world: World, center: Node, arrival: Arrival, motion?: MaterialMotion) {
   const adopted = float(0).toVar();
   If(arrival.land.greaterThan(0.5), () => {
     const myPlate = arrival.rest.w;
@@ -47,7 +48,9 @@ export function dock(world: World, center: Node, arrival: Arrival) {
       // From their parcels towards mine.
       const facing = facingFrom(arrival.seen, center, myPlate, otherPlate);
       const closing = dot(
-        cross(world.plateSpin(otherPlate).sub(world.plateSpin(myPlate)), center),
+        motion
+          ? motion.velocity(otherPlate, center).sub(motion.velocity(myPlate, center))
+          : cross(world.plateSpin(otherPlate).sub(world.plateSpin(myPlate)), center),
         facing.div(max(length(facing), 1e-6)),
       )
         .div(PLATE_SIM_MAX_RATE)

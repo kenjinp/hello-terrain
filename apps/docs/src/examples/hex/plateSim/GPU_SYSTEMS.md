@@ -1111,3 +1111,20 @@ This is not a whole-grid or rendered timing. The helper adds no live pass or
 storage and does not alter GDH1 elevation. Oceanic basalt semantics, a
 continental geotherm, common compensation and volcanic support still need to
 be selected consistently before live pressure and elevation share this model.
+
+
+The optional material adapter also supplies full local velocity to subduction,
+docking and gap-opening consumers. Previously those three paths read only
+rigid spin, so pure deformation could advect material across a boundary while
+its closing/opening metadata reported no motion. The default rigid path is
+unchanged. Twenty isolated checks compare pure/mixed deformation with a rigid
+motion having the same local velocity, including closing, separation and
+transverse motion. Maximum output error is 8.941e-8; all output words repeat.
+Explicit rigid-only witnesses miss strain-driven subduction metadata, docking
+and new-floor opening. This validates kinematics only: the existing squeeze,
+local-neighbor docking, gap thresholds and slab-load approximations remain
+legacy laws requiring physical review before a live membrane model is complete.
+No pass, storage or binding is added. L9 mover shader grows from 327,171 to
+336,655 characters; its five material checks retain identical measured values.
+L8 ridge/collision/transform retain every previous check/value. Timing variation
+is recorded in SCENARIO_RESULTS without claiming a speedup.
