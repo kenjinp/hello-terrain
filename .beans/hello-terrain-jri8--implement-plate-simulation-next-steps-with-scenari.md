@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T05:57:04Z
+updated_at: 2026-12-06T06:11:05Z
 ---
+
 
 
 
@@ -140,3 +141,6 @@ GPU drainage routing builder passes6/6 isolated hardware cases; area remains4/4.
 
 
 GPU implicit incision builder passes4analyticfixtures and1/2/4/8-step refinement. It composes capped-affine downstream dependencies inlogarithmicpasses; no CPU behavior calculations/readback. Real spherical L7/8/9 residual<=7.16e-7km, no height bound violations. WarmL9 incision0.253msGPU/4.10mscompletion,33,620,000B scratch; route+area+incision84,050,020B. Produces lowering requests only; conservative material/marker conversion, transport/deposition and live scheduler integration remain required. Typecheck/lintpass.
+
+
+Isolated GPU material model now passes6conversion+6Airyloading fixtures on hardware. C/Vsolidkm,Sbulk withsolidfraction2/3; actualfloat32removalconservessolid/markers to7.46e-8/3.50e-8, preservesmetadata andbounds. Density/modelsourceanddeferredcompaction/porewater/volcanicflexure documented. Typecheck/two-filelintpass. Notlive; alltransfer/elevation/inventory consumers mustchangeconsistently beforefullpreservation. Transport/depositionandschedulerstillopen.

@@ -117,3 +117,14 @@ L7/8/9 equation residuals stay below 7.2e-7 km. L9 incision averages 0.253 ms GP
 with 33,620,000 bytes of scratch. It only requests height lowering: conservative
 C/S/V conversion, provenance, transport and deposition are still required before
 it can replace the live CPU river path.
+
+
+`behaviours/rockColumns.ts` now defines an isolated physical material contract:
+C/V solid km, S saturated bulk km, solid fraction 2/3, all markers solid-equivalent
+km. Sediment bulk density 2200 kg/m³ gives consistent Airy responses (land 1/3,
+sea 11/23); see SCENARIO_RESULTS for the primary reference and assumptions.
+Six conversion and six loading GPU fixtures pass with solid/marker error below
+7.5e-8. These operations are not live yet. Integrating them also requires all
+reservoir transfers, elevation and inventory measurements to use the same units.
+Fixed porosity, prescribed saturation and rigid volcanic support are explicit
+approximations; compaction, porewater evolution and volcanic flexure are omitted.
