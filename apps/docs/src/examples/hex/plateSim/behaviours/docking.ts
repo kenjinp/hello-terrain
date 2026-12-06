@@ -71,12 +71,6 @@ export function dock(world: World, center: Node, arrival: Arrival) {
       const island = isContinent(arrival.crust).not().and(continentThere.greaterThan(1.5));
       If(closing.greaterThan(0.05).and(theirs.greaterThan(1.5)).and(outnumbered.or(island)), () => {
         const otherRotation = world.plateRotation(otherPlate);
-        // A real landmass arriving counts as a collision front (see
-        // `plates/forces.ts`); an island or a sliver does not.
-        If(mine.greaterThan(2.5), () => {
-          atomicAdd(world.counters.node.element(world.counterRow(myPlate)), uint(1));
-          atomicAdd(world.counters.node.element(world.counterRow(otherPlate)), uint(1));
-        });
         // Same place, new plate: the rest position is worked out afresh.
         arrival.rest.assign(
           packRest(turnBack(otherRotation, arrival.at), arrival.rest.z, otherPlate),

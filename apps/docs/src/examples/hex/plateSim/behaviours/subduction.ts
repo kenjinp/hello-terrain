@@ -101,8 +101,10 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     .toVar();
   arrival.crust.y.assign(max(arrival.crust.y, squeeze));
 
-  const upperContinent = isContinent(arrival.crust);
-  const lowerContinent = isContinent(arrival.underCrust);
+  // Worked out here, once: an expression first used inside a branch is
+  // not there for the branches after it.
+  const upperContinent = isContinent(arrival.crust).toVar();
+  const lowerContinent = isContinent(arrival.underCrust).toVar();
   If(squeeze.greaterThan(0.02), () => {
     // Remember which way the push came from, in the plate's own frame so
     // that it turns with the plate. The extra 0.5 marks the overlap itself.
@@ -156,8 +158,9 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
   // A cell stands for its own width of boundary, in thousands of km.
   const boundary = world.cellKm / 1000;
   If(squeeze.greaterThan(0), () => {
-    If(lowerLand.and(upperLand), () => {
-      // Land pressed on land. The join is strong against sliding: each
+    If(lowerContinent.and(upperContinent), () => {
+      // Continent pressed on continent. (An island or a seamount caught
+      // at a trench is too small to hold a plate back.) The join is strong against sliding: each
       // drags on the other in proportion to how fast they are moving past
       // each other along it. Closing head on is not held back this way;
       // that is the mountains' job, below.
