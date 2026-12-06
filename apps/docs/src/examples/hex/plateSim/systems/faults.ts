@@ -10,6 +10,7 @@ import {
   max,
   min,
   storage,
+  vec2,
   vec3,
   vec4,
 } from "three/tsl";
@@ -42,7 +43,7 @@ const PAIR = 64;
  *    share of their whole speed against each other: 1 head-on, 0 sliding
  *    past, -1 parting. Cells with no boundary near get 1.
  *
- * `world.fault` holds the result.
+ * `world.fault` holds the result, as the first of its two numbers.
  */
 export function createFaults(world: World) {
   const rest = world.rest.write[0];
@@ -127,7 +128,8 @@ export function createFaults(world: World) {
         );
       });
     });
-    world.fault.node.element(slot).assign(closing);
+    const kept = world.fault.node.element(slot);
+    kept.assign(vec2(closing, kept.y));
   });
 
   // One round reaches one cell further; an even number, so the notes end

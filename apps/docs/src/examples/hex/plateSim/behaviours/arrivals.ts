@@ -100,7 +100,7 @@ export function findArrivals(
   // part, neither does. Without this the ragged edge of a sliding boundary
   // works as a string of small trenches and ridges, swallowing old floor
   // and making new along a fault where nothing should be made or lost.
-  const headOn = world.fault.node.element(slot).toVar();
+  const headOn = world.fault.node.element(slot).x.toVar();
   const slides = headOn.lessThan(MOSTLY_SLIDING).toVar();
 
   // What each of the seven cells held is noted for later (which way a
