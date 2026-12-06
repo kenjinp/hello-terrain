@@ -191,3 +191,13 @@ preservation checks pass. The combined31k cold diagnostic falls to1.938s, with
 cost, not final level-9 pacing evidence. Solver scratch is319,390,040B atL9
 before buffer reuse. Material/provenance application and live integration remain
 open.
+
+
+`systems/sedimentTransfer.ts` now applies converged requests through positive
+fractional mixing, using`treeCarry.ts` for bulk sediment and marked solid.
+Seven isolated transport fixtures and all12 nonlinear/material fixtures pass;
+the1000-forest test has nonnegative columns/markers, no marker-bound violation,
+and bulk/marker relative inventory errors below9e-10. A paired affine
+coefficient fixes long-channel rounding drift. Transfer scratch67,240,020B atL9.
+These systems still operate on isolated inputs: live C/S/V integration, marine
+redistribution and physical-step refinement remain pending.
