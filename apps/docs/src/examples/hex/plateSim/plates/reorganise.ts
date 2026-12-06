@@ -1,4 +1,5 @@
 import { settleArcs } from "./arcs";
+import { openBackArcs } from "./backArc";
 import { settleRivers } from "./rivers";
 import { rankPlates } from "./buoyancy";
 import type { WebGPURenderer } from "three/webgpu";
@@ -6,6 +7,7 @@ import type { Clock, Dice, Plate } from "../types";
 import type { CapturePieces } from "../systems/capturePieces";
 import type { Mantle } from "../systems/mantle";
 import type { MergePlate } from "../systems/mergePlate";
+import type { SplitArc } from "../systems/splitArc";
 import type { SurveyPlate } from "../systems/surveyPlate";
 import type { World } from "../world";
 import { takeCensus } from "./census";
@@ -34,6 +36,7 @@ export async function reorganisePlates(
   renderer: WebGPURenderer,
   splitPass: unknown,
   mergePass: MergePlate,
+  splitArc: SplitArc,
   surveyor: SurveyPlate,
   pieces: CapturePieces,
   mantle: Mantle,
@@ -73,6 +76,8 @@ export async function reorganisePlates(
       dice,
     );
   }
+  if (clock.dynamics.backArcs)
+    openBackArcs(renderer, splitArc, mergePass, plates, census, totals, clock);
   rankPlates(plates);
   uploadPlates(world, plates);
   // Pieces adrift join the plate around them (`systems/capturePieces.ts`).

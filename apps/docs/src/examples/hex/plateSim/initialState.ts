@@ -135,7 +135,7 @@ export function layOutPlanet(
 
   world.tag.data.fill(0);
   clock.landShare = options.land;
-  clock.dynamics = { forces: true, mantle: true, rifting: true };
+  clock.dynamics = { forces: true, mantle: true, rifting: true, backArcs: true };
   startClock(world, plates, clock, dice);
 }
 
@@ -161,6 +161,7 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   }
   clock.nextSplit = 60 + dice.next() * 80;
   clock.nextTidy = 0;
+  clock.nextBackArc = 0;
   clock.nextTurn = 30 + dice.next() * 40;
 
   world.rest.attributes[0].needsUpdate = true;
@@ -243,7 +244,13 @@ export function layOutScenario(
     world.hotspots.data.set([at[0], at[1], at[2], h < hotspots.length ? 2 : 0], h * 4);
   }
   clock.landShare = land / Math.max(cells, 1);
-  clock.dynamics = { forces: false, mantle: false, rifting: false, ...setup.dynamics };
+  clock.dynamics = {
+    forces: false,
+    mantle: false,
+    rifting: false,
+    backArcs: false,
+    ...setup.dynamics,
+  };
   startClock(world, plates, clock, dice);
   return Math.min(hotspots.length, PLATE_SIM_MAX_HOTSPOTS);
 }

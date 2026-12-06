@@ -13,6 +13,7 @@ import { createCapturePieces } from "./systems/capturePieces";
 import { createFaults } from "./systems/faults";
 import { createFlex } from "./systems/flex";
 import { createMergePlate } from "./systems/mergePlate";
+import { createSplitArc } from "./systems/splitArc";
 import { createGrade } from "./systems/grade";
 import { createMantle } from "./systems/mantle";
 import { createSplitPlate } from "./systems/splitPlate";
@@ -87,6 +88,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
   const mergePass = createMergePlate(world);
+  const splitArc = createSplitArc(world);
   const faults = createFaults(world);
   const grade = createGrade(world);
   const flex = createFlex(world);
@@ -113,6 +115,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     nextSplit: 0,
     nextTurn: 0,
     nextTidy: 0,
+    nextBackArc: 0,
     lastCounters: new Float64Array(COUNTERS_IN_ALL),
     joinHeld: new Float32Array(PLATE_SIM_MAX_PLATES * PLATE_SIM_MAX_PLATES),
     welds: 0,
@@ -122,7 +125,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     arcOwed: 0,
     repaying: 0,
     stepsAtLastRead: 0,
-    dynamics: { forces: true, mantle: true, rifting: true },
+    dynamics: { forces: true, mantle: true, rifting: true, backArcs: true },
   };
 
   return {
@@ -205,6 +208,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         renderer,
         splitPass,
         mergePass,
+        splitArc,
         surveyor,
         pieces,
         mantle,
@@ -240,6 +244,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       for (const pass of [movePass, agePass, splitPass]) pass.dispose();
       pieces.dispose();
       mergePass.dispose();
+      splitArc.dispose();
       faults.dispose();
       grade.dispose();
       flex.dispose();

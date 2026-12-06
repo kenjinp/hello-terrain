@@ -15,7 +15,7 @@ export const PLATE_SIM_MAX_HOTSPOTS = 12;
  * `plates/ledger.ts`). Lengths and forces are
  * whole numbers of 1/`FORCE_SCALE`.
  */
-export const COUNTERS_PER_PLATE = 26;
+export const COUNTERS_PER_PLATE = 32;
 export const COUNTER_CRASHES = 0;
 export const COUNTER_AREA = 1;
 export const COUNTER_CONTINENT = 2;
@@ -45,6 +45,10 @@ export const SEA_SEDIMENT_SCALE = 4096;
 export const COUNTER_CRUST_LAID = 24;
 /** Sea-floor sediment taken back off to keep the books straight (see `behaviours/seaFloor.ts`), in `RIVER_SCALE` units. */
 export const COUNTER_SEA_FIXED = 25;
+/** The pull on a plate of sea floor towards its trenches, where old floor sinks under it: x, y, z (`plates/backArc.ts`). */
+export const COUNTER_SUCTION = 26;
+/** Where those trenches are: the place of each, weighted the same way and added up, x, y, z. */
+export const COUNTER_SUCTION_AT = 29;
 /**
  * After every plate's totals, one more for each pair of plates: cells where
  * the continent of one pressed on the continent of the other

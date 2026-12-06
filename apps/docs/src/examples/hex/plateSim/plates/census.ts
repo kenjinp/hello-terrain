@@ -23,6 +23,8 @@ import {
   COUNTER_GRIP,
   COUNTER_PULL,
   COUNTER_RESIST,
+  COUNTER_SUCTION,
+  COUNTER_SUCTION_AT,
   COUNTER_TRENCH,
   FORCE_SCALE,
   JOIN_SCALE,
@@ -49,6 +51,10 @@ export type PlateCount = {
   grip: Vec3;
   /** Turning force from mountain belts pushing back on it, per 1000 km of front at full height. */
   resist: Vec3;
+  /** Turning force towards its trenches from old floor sinking under its sea floor, in thousands of km of trench. */
+  suction: Vec3;
+  /** Where those trenches are: their places added up, weighted the same way. */
+  suctionAt: Vec3;
   /** Continental crust the last moves lost from this plate, per step, and the weight of collision belt it has to take it back. */
   crustLost: number;
   joins: number;
@@ -126,6 +132,8 @@ export function takeCensus(
     const pull = force(COUNTER_PULL);
     const grip = force(COUNTER_GRIP);
     const resist = force(COUNTER_RESIST);
+    const suction = force(COUNTER_SUCTION);
+    const suctionAt = force(COUNTER_SUCTION_AT);
     landCells += continent;
     // How much less the second running total grew than the first since
     // the last census.
@@ -182,6 +190,8 @@ export function takeCensus(
       pull,
       grip,
       resist,
+      suction,
+      suctionAt,
       crustLost,
       joins: plateJoins,
       crustLaid,

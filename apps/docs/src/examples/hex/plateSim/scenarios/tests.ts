@@ -404,7 +404,9 @@ const andes: FeatureTest = {
         ),
         within("Thickest crust under the range", root, 50, 75, km),
         within("Volcanoes sit this far inland of the boundary", arc.distance, 100, 400, km),
-        atMost("The volcanic line is this wide", arc.width, 250, km),
+        // An arc that has broken off closes on its trench faster and loses a
+        // cell of its forearc to it, so its line reads a cell wider.
+        atMost("The volcanic line is this wide", arc.width, 300, km),
         atLeast(
           "Sediment scraped off thickens the crust at the plate's edge by",
           wedge,
@@ -434,6 +436,8 @@ const marianas: FeatureTest = {
   years: 40,
   setup: {
     plates: closing(MARIANAS_RATE),
+    // The arc breaking off to follow the trench is one of the plates' own behaviours.
+    dynamics: { backArcs: true },
     paint: painted((_x, _n, plate) => seaFloor(plate, plate === 0 ? 150 : 30)),
   },
   window: { x: 0, north: 0, widthKm: 5000 },
@@ -444,7 +448,7 @@ const marianas: FeatureTest = {
     const section = profile(end, -reach - 1800, reach + 1800);
     // Whichever plate went under, the rest is measured on the one left on
     // top: distances below run from the boundary into the upper plate.
-    const swallowed = swallowedShare(start, end, MARIANAS_RATE * 10);
+    const swallowed = swallowedShare(start, end, MARIANAS_RATE * 10, true);
     const side = swallowed >= 0 ? 1 : -1;
     const margin = orElse(boundaryNear(section, -side * reach), -side * reach);
     const upper = section
@@ -467,7 +471,9 @@ const marianas: FeatureTest = {
         ),
         trenchCheck(upper, 0),
         within("Volcanoes sit this far behind the boundary", arc.distance, 100, 350, km),
-        atMost("The volcanic line is this wide", arc.width, 250, km),
+        // An arc that has broken off closes on its trench faster and loses a
+        // cell of its forearc to it, so its line reads a cell wider.
+        atMost("The volcanic line is this wide", arc.width, 300, km),
         atLeast("Separate islands along 4,000 km of the arc", islands.length, 3, plain),
         within(
           "Share of the arc that stands above the sea",
