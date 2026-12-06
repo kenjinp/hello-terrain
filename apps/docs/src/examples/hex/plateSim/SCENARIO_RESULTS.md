@@ -3444,3 +3444,27 @@ results. Source maps and raw results are in the task evidence directory.
 | `hardware-plate-stress-types-level-9.json` | `0f4e0b0fbb37ca9d423e8a169f19dff1c4d159ae99dbd6ab821000495dc852cd` |
 | `hardware-membrane-rheology-level-0.json` | `a5cfbcc506ab8358aa3652f2f1e8de21bd08c09d4a8d8c4d8bfdad49632c688e` |
 | `hardware-membrane-rheology-paired-level-0.json` | `0d835fe159132bdf8b7ed31aea8126dcee1287e64f9e07d522c053265345e149` |
+
+
+## Point-force stress moments, isolated
+
+Frozen `gpu-boundary-stress-unsigned`, `runBoundaryStressCheck(label)`, same RTX
+4090. Five groups pass: signed wide force/moment accumulation, exact radius and
+area scaling, invalid-force publication rejection, shared-counter isolation and
+balanced tensile/compressive force dipoles with zero torque. Maximum relative
+stress error 1.083e-7. All resets repeat exactly; 44 unused plate outputs clear.
+The state range is 3460 B, including the failure word. It can be embedded in an
+existing uint counter buffer, but no live physics uses it yet.
+
+For 128 repetitions of reset + 257 point additions + diagnostic publication,
+GPU samples are 6.380544 / 6.362112 / 6.348800 ms (median 0.049704 ms/repetition).
+The initial equivalent-bitwise implementation also passed; final unsigned
+ones-complement arithmetic satisfies the published Three typings. Typecheck and
+three-file lint pass. Actual movement overhead still needs measurement after
+integration. Neither this observer nor the preceding stress/rheology components
+resolve the current planetary margin regression or establish a fracture law.
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-boundary-stress-level-0.json` | `11468b9b010564636b6ff1ff7719d94c907486bb3b218664cee7d26995e6e2bb` |
+| `hardware-boundary-stress-unsigned-level-0.json` | `71ccb2747e0f36b676418ca49c8d0d316e04284dd86ad63e42df52a24b3531ed` |
