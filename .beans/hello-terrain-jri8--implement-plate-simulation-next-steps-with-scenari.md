@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T06:31:16Z
+updated_at: 2026-12-06T06:42:22Z
 ---
+
 
 
 
@@ -152,3 +153,6 @@ GPU grounded-tree linear solver added for implicittransport: ninehardwarefixture
 
 
 GPU rigidrotation component passes20hardware checks; directsinlosttinyspin anddrifted2.82e-5 over256steps, sincseriesfixreduces3.58e-7 withunchangedthreshold/tightertinyspincheck. Typecheck/three-filelintpass. NotliveuntilGPUplateownership. Transportpotentialprototype rejected forpassingasedimentloadthroughahighbaresill; fixed-bedpolicycorrectsanalyticcasesbutcyclesinrandombranches, explicitlyunselected.
+
+
+GPU stepcontroller passes8hardware fixtures includingretainedbacklog,newrequests,1/3/9exchanges,riverbarrier,andlargeelapsedtime. 2.5Myrrequest=10moves/ages+40exchanges+2rivers; no parityerrors. Timebalanceerror<=4.66e-10Myr,124Bstate/indirectrecords,<=3bindings. Typecheck/two-filelintpass. Notliveuntilsource-buffer/GPUriver/platebalanceintegration; nofinalperformanceclaim.

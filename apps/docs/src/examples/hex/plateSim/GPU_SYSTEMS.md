@@ -145,3 +145,11 @@ worst quaternion error3.58e-7 over256steps. It is not integrated while CPU plate
 uploads/reorganisation remain authoritative. Nonlinear transport is still open:
 a potential-based obstacle prototype violates sill blocking, and a fixed-bed
 active-set prototype cycles on branching fixtures. Neither is selected.
+
+
+`systems/stepSchedule.ts` adds an isolated GPU advancement controller with8passing
+hardware fixtures. It preserves requested backlog, chooses exchange counts onGPU,
+maintains buffer parity and gates on river completion; compensated time error is
+at most4.66e-10Myr in the fixtures. State plus indirect records use124bytes.
+Shared source-buffer integration, actual river completion, physical-time plate
+balance/topology and removal of both host backlog clamps remain required.

@@ -1,0 +1,204 @@
+import { Fn, If, ceil, float, max, min, select, storage, uint, vec2, vec4 } from "three/tsl";
+import {
+  IndirectStorageBufferAttribute,
+  StorageBufferAttribute,
+  type Node,
+  type WebGPURenderer,
+} from "three/webgpu";
+
+export type StepScheduleInputs = {
+  /** External request, sampled only when request() is explicitly submitted. */
+  requestedYears: Node;
+  maximumStepYears: Node;
+  /** GPU stability calculation after movement; the result is rounded up odd. */
+  requiredExchanges: (years: Node) => Node;
+  clearMaximumCrust: () => void;
+  riverDone: Node;
+  workgroups: { rotation: number; move: number; exchange: number; age: number };
+  initialTime?: number;
+};
+
+/** Error-free two-sum followed by renormalization of a float32 high/low pair. */
+function addTimePair(high: Node, low: Node, delta: Node) {
+  const sum = high.add(delta).toVar();
+  const virtual = sum.sub(high).toVar();
+  const error = high.sub(sum.sub(virtual)).add(delta.sub(virtual)).add(low).toVar();
+  const next = sum.add(error).toVar();
+  return vec2(next, error.sub(next.sub(sum)));
+}
+
+/**
+ * GPU advancement state machine. Host calls the same fixed sequence each batch:
+ * begin -> rotation/move -> afterMove -> exchange1to0 -> exchange0to1 ->
+ * prepareAge -> age -> finish -> river systems -> finishRiver.
+ * Each simulation pass uses its corresponding indirect dispatch attribute.
+ * More batches are harmless when idle; no readback chooses dt or substeps.
+ *
+ * Requested time is retained while exchanges/rivers span batches. An odd total
+ * exchange count leaves an even number of exchange-only passes, followed by one
+ * final exchange in age1to0. Physical time advances only after that aging pass.
+ * River work is a GPU-gated barrier at each integer Myr. Runtime integration must
+ * supply the same GPU river implementation used by scenario tests; this isolated
+ * controller does not make the existing CPU river path readback-free.
+ *
+ * Records: (timeHi,timeLo,pendingHi,pendingLo), (dt,exchangeDt,remaining,phase),
+ * (nextRiver,endsAtRiver,steps,lastExchangeCount), (totalExchanges,rivers,error,0).
+ * Phases:0idle,1move,2exchange,3age,4river,5error. Error1 invalid step;2 invalid count.
+ */
+export function createStepSchedule(inputs: StepScheduleInputs) {
+  const initialTime = inputs.initialTime ?? 0;
+  if (!Number.isFinite(initialTime) || initialTime < 0 || initialTime >= 0xffffff)
+    throw new Error("GPU schedule initial time must be in [0,2^24-1)");
+  const initial = new Float32Array(16);
+  initial[0] = initialTime;
+  initial[1] = initialTime - initial[0];
+  initial[8] = Math.floor(initialTime) + 1;
+  const attribute = new StorageBufferAttribute(initial, 4);
+  const state = storage(attribute, "vec4", 4);
+  const time = () => state.element(0),
+    step = () => state.element(1),
+    counters = () => state.element(2),
+    totals = () => state.element(3);
+  const dispatch = () => {
+    const attribute = new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1);
+    return { attribute, node: storage(attribute, "uint", 3) };
+  };
+  const rotation = dispatch(),
+    move = dispatch(),
+    exchange1to0 = dispatch(),
+    exchange0to1 = dispatch(),
+    age = dispatch();
+  const setDispatch = (target: ReturnType<typeof dispatch>, condition: Node, workgroups: number) =>
+    target.node.element(0).assign(select(condition, uint(workgroups), uint(0)));
+  const request = Fn(() => {
+    const old = time().toVar();
+    time().zw.assign(addTimePair(old.z, old.w, max(inputs.requestedYears, 0)));
+  })()
+    .compute(1)
+    .setName("plateSimScheduleRequest");
+  const begin = Fn(() => {
+    rotation.node.element(0).assign(uint(0));
+    move.node.element(0).assign(uint(0));
+    If(step().w.equal(0).and(time().z.greaterThan(0)), () => {
+      const gap = counters().x.sub(time().x).sub(time().y).toVar();
+      const available = time().z.add(time().w).toVar();
+      const dt = min(available, inputs.maximumStepYears, gap).toVar();
+      If(dt.greaterThan(0), () => {
+        step().assign(vec4(dt, 0, 0, 1));
+        counters().y.assign(
+          select(
+            gap.lessThanEqual(available).and(gap.lessThanEqual(inputs.maximumStepYears)),
+            float(1),
+            float(0),
+          ),
+        );
+        rotation.node.element(0).assign(uint(inputs.workgroups.rotation));
+        move.node.element(0).assign(uint(inputs.workgroups.move));
+      }).Else(() => {
+        step().w.assign(5);
+        totals().z.assign(1);
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimScheduleBegin");
+  const afterMove = Fn(() => {
+    If(step().w.equal(1), () => {
+      const required = max(ceil(inputs.requiredExchanges(step().x)), 1).toVar();
+      If(required.lessThan(0xffffff), () => {
+        const count = required.add(float(1).sub(required.mod(2))).toVar();
+        step().y.assign(step().x.div(count));
+        step().z.assign(count.sub(1));
+        step().w.assign(2);
+        counters().w.assign(count);
+        inputs.clearMaximumCrust();
+      }).Else(() => {
+        step().w.assign(5);
+        totals().z.assign(2);
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimScheduleAfterMove");
+  const prepareFirst = Fn(() => {
+    const active = step().w.equal(2).and(step().z.greaterThanEqual(2)).toVar();
+    setDispatch(exchange1to0, active, inputs.workgroups.exchange);
+    If(active, () => step().z.subAssign(1));
+  })()
+    .compute(1)
+    .setName("plateSimScheduleExchange1to0");
+  const prepareSecond = Fn(() => {
+    const active = step().w.equal(2).and(step().z.mod(2).equal(1)).toVar();
+    setDispatch(exchange0to1, active, inputs.workgroups.exchange);
+    If(active, () => step().z.subAssign(1));
+  })()
+    .compute(1)
+    .setName("plateSimScheduleExchange0to1");
+  const prepareAge = Fn(() => {
+    const active = step().w.equal(2).and(step().z.equal(0)).toVar();
+    setDispatch(age, active, inputs.workgroups.age);
+    If(active, () => step().w.assign(3));
+  })()
+    .compute(1)
+    .setName("plateSimSchedulePrepareAge");
+  const finish = Fn(() => {
+    If(step().w.equal(3), () => {
+      const old = time().toVar();
+      time().xy.assign(addTimePair(old.x, old.y, step().x));
+      time().zw.assign(addTimePair(old.z, old.w, step().x.negate()));
+      counters().z.addAssign(1);
+      totals().x.addAssign(counters().w);
+      If(counters().y.greaterThan(0), () => {
+        // dt was the exact remaining interval to this physical-time barrier.
+        time().xy.assign(vec2(counters().x, 0));
+        step().w.assign(4);
+      }).Else(() => step().w.assign(0));
+    });
+  })()
+    .compute(1)
+    .setName("plateSimScheduleFinish");
+  const finishRiver = Fn(() => {
+    If(step().w.equal(4).and(inputs.riverDone), () => {
+      counters().x.addAssign(1);
+      totals().y.addAssign(1);
+      step().w.assign(0);
+    });
+  })()
+    .compute(1)
+    .setName("plateSimScheduleFinishRiver");
+  return {
+    bytes: 64 + 5 * 12,
+    attribute,
+    years: step().x,
+    exchangeYears: step().y,
+    riverActive: step().w.equal(4),
+    dispatch: {
+      rotation: rotation.attribute,
+      move: move.attribute,
+      exchange1to0: exchange1to0.attribute,
+      exchange0to1: exchange0to1.attribute,
+      age: age.attribute,
+    },
+    request: (renderer: WebGPURenderer) => renderer.compute(request as never),
+    begin: (renderer: WebGPURenderer) => renderer.compute(begin as never),
+    afterMove: (renderer: WebGPURenderer) => renderer.compute(afterMove as never),
+    prepareExchange1to0: (renderer: WebGPURenderer) => renderer.compute(prepareFirst as never),
+    prepareExchange0to1: (renderer: WebGPURenderer) => renderer.compute(prepareSecond as never),
+    prepareAge: (renderer: WebGPURenderer) => renderer.compute(prepareAge as never),
+    finish: (renderer: WebGPURenderer) => renderer.compute(finish as never),
+    finishRiver: (renderer: WebGPURenderer) => renderer.compute(finishRiver as never),
+    dispose() {
+      for (const pass of [
+        request,
+        begin,
+        afterMove,
+        prepareFirst,
+        prepareSecond,
+        prepareAge,
+        finish,
+        finishRiver,
+      ])
+        pass.dispose();
+    },
+  };
+}
