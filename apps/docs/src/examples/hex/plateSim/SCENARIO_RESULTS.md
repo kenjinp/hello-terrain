@@ -4849,3 +4849,28 @@ Source maps retain the exact frozen diagnostic TypeScript.
 | `harness-gpu-membrane-bounded-material.js.map` | `abae4116c5e6c30aabb0819e2b4ccf4f4e7f98bd06da73e5e3f649e6155982d2` |
 | `harness-gpu-membrane-bounded-shared.js.map` | `94af86f41dae3488a27ac6825d6b888e5ddbe815e49cf435b3adb87e1b22e1e6` |
 | `harness-gpu-membrane-material-final.js.map` | `5b88e12e808692f86259d69adc08a2dd7dad65fd374feaf4cc4c4fb2c24c2f19` |
+
+
+## Plate-cooling moment constitutive check
+
+`gpu-plate-cooling` / `runPlateCoolingCheck(label)` passes all 58 groups using
+independent temperature-image solutions, with Gaussian integration of both
+moments and erfc. Includes zero/young/old ages, H=25/95/200 km, both sides of
+F=.01, length/time-unit covariance, 11 invalid inputs and exact repeat words.
+Maximum relative error 8.940675e-7; threshold 3e-6. The pure helper leaves live
+elevation/pressure unchanged. No new full physical suite is claimed here;
+the preceding f41ebde suite remains 73/32/4 with 11 L9 collision passes.
+
+Fixture: 56 input samples, 1,792 B, two storage bindings, 53,169 shader
+characters. Three 128-evaluation GPU trials: 5.616640 / 6.057984 / 6.102016 ms;
+largest grouped evaluations: 2.359296 / 1.640448 / 2.864128 ms. These are
+contended diagnostic timings, not L9 grid or rendered costs. Typecheck and
+focused lint pass. Two initial unary-minus/exponentiation syntax errors were
+caught before browser execution and fixed with explicit parentheses.
+The finite cooling profile, common reference pressure and implicit-crust
+interpretation are still not wired into live material or forces.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-plate-cooling-level-0.json` | `3f42e4d9a2a87b2c540842e8506e404d7fbdf322572a7aaa1e5519e137993ed9` |
+| `harness-gpu-plate-cooling.js.map` | `8da789c9ca85395232bbb08da07016b57dfc7f21c464bf2aa2a6bbcb1e884633` |

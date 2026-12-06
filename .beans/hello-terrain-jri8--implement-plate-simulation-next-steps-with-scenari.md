@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T19:28:58Z
+updated_at: 2026-12-06T19:39:10Z
 ---
+
 
 
 
@@ -260,3 +261,12 @@ corrected. FinalL9bound1.014msGPUonce/19–22msper128warmcalls;contendedcosts,
 notrenderedpacing. Typecheck/lintpass;equations/rawhashes/sourcebundlesrecorded.
 Stillisolatedfromliveforce/deformation/fracture:thermalGPE,localization/rupture,
 32physicalmismatches,actualinteractivepacingandfinalvalidationremainopen.
+
+
+Isolated plate-cooling buoyancy/first-depth moments pass58GPUchecks against
+independenttemperature-image/erfc quadrature, maxrelativeerror8.94e-7, no
+livepass/storage/rulechange. Accuracy-controlledhalfspace/16mode/steadyevaluation,
+units/weakages/invalid/repeatcovered.1792Bfixture,two bindings,128evaluations
+5.62–6.10msGPUcontended(notL9grid);typecheck/lintpass,equations/rawhashesrecorded.
+Livecommonthermalcolumn/GPEandimplicitbasalt/continentalgeothermsemanticsstill
+needselection;physicalrupture,32featuremismatchesandfinalpacinggatesremainopen.
