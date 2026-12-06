@@ -3,6 +3,7 @@ import {
   If,
   atomicMax,
   atomicStore,
+  cross,
   float,
   instanceIndex,
   storage,
@@ -22,14 +23,17 @@ import type { createPlateTriangleMesh } from "./plateTriangleMesh";
  * etaH must be nonnegative and invariant under cyclic permutation of a face's
  * three IDs. Inputs remain frozen through all passes. Failure leaves only
  * invalid scratch, never a published velocity. Consumers must check complete.
- * No basal resistance, pressure, plate contact or rupture law is selected here.
+ * Optional nodal basal resistance uses lumped triangle mass A/3. No pressure,
+ * plate contact, rupture law or value of either resistance is selected here.
  */
 export function createPlateMembraneOperator(options: {
   mesh: ReturnType<typeof createPlateTriangleMesh>;
   velocity: (slot: Node) => Node;
   etaH: (a: Node, b: Node, c: Node) => Node;
+  /** Nonnegative drag coefficient; physical drag times R² on the unit sphere. */
+  basal?: (slot: Node) => Node;
 }) {
-  const { mesh, velocity, etaH } = options;
+  const { mesh, velocity, etaH, basal } = options;
   const attribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4),
     output = storage(attribute, "vec4", mesh.slots),
     read = storage(attribute, "vec4", mesh.slots).toReadOnly(),
@@ -63,7 +67,8 @@ export function createPlateMembraneOperator(options: {
       sum = vec4(0).toVar();
     If(mesh.complete.and(mesh.active(slot)), () => {
       const p0 = mesh.position(slot).toVar(),
-        v0 = tangent(velocity(slot), p0).toVar();
+        v0 = tangent(velocity(slot), p0).toVar(),
+        mass = basal ? float(0).toVar() : undefined;
       for (let k = 0; k < 6; k++) {
         const pair = mesh.triangle(slot, k).toVar();
         If(pair.x.greaterThanEqual(0), () => {
@@ -76,12 +81,26 @@ export function createPlateMembraneOperator(options: {
             contribution = element(p0, p1, p2, v0, v1, v2, float(etaH(slot, a, b))).toVar();
           If(contribution.w.greaterThanEqual(0), () => {
             sum.addAssign(contribution);
+            if (mass) mass.addAssign(cross(p1.sub(p0), p2.sub(p0)).length().div(6));
           }).Else(() => {
             atomicMax(control.element(1), uint(1));
           });
         });
       }
       sum.xyz.assign(tangent(sum.xyz, p0));
+      if (basal && mass) {
+        const drag = basal(slot).toVar();
+        If(drag.greaterThanEqual(0).and(drag.lessThan(3.4028234e38)), () => {
+          // Add the diagonal basal action after cancellation of internal face
+          // actions, so a weak nodal drag is not rounded into each face term.
+          const resistance = v0.mul(drag.mul(mass)).toVar();
+          sum.xyz.addAssign(resistance);
+          sum.w.addAssign(resistance.dot(v0));
+        }).Else(() => {
+          atomicMax(control.element(1), uint(1));
+          sum.assign(vec4(0));
+        });
+      }
       If(sum.abs().lessThan(3.4028234e38).all().not(), () => {
         atomicMax(control.element(1), uint(1));
         sum.assign(vec4(0));
