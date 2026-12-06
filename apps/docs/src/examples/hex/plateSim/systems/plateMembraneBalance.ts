@@ -54,7 +54,14 @@ export function createPlateMembraneBalance(options: {
   multilevel?: boolean;
   cacheMatrix?: boolean;
   normalizeLoad?: boolean;
+  /** Optional GPU uint revision for cached viscosity/drag coefficients. The
+   * owner must change it whenever either coefficient field changes, and hold
+   * it fixed throughout a solve. Matching completed caches skip reassembly.
+   * Without a revision every initialization rebuilds, as before. */
+  coefficientRevision?: Node;
 }) {
+  if (options.coefficientRevision !== undefined && !options.cacheMatrix)
+    throw new Error("Coefficient revisions require a cached local matrix");
   const { mesh, drive } = options,
     attribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 12), 4),
     field = storage(attribute, "vec4", mesh.slots * 3),
@@ -80,6 +87,16 @@ export function createPlateMembraneBalance(options: {
       atomicStore(control.element(0), uint(4));
       atomicMax(control.element(2), uint(code));
     };
+  const revisionAttribute =
+      options.coefficientRevision !== undefined
+        ? new StorageBufferAttribute(new Uint32Array(4), 1)
+        : undefined,
+    revision = revisionAttribute ? storage(revisionAttribute, "uint", 4) : undefined,
+    // ready, completed coefficient revision, reused, current transaction revision
+    reused = revision?.element(2).equal(1),
+    revisionChanged = revision
+      ? uint(options.coefficientRevision!).notEqual(revision.element(3))
+      : undefined;
   const operator = createPlateMembranePairedOperator({
     mesh,
     etaH: options.etaH,
@@ -150,6 +167,18 @@ export function createPlateMembraneBalance(options: {
     atomicStore(control.element(5), uint(0));
     for (let k = 0; k < 3; k++) stats.element(k).assign(vec4(0));
     if (loadBound) stats.element(2).zw.assign(vec2(1));
+    if (revision && matrix) {
+      const current = uint(options.coefficientRevision!).toVar(),
+        reuse = revision
+          .element(0)
+          .equal(1)
+          .and(revision.element(1).equal(current))
+          .and(matrix.complete)
+          .toVar();
+      revision.element(2).assign(uint(reuse));
+      revision.element(3).assign(current);
+      If(reuse.not(), () => revision.element(0).assign(0));
+    }
     If(mesh.complete.not(), () => {
       fail(6);
     });
@@ -227,6 +256,11 @@ export function createPlateMembraneBalance(options: {
     .setName("plateSimLocalBalanceInitializeNorm");
   const alpha = Fn(() => {
     atomicStore(control.element(4), uint(0));
+    if (revisionChanged)
+      If(active.and(revisionChanged), () => {
+        revision!.element(0).assign(0);
+        fail(7);
+      });
     If(active, () => {
       If(operatorFailed.or(operatorReady.not()).or(error.notEqual(0)), () => {
         fail(2);
@@ -367,7 +401,7 @@ export function createPlateMembraneBalance(options: {
     .setName("plateSimLocalBalanceDirection");
   const prepare = Fn(() => {
     if (matrix)
-      If(phase.equal(1), () => {
+      If(reused ? phase.equal(1).and(reused.not()) : phase.equal(1), () => {
         atomicStore(control.element(0), uint(5));
       });
   })()
@@ -377,9 +411,18 @@ export function createPlateMembraneBalance(options: {
     if (matrix)
       If(phase.equal(5), () => {
         atomicStore(control.element(5), atomicLoad(control.element(5)).add(1));
-        If(matrix.failed, () => {
+        if (revisionChanged)
+          If(revisionChanged, () => {
+            revision!.element(0).assign(0);
+            fail(7);
+          });
+        If(phase.equal(5).and(matrix.failed), () => {
           fail(2);
-        }).ElseIf(matrix.complete, () => {
+        }).ElseIf(phase.equal(5).and(matrix.complete), () => {
+          if (revision) {
+            revision.element(0).assign(1);
+            revision.element(1).assign(revision.element(3));
+          }
           atomicStore(control.element(0), uint(1));
         });
       });
@@ -404,10 +447,16 @@ export function createPlateMembraneBalance(options: {
               matrix.geometryPasses,
               "plateSimLocalCacheTopologyGate",
             ),
-            ...matrix.begin,
+            ...(reused
+              ? bodyGate.group(reused.not(), matrix.begin, "plateSimLocalCacheBeginGate")
+              : matrix.begin),
           ]
         : []),
-      ...(preconditioner?.setup ?? []),
+      ...(preconditioner
+        ? reused
+          ? bodyGate.group(reused.not(), preconditioner.setup, "plateSimLocalCacheDiagonalGate")
+          : preconditioner.setup
+        : []),
       ...preconditionPasses(phase.equal(1), "plateSimLocalInitialPreconditionGate"),
       ...gate.group(phase.equal(1), residualNorm.passes, "plateSimLocalInitialNormGate"),
       initializeNorm,
@@ -441,6 +490,7 @@ export function createPlateMembraneBalance(options: {
     attribute,
     controlAttribute,
     statsAttribute,
+    revisionAttribute,
     operator,
     initialization,
     iteration,
@@ -449,6 +499,7 @@ export function createPlateMembraneBalance(options: {
       attribute.array.byteLength +
       controlAttribute.array.byteLength +
       statsAttribute.array.byteLength +
+      (revisionAttribute?.array.byteLength ?? 0) +
       operator.bytes +
       (matrix && cached ? matrix.bytes + cached.bytes : 0) +
       residualNorm.bytes +

@@ -1796,3 +1796,47 @@ integration. Multi-plate contact and ownership, thermal columns, physical
 yield localization/rupture, the strict full-field subtraction witness, the
 73-pass/32-fail/4-deferred feature result and final interactive L9 cold/warm/
 river/rift pacing remain open. No feature thresholds or deferred physics change.
+
+
+## GPU coefficient revisions for local equilibrium
+
+The optional `coefficientRevision` in `plateMembraneBalance` identifies the
+viscosity and basal-drag fields. The owner must change this GPU uint whenever
+either field changes and hold it fixed through the transaction. A matching,
+completed cache reuses both the stiffness matrix and multilevel diagonals;
+changed revisions rebuild them with the same bounded assembly. Changing the
+revision during preparation or CG fails before publication with error7 and
+invalidates cache eligibility. The original-element residual remains the
+publication check at1e-6; the recursive target stays1e-10. A revision is an
+invalidation contract, not a hash that detects unreported input mutations.
+Without this optional input every initialization still rebuilds. The change
+adds16B and two initialization gates, with no additional iteration pass.
+
+All21 groups pass at L3/L8/L9, including exact cold/reused velocity equality,
+changed pressure loads, zero load preserving the cache, changed heterogeneous
+coefficients, interrupted preparation/CG and exact recovery. The original14
+normalized groups preserve all previous case values. All11 default groups
+pass L3/L9 with exactly unchanged values. The closed physical relaxation also
+passes all six groups at L5/L8/L9; every value matches the earlier experiment
+except the expected assembly count (zero after reuse instead of rebuilding).
+No amplitude, rate, inventory, refinement or residual limit changes.
+
+RTX4090/Chrome158 L9 fixed512-tick manufactured solves cost338.287ms GPU with
+rebuilding and310.985ms with reuse; a changed pressure load costs304.438ms.
+They retain91/88 CG iterations, and the reused cache avoids192 assembly
+batches. Solver state is362,847,136B. The full local-feedback fixture uses
+593,984,724B and at most eight bindings. Its first transaction costs678.790ms
+GPU and3277.9ms CPU submission including shader construction; subsequent
+reused transactions cost322.692/323.038ms GPU and24.6/26.5ms CPU submission
+for the entire512-tick budget. The largest grouped first-transaction work is
+60.295ms, compared with4.886/4.877ms in the subsequent trials. These remain
+contended compute measurements including submitted idle work, not rendered
+frame pacing or a justification for submitting an entire solve in one frame.
+
+The final frozen map matches212 sources; docs typecheck and focused lint pass.
+This optimization leaves live physics unchanged. The73/32/4 physical feature
+result, local integration, thermal history/reference choices, physical
+localization/rupture and actual interactive L9 pacing remain open. Both scenes
+still await diagnostic advancement and the transitional CPU fracture bridge;
+simply replacing that loop with submit would violate the bridge's requirement
+for drained GPU work before ownership changes.
