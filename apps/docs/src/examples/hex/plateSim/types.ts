@@ -1,0 +1,363 @@
+import type { Node, WebGPURenderer } from "three/webgpu";
+
+export type PlateSimParams = {
+  /** Height gained per million years by fully squeezed continent. */
+  mountainRate: number;
+  /** How far inland the squeeze reaches before it has faded by about two thirds, in km. */
+  crumpleDepthKm: number;
+  /** Height gained per million years by sea floor above a subducting plate. */
+  arcRate: number;
+  /** Share of a mountain's height above the plains lost per million years. */
+  erosionRate: number;
+  /** Width of the shallow shelf sediment builds off a quiet coast, in km. 0 for none. */
+  shelfWidthKm: number;
+  /** Number of hotspots, 0 to 12. */
+  hotspots: number;
+  /** Height gained per million years over a vent, with the plume at its usual strength. */
+  hotspotRate: number;
+  /** How hard sinking sea floor pulls its plate along; 1 is the tuned strength, 0 none. */
+  slabPull: number;
+  /** How hard colliding continents hold each other back; 1 is the tuned strength. */
+  collisionGrip: number;
+};
+
+export const DEFAULT_PARAMS: PlateSimParams = {
+  mountainRate: 0.05,
+  crumpleDepthKm: 900,
+  arcRate: 0.06,
+  erosionRate: 0.004,
+  shelfWidthKm: 300,
+  hotspots: 5,
+  hotspotRate: 0.12,
+  slabPull: 1,
+  collisionGrip: 1,
+};
+
+export const PLATE_SIM_VIEWS = [
+  "crust",
+  "terrain",
+  "plates",
+  "age",
+  "elevation",
+  "stress",
+  "features",
+  "land",
+  "volcanism",
+] as const;
+export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
+
+/** Colours of the features view, for drawing a legend. */
+export const PLATE_SIM_FEATURES = [
+  { name: "spreading ridge", color: "#ff3b1f", note: "sea floor less than 6 million years old" },
+  { name: "subduction front", color: "#b04cff", note: "where sea floor is going under right now" },
+  { name: "continental arc", color: "#ff9d2e", note: "sea floor sinking under a continent" },
+  { name: "island arc", color: "#ffe14a", note: "sea floor sinking under sea floor" },
+  { name: "collision belt", color: "#ffffff", note: "continent pressed into continent" },
+  { name: "hotspot", color: "#22e3d0", note: "fixed plume under the plates" },
+  { name: "volcanic islands", color: "#2f9e8f", note: "built by a hotspot or an arc" },
+  { name: "transform boundary", color: "#4ddb6a", note: "plates sliding past each other" },
+  {
+    name: "other plate boundary",
+    color: "#8a8f98",
+    note: "plates barely moving against each other",
+  },
+  { name: "old volcano", color: "#8d6aa8", note: "volcanic rock no longer being added to" },
+  { name: "active volcano", color: "#ff5fb0", note: "volcanic rock piling up right now" },
+] as const;
+
+export type PlateSimOptions = {
+  plates: number;
+  /** Share of the surface that starts as continent, 0 to 1. */
+  land: number;
+  seed: number;
+};
+
+type Direction = [number, number, number];
+
+/** Which of the plates' own behaviours are switched on. All are, on a planet laid out by `reset`. */
+export type Dynamics = {
+  /** Plate speeds follow from the forces on them; off, each plate keeps the spin it was given. */
+  forces: boolean;
+  /** The mantle's flow under the plates shifts now and then. */
+  mantle: boolean;
+  /** Strained plates rift. */
+  rifting: boolean;
+};
+
+/** What a scenario puts at one place on the planet. Thicknesses are in metres of height they add. */
+export type ScenarioColumn = {
+  /** Index into the scenario's `plates`. */
+  plate: number;
+  /** Continental crust standing this far above sea level (negative: under water). Leave out for sea floor. */
+  height?: number;
+  /** Or continental crust of this thickness in km, to stand wherever that floats it (35 km is sea level). */
+  crustKm?: number;
+  /** Age of the sea floor, in million years. */
+  age?: number;
+  sediment?: number;
+  volcanic?: number;
+};
+
+/**
+ * A planet set up by hand, to look at one thing in isolation: which plate
+ * and what crust is where, how each plate turns, and where the hotspots are.
+ */
+export type ScenarioSetup = {
+  /** Each plate's angular velocity, in radians per million years. */
+  plates: { spin: Direction }[];
+  paint: (direction: Direction) => ScenarioColumn;
+  hotspots?: Direction[];
+  /** Anything left out is off: a scenario is as still as it can be unless it asks otherwise. */
+  dynamics?: Partial<Dynamics>;
+};
+
+export type PlateSimStatus = {
+  /** Simulated time, in millions of years. */
+  time: number;
+  plates: number;
+  steps: number;
+  /** Share of the surface that is continental crust, 0 to 1 (updated now and then). */
+  land: number;
+  /** How fast each plate is turning, as the speed of its fastest point on an Earth-sized planet. */
+  plateSpeedsCmPerYear: number[];
+  /** Rock in the books and not on the map: crust collisions have yet to be handed back, and river load not yet laid at a coast (as heights summed over cells). */
+  inTransit: number;
+  /** The three accounts behind that, signed: crust owed to collision belts, river load not yet laid, trench sediment not yet returned by arcs. */
+  accounts: { crust: number; rivers: number; arcs: number };
+  /** Time spent looking for pieces of plate adrift (`plates/pieces.ts`). */
+  tidy: { ms: number; times: number };
+};
+
+/**
+ * The planet in numbers, for checking that a change did what it was meant
+ * to. Volumes are in millions of cubic km.
+ */
+export type Measurements = {
+  /** Million years since the planet was laid out. */
+  time: number;
+  /** Share of the surface that is continental crust, and that stands above the sea. */
+  continentShare: number;
+  landShare: number;
+  /** Continental crust, sediment and volcanic rock on the whole planet. */
+  crustVolume: number;
+  sedimentVolume: number;
+  volcanicVolume: number;
+  /** Height of land above sea level in metres: mean, median, 90th and 99th percentile, highest. */
+  landHeight: { mean: number; median: number; p90: number; p99: number; max: number };
+  /** Share of land standing above 3000 m. */
+  landAbove3km: number;
+  /** Mean depth of the sea in metres. */
+  seaDepth: number;
+  /** Continent standing under water, as a share of all continent: the shelves. */
+  drownedContinent: number;
+  /** Share of the sea that is shallower than 200 m. */
+  shallowSea: number;
+  plates: number;
+  /** Plate speeds in cm per year: slowest, median, fastest. */
+  plateSpeed: { min: number; median: number; max: number };
+};
+
+/** One cell's column of crust, in plain units. */
+export type Column = {
+  /** Plate number, from 0; -1 where there is no cell. */
+  plate: number;
+  continent: boolean;
+  land: boolean;
+  /** Height above sea level in metres (negative under water). */
+  elevation: number;
+  /** Continental crust, in km. */
+  crustKm: number;
+  /** Sediment and volcanic rock, as metres of height they add. */
+  sediment: number;
+  volcanic: number;
+  /** Million years since the plate underneath formed. */
+  age: number;
+  squeeze: number;
+  heat: number;
+};
+
+/** The whole planet at one moment, read back from the GPU. */
+export type Snapshot = {
+  time: number;
+  /** Width of a cell in km, and its area in square km. */
+  cellKm: number;
+  cellAreaKm2: number;
+  /** Each plate's angular velocity, radians per million years, by plate number. */
+  spins: Direction[];
+  at: (direction: Direction) => Column;
+  forEachCell: (visit: (column: Column, direction: Direction) => void) => void;
+};
+
+/** The crust at a point, blended between cells. All are shader nodes. */
+export type CrustSample = {
+  /** The simulation's elevation: sea level is 0, untouched continent about 0.1, high ranges near 1. */
+  elevation: Node;
+  /** 1 on land, 0 at sea, in between across a coast. */
+  land: Node;
+  /** How hard the crust is being squeezed, 0..1. */
+  squeeze: Node;
+  /** Million years since the crust formed. */
+  age: Node;
+};
+
+export type TileCause =
+  | "continent pressed into continent"
+  | "sea floor sinking under continent"
+  | "sea floor sinking under sea floor";
+
+/** The labels of the features view that apply to a whole tile. */
+export type TileFeature =
+  | "hotspot"
+  | "spreading ridge"
+  | "subduction front"
+  | "island arc"
+  | "continental arc"
+  | "collision belt"
+  | "volcanic islands"
+  | "old volcano"
+  | "active volcano";
+
+/** One tile's state, unpacked and in Earth's units. */
+export type TileInfo = {
+  cell: { i: number; j: number; level: number };
+  /** Plate number, from 1. */
+  plate: number;
+  /** How fast its plate carries it, as on an Earth-sized planet. */
+  plateSpeedCmPerYear: number;
+  kind: "sea floor" | "continent" | "island";
+  /** Above sea level, or negative for depth; on the elevation view's scale. */
+  elevationMetres: number;
+  /** Since the crust formed. Continents start at 500. */
+  ageMillionYears: number;
+  /** 1 when new or freshly built on, fading to 0. */
+  heat: number;
+  /** How hard it is being squeezed, 0..1. */
+  squeeze: number;
+  /** What is squeezing it, if anything. */
+  cause: TileCause | null;
+  /** Its label in the features view, if it has one. */
+  feature: TileFeature | null;
+  hotspot: boolean;
+  /** Volcanic rock piled on the tile, as height in metres. */
+  volcanicPileMetres: number;
+  /** Whether that pile is being added to right now. */
+  erupting: boolean;
+  /** Thickness of continental crust under the tile, in km (0 under open ocean). */
+  crustKm: number;
+  /** Sediment lying on the tile, as height in metres. */
+  sedimentMetres: number;
+};
+
+export type PlateSim = {
+  level: number;
+  bytes: number;
+  /** The planet's colour for a unit sphere at the origin. */
+  colorNode: Node;
+  /** The same for a square in the Mercator projection (see `mercatorDirection`). */
+  mapColorNode: Node;
+  /** Angle between neighbouring cell centres, in radians (on average). */
+  cellAngle: number;
+  /**
+   * The crust at a unit direction, for use in other shaders (see
+   * `views/crustSampler.ts`). It reads the live state: whatever is built from
+   * it shows the planet as it is when that shader runs.
+   */
+  sampleCrust: (direction: Node) => CrustSample;
+  setView: (view: PlateSimView) => void;
+  setJitter: (on: boolean) => void;
+  /** Change how the crust responds. Takes effect from the next step. */
+  setParams: (params: Partial<PlateSimParams>) => void;
+  reset: (options: PlateSimOptions) => void;
+  /** Lay out a planet by hand instead (see `ScenarioSetup`). */
+  resetScenario: (setup: ScenarioSetup) => void;
+  /** The planet's colour for a square looking straight down on one place (see `setWindow`). */
+  windowColorNode: Node;
+  /** Aim that square: what is at its middle, which way is up, and how many km it is across. */
+  setWindow: (center: Direction, up: Direction, widthKm: number) => void;
+  /** Read the whole state back, to look things up in on the CPU. Slow. */
+  snapshot: (renderer: WebGPURenderer) => Promise<Snapshot>;
+  /** Advance by `years` million years, in as many steps as stability needs. */
+  advance: (renderer: WebGPURenderer, years: number) => void;
+  /**
+   * Read the plate statistics back and let plates react: weld when their
+   * continents collide, pick new headings, split, retire. Resolves when
+   * done; call it every so often, one call at a time.
+   */
+  reorganise: (renderer: WebGPURenderer) => Promise<void>;
+  /** The tile drawn under a unit direction. */
+  pick: (direction: [number, number, number]) => { i: number; j: number; slot: number };
+  /** Outline a tile, or none. */
+  setHover: (cell: { slot: number } | null) => void;
+  /** Read one tile's state back from the GPU. Takes a frame or so. */
+  inspect: (
+    renderer: WebGPURenderer,
+    cell: { i: number; j: number; slot: number },
+  ) => Promise<TileInfo>;
+  status: () => PlateSimStatus;
+  /** Read the whole state back and measure it. Slow: for checking, not for every frame. */
+  measure: (renderer: WebGPURenderer) => Promise<Measurements>;
+  dispose: () => void;
+};
+
+/** One rigid plate. Plates are few, so they live on the CPU. */
+export type Plate = {
+  active: boolean;
+  /** Rotation from rest positions to where the plate is now (x, y, z, w). */
+  rotation: [number, number, number, number];
+  /** Angular velocity, radians per million years. Worked out from the forces on the plate. */
+  spin: [number, number, number];
+  /**
+   * The load it puts on its collisions: the force driving it that its motion
+   * is not using up, as a turning force per 1000 km of contact.
+   */
+  load: [number, number, number];
+  /** The mantle's flow beneath the plate, as an angular velocity: where it would drift left alone. */
+  flow: [number, number, number];
+  /** The flow the mantle beneath is easing towards. */
+  flowTarget: [number, number, number];
+  /** How close the plate is to tearing: it rifts at 1. */
+  strain: number;
+  /** Continental crust its moves have lost and not yet been handed back, and how much each unit of its collision belt is handed back a step. */
+  owed?: number;
+  repaying?: number;
+  /** Mean age of its sea floor in million years, once counted. */
+  seaAge?: number;
+  /** The age its place among the plates was last decided from, and that place: higher rides over lower (`plates/buoyancy.ts`). */
+  rankAge?: number;
+  rank?: number;
+  /** A rest position somewhere inside the plate, used to aim splits. */
+  anchor: [number, number, number];
+};
+
+/** The simulation's bookkeeping between steps. */
+export type Clock = {
+  /** Simulated time, in millions of years. */
+  time: number;
+  steps: number;
+  landShare: number;
+  /** The earliest the next rift may come, and when the mantle next shifts. */
+  nextSplit: number;
+  nextTurn: number;
+  /** When the plates are next looked over for pieces adrift. */
+  nextTidy: number;
+  /** Milliseconds spent so far looking for pieces adrift, and how many times. */
+  tidyMs: number;
+  tidies: number;
+  /** Per-plate counter totals at the last readback, and the step it was taken at. */
+  lastCounters: Float64Array;
+  /** When the forces on the plates were last balanced, in million years. */
+  lastBalance: number;
+  /** Continental crust lost to the grid at joins and not yet handed back. */
+  owed: number;
+  /** Rock rivers have taken off the land and not yet laid down at a coast. */
+  riverOwed: number;
+  /** Sediment that has gone down the trenches and not yet come back as arc crust. */
+  arcOwed: number;
+  /** What is being handed back per step to a cell of collision belt at full squeeze. */
+  repaying: number;
+  stepsAtLastRead: number;
+  dynamics: Dynamics;
+};
+
+/** A random number source that `reset` can reseed in place. */
+export type Dice = { next: () => number };

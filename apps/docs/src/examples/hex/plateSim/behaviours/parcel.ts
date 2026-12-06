@@ -1,0 +1,55 @@
+import { exp } from "three/tsl";
+import type { Node } from "three/webgpu";
+import { HEAT_FADE_YEARS } from "../constants";
+import { elevationFrom, isContinent, one, restPosition } from "../crust";
+import type { World } from "../world";
+
+/** One cell's parcel of crust, unpacked into variables the ageing behaviours change. */
+export type Parcel = {
+  /** Where it sits on its plate, and which plate (number + 1). Not changed by ageing. */
+  position: Node;
+  plate: Node;
+  packedPosition: Node;
+  /** The column: continental crust, sediment and volcanic rock, as the height each adds. */
+  continental: Node;
+  sediment: Node;
+  volcanism: Node;
+  /** Million years since the plate underneath formed. */
+  age: Node;
+  /** Height above sea level as the column stands now (sea level is 0). */
+  elevation: () => Node;
+  /** 1 if it was continent when the pass began. */
+  continent: Node;
+  /** How hard it is being squeezed, 0..1. */
+  squeeze: Node;
+  /** 1 when new or freshly built on, fading to 0. */
+  heat: Node;
+  /** (cause of the squeeze, direction it came from). */
+  tag: Node;
+};
+
+/** Read a parcel from the in-between state, one step older and a little cooler. */
+export function readParcel(world: World, slot: Node): Parcel {
+  const { years } = world.uniforms;
+  const rest = world.rest.read[1].element(slot).toVar();
+  const crust = world.crust.read[1].element(slot).toVar();
+  const tag = world.tag.read[1].element(slot).toVar();
+  const continental = crust.x.toVar();
+  const sediment = rest.z.toVar();
+  const volcanism = tag.w.toVar();
+  const age = crust.w.add(years).toVar();
+  return {
+    position: restPosition(rest).toVar(),
+    plate: rest.w.toVar(),
+    packedPosition: rest.xy,
+    continental,
+    sediment,
+    volcanism,
+    age,
+    elevation: () => elevationFrom(continental, age, sediment, volcanism),
+    continent: one(isContinent(crust)).toVar(),
+    squeeze: crust.y.toVar(),
+    heat: crust.z.mul(exp(years.div(-HEAT_FADE_YEARS))).toVar(),
+    tag,
+  };
+}

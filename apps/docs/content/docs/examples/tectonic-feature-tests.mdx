@@ -1,0 +1,86 @@
+---
+title: Tectonic Feature Tests
+description: Each of Earth's plate-tectonic features set up on its own in the plate simulation and measured against the real planet
+---
+
+import TectonicFeatureTests from "@/examples/TectonicFeatureTests"
+
+<TectonicFeatureTests />
+
+## Overview
+
+The [plate tectonics simulation](/docs/examples/plate-tectonics) is judged here one feature at a time. A whole planet is a poor place to find out whether subduction builds a range of the right height: nine plates are doing nine things at once, and no two runs put the same boundary in the same place. So each feature gets a planet of its own with nothing else on it, laid out by hand, and a list of numbers it has to hit.
+
+Press **Run all tests**, or run one from its own heading. Each test shows the bench through a square window in a few of the simulation's views, a cross-section through it, and its checks: what was measured, and what the same thing measures on Earth.
+
+A failing check is not a broken test. The targets are Earth's, not the simulation's, so the list of failures is the list of things the simulation does not do yet, and the page is how to tell when it does.
+
+## The bench
+
+Every scenario is the same simple planet: two plates that meet along one great circle. Crust is laid out in stripes that run the whole length of the boundary, so that near the middle (the *bench*, where the windows look) the picture is as close to a flat tank experiment as a sphere allows: everything varies across the boundary and nothing varies along it.
+
+The two plates are given their motion directly. Turning them in opposite senses about the boundary's own poles closes them at the bench, or parts them; turning them about the axis through the bench slides them past each other. On the far side of the planet the opposite happens, which keeps the planet covered, and nobody looks there.
+
+Places on the bench are given in km: *across* the boundary, west to east, and *north* along it. The bench is deliberately nowhere special on the grid. The hex grid is an octahedron folded flat, and a boundary laid along one of its edges would be testing the grid's seams instead of the feature.
+
+By default a scenario switches off everything the plates do of their own accord: no force balance, no shifting mantle flow, no rifting. A test turns one back on when that is what it is about, as the collision test does with forces.
+
+## The tests
+
+| Test | On Earth | What is set up |
+| --- | --- | --- |
+| Mid-ocean ridge | Mid-Atlantic Ridge, East Pacific Rise | Two plates of old sea floor parting |
+| Sea floor under a continent | Andes, Cascades, Sumatra | Sea floor meeting the edge of a continent |
+| Sea floor under sea floor | Marianas, Aleutians, Lesser Antilles | Old sea floor meeting young sea floor |
+| Continent meets continent | Himalaya and Tibet, Alps, Zagros | Two continents with a narrow sea between, driven together with the plates free to slow |
+| Rift and passive margins | Atlantic margins, Red Sea | One continent pulled apart down the middle |
+| Continental shelf, slope and rise | Eastern North America, West Africa | A still continent ending in stretched crust and a bare drop to the deep floor, left for 120 million years |
+| Hotspot chain | Hawaii and the Emperor seamounts | A plate of sea floor riding over one fixed plume |
+| Transform boundary | San Andreas Fault, Alpine Fault | A continent cut in two, the halves sliding past each other |
+| Island arc meets a continent | Taiwan, western North America | Sea floor carrying a line of islands into a continent's trench |
+| An old range wears down | Appalachians, Urals | A high range on a still continent, left for 60 million years |
+| The same at every level | | Two of the tests above run again with cells twice as wide |
+| A whole planet | Earth | Nine plates, everything on, 200 million years |
+
+The checks look at three kinds of thing. *Shape*: how high, how wide, how far from the boundary. *Bookkeeping*: whether crust that should be kept is kept, and whether the right plate went under. *Absence*: that a transform fault raises no mountains, that the far interior of a continent stays low, that a hotspot does not erupt a thousand km from its plume. A few checks are marked *not modelled*, where the simulation keeps nothing that the feature could be measured from.
+
+## Continental margins
+
+Margins get a test of their own because nearly everything about a coast is decided there, and because they are built by several rules at once: thinning of the crust when a continent rifts, rivers carrying sediment to the sea, the sediment's own resting slope, and the sinking of the crust beneath it. The test starts where a rift leaves off, with 150 km of stretched crust and no shelf, and asks for what [Earth's margins](https://en.wikipedia.org/wiki/Continental_shelf) have:
+
+- a **shelf** 30 to 400 km wide (Earth's passive margins average about 90 km, its active ones about 30), tilted at half a degree or less;
+- a **shelf break** in 60 to 250 m of water (about 140 m on Earth);
+- a **slope** of 1 to 10 degrees beyond it (about 3 on Earth), down to the deep floor;
+- a **rise**: an apron of sediment at the foot of the slope;
+- **sediment** kilometres thick under the shelf, most of what the rivers carry coming to rest on the margin rather than inland or on the open floor;
+- the crust under the pile **sinking** beneath its weight;
+- the same on **both coasts**, since the continent is the same both ways.
+
+The other tests carry a margin check each where one belongs: a narrow shelf off the coast above a trench, shelves and stretched crust on both sides of a new ocean, and on the whole planet the share of sea that is shallow and the share of continental crust that lies under water.
+
+## Writing a test
+
+A scenario is a `ScenarioSetup` handed to `sim.resetScenario`: a spin for each plate, a function that says what crust is at any place, and optionally hotspots and which of the plates' own behaviours to switch on.
+
+```ts
+import { closing, plateOf } from "@/examples/hex/plateSim/scenarios/geometry";
+
+sim.resetScenario({
+  // Closing at 7 cm a year at the bench.
+  plates: closing(7),
+  // Sea floor 60 million years old west of the boundary, a low continent east of it.
+  paint: (direction) =>
+    plateOf(direction) === 0 ? { plate: 0, age: 60, sediment: 300 } : { plate: 1, height: 300 },
+});
+```
+
+After the run, `sim.snapshot(renderer)` reads the whole state back once, and `snapshot.at(direction)` gives the column of crust at any place in plain units: height in metres, crust in km, age in million years. `scenarios/geometry.ts` has the helpers the tests are written with: `place(x, north)` for a point on the bench, `profile` for a cross-section averaged along the boundary, `across` and `along` for single lines, and `totals` for what the whole planet holds.
+
+A test is one entry in `scenarios/tests.ts`: its setup, how long to run, where the window looks, and a `judge` function that turns the two snapshots into checks. `sim.setWindow(center, up, widthKm)` with `sim.windowColorNode` is the square window: the planet seen straight down over one place, in whichever view is set.
+
+## Limitations
+
+- The bench is still on a sphere. Closing speed falls off towards the poles of the turning, as the cosine of latitude, so only the middle few thousand km behave like a flat tank.
+- Heights are read on the simulation's own scales, on which land and sea are stretched differently (see the plate tectonics page). A pile of volcanic rock is reported as the height it would add on land.
+- Targets are ranges read off Earth's best-known examples. They are meant to tell a Himalaya from a hill, not to grade a simulation that is within ten percent.
+- At level 6 a cell is 176 km across, and anything narrower than a few cells (shelves, trenches, volcanic lines) cannot pass whatever the rules are. Level 8 or 9 is the fair test.

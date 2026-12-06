@@ -55,9 +55,7 @@ extend({ TerrainGeometry, TerrainMesh });
 type LevaStore = ReturnType<typeof useCreateStore>;
 
 const randomGradient = Fn(([p]: [any]) => {
-  const angle = fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)).mul(
-    Math.PI * 2,
-  );
+  const angle = fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)).mul(Math.PI * 2);
   return vec2(cos(angle), sin(angle));
 });
 
@@ -114,20 +112,8 @@ function createScatterPositionNode(
     const gz = idx.div(gridNode).floor();
     const cellSize = rootExtent.div(gridNode);
 
-    const jx = idx
-      .mul(12.9898)
-      .sin()
-      .mul(43758.5453123)
-      .fract()
-      .sub(0.5)
-      .mul(cellSize.mul(0.8));
-    const jz = idx
-      .mul(78.233)
-      .sin()
-      .mul(12345.6789)
-      .fract()
-      .sub(0.5)
-      .mul(cellSize.mul(0.8));
+    const jx = idx.mul(12.9898).sin().mul(43758.5453123).fract().sub(0.5).mul(cellSize.mul(0.8));
+    const jz = idx.mul(78.233).sin().mul(12345.6789).fract().sub(0.5).mul(cellSize.mul(0.8));
 
     const worldX = gx.mul(cellSize).sub(rootExtent.mul(0.5)).add(jx);
     const worldZ = gz.mul(cellSize).sub(rootExtent.mul(0.5)).add(jz);
@@ -143,10 +129,7 @@ function createScatterPositionNode(
     const bitangent = tangent.cross(normal).normalize();
 
     const local = positionLocal.mul(scaleNode).toVar();
-    const oriented = tangent
-      .mul(local.x)
-      .add(normal.mul(local.y))
-      .add(bitangent.mul(local.z));
+    const oriented = tangent.mul(local.x).add(normal.mul(local.y)).add(bitangent.mul(local.z));
     const invalidSinkY = valid.select(float(0), float(-10000));
     const baseY = sample.x.mul(elevationScaleNode).add(invalidSinkY);
     return vec3(worldX, baseY, worldZ).add(oriented);
@@ -215,20 +198,12 @@ function SceneImpl({ g, store }: { g: TerrainGraph; store: LevaStore }) {
 
   const lastCameraRef = useRef(new THREE.Vector3());
   const terrainMeshRef = useRef<TerrainMesh | null>(null);
-  const terrainMaterialRef = useRef<THREE.MeshStandardNodeMaterial | null>(
-    null,
-  );
+  const terrainMaterialRef = useRef<THREE.MeshStandardNodeMaterial | null>(null);
   const scatterMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const scatterMaterialRef = useRef<THREE.MeshBasicNodeMaterial | null>(null);
 
-  const scatterCountParam = useMemo(
-    () => param(1024).displayName("scatterCount"),
-    [],
-  );
-  const scatterScaleParam = useMemo(
-    () => param(0.85).displayName("scatterScale"),
-    [],
-  );
+  const scatterCountParam = useMemo(() => param(1024).displayName("scatterCount"), []);
+  const scatterScaleParam = useMemo(() => param(0.85).displayName("scatterScale"), []);
 
   useEffect(() => {
     g.set(rootSize, () => controls.rootSize);
@@ -257,9 +232,7 @@ function SceneImpl({ g, store }: { g: TerrainGraph; store: LevaStore }) {
   useEffect(() => {
     const noiseScaleValue = 0.05;
     const elevation: ElevationCallback = ({ worldPosition }) => {
-      const p = vec2(worldPosition.x, worldPosition.z).mul(
-        float(noiseScaleValue),
-      );
+      const p = vec2(worldPosition.x, worldPosition.z).mul(float(noiseScaleValue));
       return fbm(p).sub(float(0.3));
     };
     g.set(elevationFn, () => elevation);
@@ -367,10 +340,7 @@ function SceneImpl({ g, store }: { g: TerrainGraph; store: LevaStore }) {
   }, [g, controls.scatterScale, scatterScaleParam]);
 
   useFrame(async ({ camera, renderer }) => {
-    if (
-      lastCameraRef.current.distanceToSquared(camera.position) >
-      0.05 * 0.05
-    ) {
+    if (lastCameraRef.current.distanceToSquared(camera.position) > 0.05 * 0.05) {
       g.set(quadtreeUpdate, (prev: UpdateParams) => {
         prev.cameraOrigin.x = camera.position.x;
         prev.cameraOrigin.y = camera.position.y;

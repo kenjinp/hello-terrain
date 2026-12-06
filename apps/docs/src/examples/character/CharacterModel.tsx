@@ -3,12 +3,7 @@
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { SkeletonUtils } from "three-stdlib";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  type MutableRefObject,
-} from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Group, LoopOnce, LoopRepeat, MathUtils } from "three";
 
 import type { CharacterMotionState } from "./useCharacterController";
@@ -21,10 +16,7 @@ type CharacterModelProps = {
   inputRef: MutableRefObject<CharacterInputState>;
 };
 
-function getBaseClipName(
-  motionState: CharacterMotionState,
-  horizontalSpeed: number,
-) {
+function getBaseClipName(motionState: CharacterMotionState, horizontalSpeed: number) {
   if (motionState === "idle") return "idle";
   if (motionState === "walking") return "run";
   if (motionState === "sprinting") return "sprint";
@@ -135,8 +127,7 @@ export function CharacterModel({
     };
 
     const input = inputRef.current;
-    const wantsMove =
-      input.forward || input.backward || input.left || input.right;
+    const wantsMove = input.forward || input.backward || input.left || input.right;
     const horizontalSpeed = speedRef.current;
     const now = elapsedRef.current;
     const baseClipName = getBaseClipName(motionState, horizontalSpeed);
@@ -154,11 +145,7 @@ export function CharacterModel({
       ) {
         transientClipRef.current = getDirectionalStartClip(input);
         transientUntilRef.current = now + 0.34;
-      } else if (
-        previousWantsMoveRef.current &&
-        !wantsMove &&
-        horizontalSpeed > 0.45
-      ) {
+      } else if (previousWantsMoveRef.current && !wantsMove && horizontalSpeed > 0.45) {
         transientClipRef.current = "stop";
         transientUntilRef.current = now + 0.28;
       } else if (
@@ -168,8 +155,7 @@ export function CharacterModel({
         now >= rotateCooldownUntilRef.current &&
         Math.abs(turnRateRef.current) > 1.25
       ) {
-        transientClipRef.current =
-          turnRateRef.current > 0 ? "rotate_left" : "rotate_right";
+        transientClipRef.current = turnRateRef.current > 0 ? "rotate_left" : "rotate_right";
         transientUntilRef.current = now + 0.32;
         rotateCooldownUntilRef.current = now + 0.55;
       }
@@ -189,11 +175,7 @@ export function CharacterModel({
     if (!tiltGroup) return;
 
     const speed01 = Math.min(speedRef.current / 8.2, 1);
-    const targetTilt = MathUtils.clamp(
-      -turnRateRef.current * 0.06 * (0.45 + speed01),
-      -0.32,
-      0.32,
-    );
+    const targetTilt = MathUtils.clamp(-turnRateRef.current * 0.06 * (0.45 + speed01), -0.32, 0.32);
     const blend = 1 - Math.exp(-12 * Math.min(dt, 1 / 20));
     tiltGroup.rotation.z = MathUtils.lerp(tiltGroup.rotation.z, targetTilt, blend);
     tiltGroup.position.y = Math.cos(Math.abs(tiltGroup.rotation.z) * 2) * 0.015;

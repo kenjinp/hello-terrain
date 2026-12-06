@@ -25,34 +25,38 @@ import * as THREE from "three/webgpu";
 extend({ TerrainGeometry });
 
 const TerrainPlane = ({ store }: { store: LevaStore }) => {
-  const terrainGeometryControls = useControls("TerrainGeometry", {
-    segments: {
-      value: 10,
-      min: 2,
-      max: 64,
-      step: 2,
-      label: "Segments",
+  const terrainGeometryControls = useControls(
+    "TerrainGeometry",
+    {
+      segments: {
+        value: 10,
+        min: 2,
+        max: 64,
+        step: 2,
+        label: "Segments",
+      },
+      skirtLength: {
+        value: 1,
+        min: 0,
+        max: 5,
+        step: 0.2,
+        label: "Skirt Length",
+      },
+      wireframe: {
+        value: false,
+        label: "Wireframe",
+      },
+      extendUv: {
+        value: true,
+        label: "Extend UV to skirts",
+      },
+      paintSkirts: {
+        value: false,
+        label: "Paint Skirts",
+      },
     },
-    skirtLength: {
-      value: 1,
-      min: 0,
-      max: 5,
-      step: 0.2,
-      label: "Skirt Length",
-    },
-    wireframe: {
-      value: false,
-      label: "Wireframe",
-    },
-    extendUv: {
-      value: true,
-      label: "Extend UV to skirts",
-    },
-    paintSkirts: {
-      value: false,
-      label: "Paint Skirts",
-    },
-  }, { store });
+    { store },
+  );
 
   // R3F's loader rather than drei's useTexture, which still reads the deprecated state.gl.
   const uvMap = useLoader(THREE.TextureLoader, "/assets/uv-12x12.png");

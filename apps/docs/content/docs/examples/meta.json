@@ -10,6 +10,11 @@
     "torus",
     "earth-planet",
     "earth-torus",
+    "crater-moon",
+    "plate-tectonics",
+    "tectonic-feature-tests",
+    "tectonic-audit",
+    "tectonic-earth",
     "raycast-character-controller",
     "---Materials---",
     "...materials"
