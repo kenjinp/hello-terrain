@@ -963,3 +963,44 @@ select physical rupture, or replace the live CPU bridge. The five deformation
 modes remain a reduced global basis, not a spatial fault mesh. Physical feature
 failures (latest full suite 73/32/4), the previously listed deferred physics and
 final interactive performance gates remain open.
+
+## Membrane material motion geometry (isolated)
+
+`behaviours/membraneMotion` supplies the material-motion geometry for the same
+held velocity `v/R=omega×r+(I-rr^T)E*r`. For a unit position, it is a normalized
+linear flow: `r(t)=M*r(0)/|M*r(0)|`, where `M=exp(t*(skew(omega)+E))` and E is
+symmetric and trace-free. Differentiating this expression gives the prescribed
+velocity. Its surface-area Jacobian is `det(M)/|M*r|³`: applying M to a radial
+vector and two tangent vectors multiplies their oriented triple product by
+its determinant. The ideal trace-free exponential has determinant one; using
+the actual represented determinant includes numerical map error in diagnostics.
+
+The GPU map uses an eighth-order matrix Horner polynomial, valid only when
+`||t*(skew(omega)+E)||_F <= 1/4`. The exponential-series remainder is below
+1.4e-11 under that bound, so float32 arithmetic dominates the observed error.
+The caller must reject an invalid map or subdivide time on GPU; the helper does
+not clamp velocity or select a time step. Positive and negative intervals work
+for forward tracing and backtracing. A live adapter should compute the three
+matrix rows once per plate/interval and reuse them for all parcels.
+
+The outward face flux is
+`omega·(after-before) - cross(middle,after-before)·E*middle`, where middle is the
+unit arc midpoint and `before×after` points inward. Multiplying this angular-area
+rate by Myr and dividing by cell solid angle gives a transport fraction. It is
+the negative of the pressure virtual-work face flux. Rotation uses differences
+of shared vertex potentials; float pairs retain small differences. A canonical
+endpoint order ensures reversed faces negate both stored words exactly.
+Finite-volume material transport must use these conservative face exchanges;
+applying an additional local thickness rescale by the Jacobian would count the
+same deformation twice.
+
+All 88 GPU cases pass independent RK4 trajectory/continuity integration,
+24-point face quadrature, global area quadrature, time subdivision, unit scaling,
+weak cancellation, invalid-map exclusion and exact reversal/repetition. Maximum
+trajectory error is 9.99e-8, relative area error 4.85e-7 and normalized flux error
+4.26e-8. The smallest prescribed weak normal flux is retained exactly. The
+fixture uses two storage bindings and measures 7.236 / 18.735 / 8.816 ms for
+128 evaluations of all 88 samples; these variable diagnostic costs include
+full/half maps and observers and are not world or rendered performance.
+No live pass, buffer or physical rule changes. Integration with conservative
+transport, GPU time-step bounds, material localization and rupture remains open.

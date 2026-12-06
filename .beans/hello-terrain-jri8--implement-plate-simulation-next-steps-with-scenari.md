@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T18:41:40Z
+updated_at: 2026-12-06T18:54:20Z
 ---
+
 
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -241,3 +242,6 @@ Optional normal viscous boundary resistance passes171 quadrature/weak-mode cases
 
 
 GPU coupled membrane force transaction passes8dispatch-gate groups,19 lifecycle/equilibrium groups at3and48occupiedslots, and5 actual-grid groupsL7/8/9. Complete-only publication, paired area scaling, partial/reset/failure/pendingsequence/uintwrap verified; independentunscaledsolutionerror<2.08e-10, continuumerrors1.43e-5/3.55e-6/2.92e-6. Extreme48platecontactneeded1480iterations; initial512tick fixture/cascadedinvalidsource failuresretained. HybridgatingreducesearlyL9fixed512batch513→248ms; later fullyoccupiedfinal742–812ms,max11.7–18.0ms, substantialGPUutilizationoutsideourcompletedtabprecludesfinalperformanceclaim.2222604B48slotsplusseparatesources,<=6bindings;19balance/7projection/8boundary/15pressurepreservation,typecheck/lintpass. Stillisolated:consistentthermalGPE,materialdeformation/localization/rupture,73/32/4physicalgapsandfinalrenderedpacingremainopen.
+
+
+Membrane material-motion geometry passes88independentGPUtrajectory/continuity/flux/area/subdivision/scaling/weak/invalidgroups. Normalizedlinearflow8thordermapvalidonly||dtA||F<=.25; pairedoutwardfluxwithcanonicalendpointsfixes4lowwordreversalfailures. Maxtrajectory9.98e-8,area4.85e-7,flux4.26e-8,weakfluxexact; typecheck/lintpass. Twofixturebindings,no livepass/storage;128evaluations7.24/18.74/8.82mscontendeddiagnosticcosts. Nextadaptermustreplaceexistingdeformationinconservativetransport andrespectGPUCFL withoutdoublecountingJacobianthinning. LiveGPE/localization/rupture,73/32/4featuregapsandfinalpacingremainopen.
