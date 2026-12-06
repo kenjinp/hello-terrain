@@ -3543,3 +3543,38 @@ and final interactive/full-suite gates remain open.
 | `hardware-pressure-vertex-half-level-8.json` | `c232b10012af1ccd9ebed091003f98e1bcc25dac4accdde6ebd4bf018c60df31` |
 | `hardware-pressure-vertex-half-level-9.json` | `31f7cc49216c14b8be5c1aefbea6c0fa95d8190593e0ea266dd07b4793078edb` |
 | `hardware-signed-pressure-target-level-8.json` | `caf8914b4a1c92f6a404d62f86ebf88d71799ad79952f461f48cf3f3e0168e58` |
+
+
+## Isolated GPU ownership split
+
+`plateSplit` receives a GPU-selected plane/parent and sequence. It chooses the
+first inactive slot, validates all affected coordinates and counts both sides
+before publishing anything. Empty cuts and exhaustion complete without mutation;
+invalid geometry fails without a partial daughter. A successful cut copies the
+parent pose/motion and changes ownership only. It introduces no velocity impulse,
+noise displacement, target-shaped crust or readback-dependent decision.
+
+The component deliberately does not decide whether/where the physical model
+fractures. Stress/rheology integration and conservative pre-break deformation
+are still open. Live simulations still use the old CPU fracture bridge.
+
+Same RTX 4090, frozen `gpu-plate-split-lifecycle`, `runPlateSplitCheck(level,label)`:
+13 groups pass at both L8 and L9. Tests include sequence zero, repeated/next
+requests, first-free-slot reuse, exact parent inheritance, scaled/oblique planes,
+empty cut, capacity exhaustion, ineligible/inactive parent, disabled requests,
+invalid normals and nonfinite geometry. The full canonical spherical grid checks
+every bit of position, rock columns and passive metadata, including folded seams.
+Only the expected owner words change. Reset repeats all output and control words.
+
+The transaction owns 64 B and uses at most four storage bindings in these tests.
+For 32 cycles of **GPU fixture restoration + controller reset + complete split**,
+L8 GPU samples are 14.251008 / 10.880000 / 10.877952 ms; L9 samples are
+11.860992 / 11.858944 / 11.853824 ms. Median per cycle is 0.340000 / 0.370592 ms.
+These include restoration of three vec4 cell records and do not establish live
+fracture/frame cost. Typecheck and focused two-file lint pass. No live physics
+changed, so the latest full feature results remain the pressure-face checkpoint.
+
+| Evidence | SHA-256 |
+|---|---|
+| `hardware-plate-split-lifecycle-level-8.json` | `ed7cddb69176cc19bdf7bff68cf9ed69732e53df35b85fc86ced3c9f31ac1512` |
+| `hardware-plate-split-lifecycle-level-9.json` | `ef387ab21c203edcfd55dca9c63273fbe8636889d38f409548052ea7204e41ac` |

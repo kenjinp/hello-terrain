@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T13:24:24Z
+updated_at: 2026-12-06T13:31:00Z
 ---
+
 
 
 
@@ -205,3 +206,6 @@ Isolatedpoint-forcemomentobserverpasses5wide-atomic/dipole/scaling/reset/failure
 
 
 Corrected actual-face pressure torque and quantized shared vertex potentials: constant pressure closes exactly on irregular L8/9 plates, existing six force and two L9 freeplate fixtures pass. Full L8 retains73/32/4; planet peak26.75→19.11km still fails. L9 collision6004m/halfdt6041m now exceeds unchanged6000m gate; explicitly open regression, not accepted final. Warm L9move1.2954→1.2838ms within spread. Rejected all-ocean pressure extension (inconsistent implicit thermal basement); retained law is reduced continental contact. Corrects previous exploratory note about treating that extension as necessary. Typecheck/lint and raw evidence recorded. GPU split transaction under implementation; remaining physics/pacing/final gates open.
+
+
+GPU ownership transaction passes13 lifecycle/conservation/failure groups atL8/9. Exact unchangedrock/coordinates/metadata and inheritedmotion; noimpulse/noise/readbackdecisions.64B;L9fullsplitplusfixturerestore0.3706msGPU. Typecheck/lintpass,evidencehashesrecorded. Notlive: physicalselector/deformation integration and remainingphysics/pacinggates open. Checking shape-dependent basal resistance before using complete tractions for deformation.
