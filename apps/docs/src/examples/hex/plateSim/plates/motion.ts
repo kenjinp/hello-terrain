@@ -18,8 +18,8 @@ export function newFlow(
 }
 
 /**
- * Upload initial/input state. During the remaining CPU force migration only
- * spin/load may be uploaded. GPU poses are initialized on reset, or copied to
+ * Upload initial/input state. During the remaining CPU fracture migration only
+ * the affected parent/daughter spin and load may be uploaded. GPU poses are initialized on reset, or copied to
  * the single new daughter slot at a legacy CPU rift; other poses stay on GPU.
  */
 export function uploadPlates(
@@ -40,9 +40,11 @@ export function uploadPlates(
       data.set(plate?.active ? [...plate.load, 0] : [0, 0, 0, 0], p * 12 + 8);
       attribute.addUpdateRange(p * 12 + 4, 8);
     }
-    world.plateFlow.data.set(plate?.active ? [...plate.flow, 0] : [0, 0, 0, 0], p * 4);
+    if (poses === "all" || !world.uniforms.mantleEnabled.value)
+      world.plateFlow.data.set(plate?.active ? [...plate.flow, 0] : [0, 0, 0, 0], p * 4);
   }
   if (poses !== undefined || motion !== false) attribute.needsUpdate = true;
-  world.plateFlow.attribute.needsUpdate = true;
+  if (poses === "all" || !world.uniforms.mantleEnabled.value)
+    world.plateFlow.attribute.needsUpdate = true;
   if (poses === "all" && motion === true) world.plates.cpuCurrent = true;
 }

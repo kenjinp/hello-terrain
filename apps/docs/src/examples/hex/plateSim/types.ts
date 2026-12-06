@@ -80,7 +80,7 @@ type Direction = [number, number, number];
 export type Dynamics = {
   /** Plate speeds follow from the forces on them; off, each plate keeps the spin it was given. */
   forces: boolean;
-  /** The mantle's flow under the plates shifts now and then. */
+  /** Basal forcing comes from the GPU buoyancy-driven spherical-shell flow. */
   mantle: boolean;
   /** Strained plates rift. */
   rifting: boolean;
@@ -343,9 +343,8 @@ export type Clock = {
   exchangeSteps: number;
   lastExchangeSubsteps: number;
   landShare: number;
-  /** The earliest the next rift may come, and when the mantle next shifts. */
+  /** The earliest the legacy fracture selector may attempt another rift. */
   nextSplit: number;
-  nextTurn: number;
   /** Per-plate counter totals at the last readback, and the step it was taken at. */
   lastCounters: Float64Array;
   /** When the forces on the plates were last balanced, in million years. */

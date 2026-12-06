@@ -16,6 +16,7 @@ import {
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   PLATE_SIM_MAX_RATE,
+  MANTLE_DENSITY_ANOMALY_KG_M3,
 } from "./constants";
 import { DEFAULT_PARAMS } from "./types";
 
@@ -90,8 +91,8 @@ export function createWorld(
   const sourceData = new Float32Array(sourceFloats + (trackInitialVolcanic ? slotCount * 8 : 0));
   const plateData = sourceData.subarray(0, PLATE_SIM_MAX_PLATES * 12);
   const plateAttribute = new StorageBufferAttribute(sourceData, 4);
-  // Prescribed mantle flow is separate from evolving spin. The remaining
-  // legacy mantle provider may update this input without overwriting GPU motion.
+  // Equivalent basal flow is separate from evolving spin. The GPU mantle
+  // projection owns it when enabled; scenarios may prescribe it otherwise.
   const flowData = new Float32Array(PLATE_SIM_MAX_PLATES * 4);
   const flowAttribute = new StorageBufferAttribute(flowData, 4);
   const flowStorage = storage(flowAttribute, "vec4", PLATE_SIM_MAX_PLATES);
@@ -217,6 +218,11 @@ export function createWorld(
 
     uniforms: {
       forcesEnabled: uniform(false),
+      mantleEnabled: uniform(false),
+      mantleDensityDiagonal: uniform(
+        new Vector3(-MANTLE_DENSITY_ANOMALY_KG_M3, 0, MANTLE_DENSITY_ANOMALY_KG_M3),
+      ),
+      mantleDensityOffDiagonal: uniform(new Vector3(0, 0, 0)),
       slabPull: uniform(DEFAULT_PARAMS.slabPull),
       collisionGrip: uniform(DEFAULT_PARAMS.collisionGrip),
       /** Length of the step being taken, in million years. */

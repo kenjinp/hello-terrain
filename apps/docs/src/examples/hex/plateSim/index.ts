@@ -60,9 +60,9 @@ export type {
  *   assembled from: arrivals, subduction, docking, spreading; squeeze,
  *   hotspots, relief, mountains, islands, sea floor.
  * - `systems/plateRotation` and `hotspotSources` advance GPU poses and source
- *   strengths. `plateReactions` solves GPU force balance. `plates/` still
- *   contains the CPU census, mantle and
- *   rift selection pending their GPU migration.
+ *   strengths. `plateReactions` solves GPU force balance and `mantleForcing`
+ *   projects a prescribed-buoyancy Stokes flow. `plates/` still contains
+ *   the CPU diagnostic census and fracture selection pending migration.
  * - `views/` turns the state into colours; `inspect.ts` and `systems/probe.ts`
  *   read one tile back for the pointer.
  * - `initialState.ts` lays out a new planet.
@@ -92,7 +92,6 @@ export function createPlateSim(
     lastExchangeSubsteps: 0,
     landShare: 0,
     nextSplit: 0,
-    nextTurn: 0,
     lastCounters: new Float64Array(PLATE_SIM_MAX_PLATES * COUNTERS_PER_PLATE),
     lastBalance: 0,
     owed: 0,
@@ -171,7 +170,7 @@ export function createPlateSim(
           stepping.resetAuxiliaryState(renderer);
           pendingSystemReset = false;
         }
-        // Transitional request limit while mantle/fracture still use the CPU
+        // Transitional request limit while fracture still uses the CPU
         // bridge. Bounded, retained-time interactive submission remains open.
         stepping.request(renderer, Math.min(span, world.maxStepYears * 12));
         for (;;) {

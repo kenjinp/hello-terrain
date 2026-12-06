@@ -34,6 +34,7 @@ import { createMoveCrust } from "./moveCrust";
 import { createPlateCensus } from "./plateCensus";
 import { createPlateContacts } from "./plateContacts";
 import { createPlateReactions } from "./plateReactions";
+import { createMantleForcing } from "./mantleForcing";
 import { createComputeGate } from "./computeGate";
 import { createPlateRotation } from "./plateRotation";
 import { createRiverErosion } from "./riverErosion";
@@ -43,7 +44,7 @@ import { createStepSchedule } from "./stepSchedule";
  * Shared GPU physical-step and river sequence. Every batch submits the same
  * commands; clock/CFL/river phase state chooses actual work and completion.
  * The observation is diagnostic. The transitional outer API still waits on it
- * while CPU plate forces and rifting await migration.
+ * while CPU fracture selection awaits migration.
  */
 export function createStepRuntime(world: World) {
   if (!world.gpuTime) throw new Error("Step runtime requires a world with GPU clock bindings");
@@ -63,9 +64,10 @@ export function createStepRuntime(world: World) {
     enabled: world.clock.readElement(uint(1)).w.equal(3),
     years: world.years,
   });
+  const mantle = createMantleForcing(world);
   const reactions = createPlateReactions({
     count: PLATE_SIM_MAX_PLATES,
-    request: world.clock.readElement(uint(1)).w.equal(6),
+    request: world.clock.readElement(uint(1)).w.equal(6).and(mantle.failed.not()),
     sequence: world.clock.readElement(uint(2)).z,
     cellAreaKm2: world.cellKm * world.cellKm,
     cellWidthKm: world.cellKm,
@@ -124,7 +126,7 @@ export function createStepRuntime(world: World) {
     reaction: {
       required: world.uniforms.forcesEnabled,
       complete: reactions.complete,
-      failed: reactions.failed,
+      failed: reactions.failed.or(mantle.failed),
     },
     workgroups: {
       rotation: Math.ceil(PLATE_SIM_MAX_PLATES / 64),
@@ -179,6 +181,7 @@ export function createStepRuntime(world: World) {
     second,
     p.prepareAge,
     age,
+    ...mantle.passes,
     census.passes.sample,
     contacts.passes.sample,
     p.finish,
@@ -211,6 +214,7 @@ export function createStepRuntime(world: World) {
       census.bytes +
       contacts.bytes +
       reactions.bytes +
+      mantle.bytes +
       reactionGate.bytes +
       observationAttribute.array.byteLength,
     riverBytes: river.bytes,
@@ -222,6 +226,7 @@ export function createStepRuntime(world: World) {
       renderer.compute(census.passes.reset as never);
       renderer.compute(contacts.passes.reset as never);
       reactions.reset(renderer);
+      mantle.reset();
     },
     request(renderer: WebGPURenderer, years: number) {
       requestedYears.value = years;
@@ -242,6 +247,7 @@ export function createStepRuntime(world: World) {
       census.dispose();
       contacts.dispose();
       reactions.dispose();
+      mantle.dispose();
       reactionGate.dispose();
       rotation.dispose();
       sources.dispose();
