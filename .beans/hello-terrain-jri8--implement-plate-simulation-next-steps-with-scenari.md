@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T13:04:30Z
+updated_at: 2026-12-06T13:24:24Z
 ---
+
 
 
 
@@ -201,3 +202,6 @@ Isolated physical stress/rheology builders: plate-average traction moment and ta
 
 
 Isolatedpoint-forcemomentobserverpasses5wide-atomic/dipole/scaling/reset/failure/sharedrangefixtures;balancedpullssurvivenettorquecancellation.3460B,1.09e-7relativeerror,0.0497msGPUper257pointsyntheticcycle. Typecheck/lintpass;notliveyet. Beforefractureloadintegration,testingconsistentnormalpressuretractionacrossallplateedgesandreferencegauge;currentcontinental-only/clampedpressureomitsloadsneededbycompletevirialstress. Collision/fullpreservationremainsmandatory.
+
+
+Corrected actual-face pressure torque and quantized shared vertex potentials: constant pressure closes exactly on irregular L8/9 plates, existing six force and two L9 freeplate fixtures pass. Full L8 retains73/32/4; planet peak26.75→19.11km still fails. L9 collision6004m/halfdt6041m now exceeds unchanged6000m gate; explicitly open regression, not accepted final. Warm L9move1.2954→1.2838ms within spread. Rejected all-ocean pressure extension (inconsistent implicit thermal basement); retained law is reduced continental contact. Corrects previous exploratory note about treating that extension as necessary. Typecheck/lint and raw evidence recorded. GPU split transaction under implementation; remaining physics/pacing/final gates open.

@@ -1,8 +1,22 @@
-import { If, asin, cross, max, min, normalize, sqrt, vec3 } from "three/tsl";
+import {
+  If,
+  asin,
+  atomicAdd,
+  cross,
+  int,
+  max,
+  min,
+  normalize,
+  round,
+  sqrt,
+  uint,
+  vec3,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
 import {
   COUNTER_CONTACTS,
   COUNTER_RESIST,
+  FORCE_SCALE,
   PLANET_RADIUS_KM,
   CRUST_KM_PER_HEIGHT,
   SURFACE_KM_PER_HEIGHT,
@@ -10,7 +24,6 @@ import {
 import { elevationOf, isContinent } from "../crust";
 import type { World } from "../world";
 import { accumulatePlateContact, plateContactPair, PLATE_CONTACT_WORDS } from "./plateContact";
-import { addTorque } from "./plateForces";
 import { lithostaticForceTN } from "./lithostaticForce";
 
 import type { TransportEdge } from "./transport";
@@ -75,12 +88,24 @@ export function accumulateBoundaryForces(world: World, edge: TransportEdge) {
           .mul(0.5),
         0,
       );
-      const outward = cross(middle, normalize(center.sub(otherCenter)))
-        .mul(pressure)
-        .mul(edgeKm.div(1000))
-        .toVar();
-      addTorque(world, rest.w, COUNTER_RESIST, outward);
-      addTorque(world, otherRest.w, COUNTER_RESIST, outward.negate());
+      // A barycentric dual face is not generally normal to the line between
+      // its cell centers. The exact spherical pressure torque is proportional
+      // to (before-after). Quantize its vertex potential before differencing:
+      // constant pressure then cancels exactly around a closed plate, including
+      // folded grid seams. Pair publication is exactly equal/opposite.
+      const scale = pressure.mul((PLANET_RADIUS_KM / 1000) * FORCE_SCALE).toVar();
+      const start = before.mul(scale).toVar(),
+        end = after.mul(scale).toVar();
+      const first = world.counterRow(rest.w).add(COUNTER_RESIST);
+      const second = world.counterRow(otherRest.w).add(COUNTER_RESIST);
+      for (const component of ["x", "y", "z"] as const) {
+        const k = { x: 0, y: 1, z: 2 }[component];
+        const amount = int(round(start[component]))
+          .sub(int(round(end[component])))
+          .toVar();
+        atomicAdd(world.counters.node.element(first.add(k)), uint(amount));
+        atomicAdd(world.counters.node.element(second.add(k)), uint(amount.negate()));
+      }
     },
   );
 }

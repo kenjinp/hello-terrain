@@ -397,3 +397,14 @@ Deferred physics stays visible: back-arc basins, ridge segmentation/fracture
 zones, plume heads, subduction initiation, changing sea level and unresolved
 subcell valleys/transform bends. No target patterns or weakened checks may stand
 in for those mechanisms.
+
+
+Continental normal-pressure torque now integrates the actual spherical face and
+quantizes its vertex potential before differencing. Uniform pressure produces
+exactly zero torque on closed irregular L8/9 plates. Full L8 retains 73/32/4,
+but L9 collision height is 6004 m (6041 m at half dt) against 6000 m; acceptance
+remains open. The current positive continental contact law is a reduced model,
+not complete global gravitational-energy stress. Extending its density helper
+to ocean edges was rejected because GDH1 thermal basement and that helper's
+zero-C column are inconsistent. SCENARIO_RESULTS records the experiment and
+unrelaxed preservation gates.
