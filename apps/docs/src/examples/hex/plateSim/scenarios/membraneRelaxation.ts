@@ -11,13 +11,14 @@ import {
   storage,
   uint,
   uniform,
+  vec2,
   vec3,
   vec4,
 } from "three/tsl";
 import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
-import { lithostaticForceTN } from "../behaviours/lithostaticForce";
+import { isostaticColumn } from "../behaviours/isostaticColumn";
 import { createPlateEdgeGeometry } from "../behaviours/plateEdgeGeometry";
-import { CONTINENT_SURFACE_RESPONSE } from "../behaviours/rockColumns";
+import { SEDIMENT_BULK_DENSITY, WATER_DENSITY } from "../behaviours/rockColumns";
 import {
   CRUST_DENSITY,
   CRUST_KM_PER_HEIGHT,
@@ -77,10 +78,27 @@ export async function checkMembraneRelaxation(
   const prepare = world
     .forEachCell((slot) => {
       const c = world.crust.read[0].element(slot).x.mul(CRUST_KM_PER_HEIGHT).toVar(),
-        elevation = c.sub(NORMAL_CRUST_KM).mul(CONTINENT_SURFACE_RESPONSE);
+        column = isostaticColumn({
+          thickness: vec4(0, 0, c, 0),
+          density: vec4(SEDIMENT_BULK_DENSITY, CRUST_DENSITY, CRUST_DENSITY, CRUST_DENSITY),
+          anomaly: vec2(0),
+          referenceThickness: vec4(0, 0, NORMAL_CRUST_KM, 0),
+          referenceAnomaly: vec2(0),
+          mantleDensity: float(MANTLE_DENSITY),
+          waterDensity: float(WATER_DENSITY),
+          gravity: float(9.81),
+        });
+      // The force assembler rejects any source above its 16/solidAngle bound
+      // before gauge subtraction. Invalid columns therefore fail the solve;
+      // the helper's zero scratch output never becomes a physical pressure.
       pressure
         .element(slot)
-        .assign(lithostaticForceTN(vec3(c, 0, 0), elevation).mul(pressureScale / solidAngle));
+        .assign(
+          column.valid.select(
+            column.pressureTN.mul(pressureScale / solidAngle),
+            float(17 / solidAngle),
+          ),
+        );
     })
     .setName("plateSimMembraneRelaxationPressure");
   const forces = createMembraneForces({
@@ -320,6 +338,40 @@ export async function checkMembraneRelaxation(
       refinementRatio,
       pass:
         differences[0] > 0 && differences[1] > 0 && refinementRatio > 1.5 && refinementRatio < 2.5,
+    });
+    configure();
+    world.crust.data[slots[Math.floor(slots.length / 2)] * 4] = -1;
+    world.crust.attributes[0].needsUpdate = true;
+    const initialCrustWords = new Uint32Array(world.crust.data.slice().buffer),
+      initialSourceWords = new Uint32Array(world.plates.data.slice().buffer);
+    step();
+    const rejected = await observe(),
+      rejectedCrust = new Uint32Array(
+        await renderer.getArrayBufferAsync(world.crust.attributes[0]),
+      ),
+      rejectedSource = new Uint32Array(await renderer.getArrayBufferAsync(world.plates.attribute));
+    cases.push({
+      name: "invalid density column rejects pressure before pose/material publication",
+      result: rejected,
+      pass:
+        rejected.forcePhase === 6 &&
+        rejected.forceError === 4 &&
+        rejected.time === 0 &&
+        initialCrustWords.every((v, k) => v === rejectedCrust[k]) &&
+        initialSourceWords.every((v, k) => v === rejectedSource[k]),
+    });
+    configure();
+    requested.value = 1;
+    step();
+    const recovered = await observe();
+    cases.push({
+      name: "explicit reset after an invalid density column recovers",
+      result: recovered,
+      pass:
+        recovered.forcePhase === 5 &&
+        recovered.forceError === 0 &&
+        recovered.time === 1 &&
+        recovered.minimum > 0,
     });
     return {
       level,

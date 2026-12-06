@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T20:05:10Z
+updated_at: 2026-12-06T20:16:42Z
 ---
+
 
 
 
@@ -285,3 +286,6 @@ andfinalrenderedpacingremainopen.
 
 
 Closed GPU continental pressure/equilibrium/material feedback passes four groups at L5/L8/L9: 10 Myr exact, decay rate within1.54% of continuum, rock error<=2.73e-9, temporal refinement2.043/2.003/2.127. Weak .1km fixture exposed cancellation/precision in its convergence assertion; retained failures and final1km perturbation are documented without changing feature thresholds. L8/L9 amplitude agreement3.765e-5. L9 optional19,015,064B, warm197–441ms GPU for a whole512-batch solve+move, so no pacing claim. Fixture-only integration checkpoint; live thermal consistency/localization/rupture,32 physical mismatches and final rendered performance remain open.
+
+
+Consistent four-layer isostatic column now computes elevation and horizontal pressure from identical supplied density moments/common reference.161 GPU checks pass against direct density integration/bisection, maxscalederror6.16e-8, weakpressure2.99e-8, depthgauge1.46e-11. Coupled continental feedback uses it and all six groups pass L5/L8/L9, including invalidpressure no-publication/reset recovery. No live density/geotherm/mixture choice or new livepass/storage; wholeL9solve+move201–203ms stillnotrenderedpacing. Typecheck/lintpass, exactartifactsrecorded. Physicalthermalstate/rupture/featureandfinalperformancegatesremainopen.

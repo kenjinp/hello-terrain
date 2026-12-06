@@ -4975,3 +4975,48 @@ checkpoint. Deferred physics and outstanding live integration remain open.
 | `harness-gpu-membrane-relaxation-initialized.js.map` | `e4336d78dc1980e45ebed8f0fa3a21cc58ccda80f1a5626d155c3c32e7d6c236` |
 | `harness-gpu-membrane-relaxation-final.js.map` | `91afc898fce89d6ce2c0a98a47db1d4ccaff6175e0313188e2846495d0409732` |
 | `harness-gpu-membrane-relaxation-signal.js.map` | `689fae351d1201367980586d3cd3f649a775e49c3ce94c673b006b54a953e829` |
+
+
+## Consistent layered column and coupled pressure rejection
+
+`gpu-isostatic-feedback-rejection` / `runIsostaticColumnCheck(label)` passes161
+groups (159 inputs plus scaling/repeat). All nine invalid samples return
+invalid/zero scratch. Independent mass balance and density integration at two
+compensation planes agree within6.158096e-8 scaled error; depth independence
+within1.461803e-11; three weak-thickening checks have relative pressure
+error<=2.989838e-8. Their smallest input is one float32 ULP above35km.
+The checks keep3e-6 value,1e-8 depth-gauge and2e-6 weak/scaling criteria.
+No target patterns, continental-mixture policy or live reference calibration.
+
+The coupled feedback now uses this helper, with the same purely continental
+homogeneous density profile as before. All six groups pass atL5/L8/L9, including
+invalid pressure rejection with bitwise unchanged source/material and reset
+recovery. AtL9 the largest continuum amplitude error is.001470727, rate error
+.015209694, rock inventory error1.13136e-10 and temporal ratio2.112445. These
+meet the unchanged.004/.04/2e-6/[1.5,2.5] criteria. L5/L8 ratios2.038597/1.971398.
+
+Pure helper fixture:15,264B,two bindings,71,963shader characters. Initial128-call
+GPU trials.636928/.625664/.629760ms, largest evaluation.014336ms. Coupled pressure
+shader grows3,340→74,246characters with no extra pass/storage/binding. FinalL9
+first interval1147.6msCPU/1181.8mscompletion/203.515msGPU; warm25.0/22.9msCPU,
+222.6/222.9mscompletion,201.013/203.094msGPU. Largest grouped warm batches
+3.846/3.474ms. Browser caches and shared-device variation preclude a controlled
+cold-performance claim. Typecheck and focused lint pass after removing one
+unused import. Only a final explanatory comment differs from the frozen source.
+The complete live suite remains73/32/4 from its prior run; no live component
+changed here. Thermal state, physical rupture and final rendered tests remain.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-isostatic-column-level-0.json` | `df3df6b25161fb2fa1dfa511086a53670870f5d8ba609ec697d7cbf60d0d9432` |
+| `hardware-isostatic-feedback-column-level-0.json` | `f6ac23a0c779c1133c3d6bfb30627afce6a6c1ad14bf49c504d2d7653e0ad2c0` |
+| `hardware-isostatic-feedback-rejection-column-level-0.json` | `8af12d79f8612a591d5090a7db3747a75a71319586d6ac7810c73d27a9474d0b` |
+| `hardware-isostatic-feedback-level-5.json` | `ff196b8bc8e4dbdfcfbd71b921d305e132a764a0e07d21950b4762fbea1c1fd3` |
+| `hardware-isostatic-feedback-level-8.json` | `c95321a628a004febb485f0172b1127559149c1c8bb5922a3dca50351f58fbc4` |
+| `hardware-isostatic-feedback-level-9.json` | `5924aedd1ede6c90e0db39658bdd32e906d648cb4884fb12e1de0df5bf7c7268` |
+| `hardware-isostatic-feedback-rejection-level-5.json` | `ba18068bce9989122f1aac791009784834cafe01e3228169a7ce763a68c1ed4a` |
+| `hardware-isostatic-feedback-rejection-level-8.json` | `00edd2b5a112b96b0d887e8f50987d607ca3f53344a44b90dea5a65a07ccf2c0` |
+| `hardware-isostatic-feedback-rejection-level-9.json` | `79e17f542e42293ca00991258ce8d4c32f9922538aa179f533fb6e1e952b887c` |
+| `harness-gpu-isostatic-column.js.map` | `5cd943962ed5d7d6258e182fae4f72bb3eefe2acd50febec6f5f59abdcb1c328` |
+| `harness-gpu-isostatic-feedback.js.map` | `663ee7426978c333fa7fd8a85dba24bee15b607c103828ad473c884447d0ef3a` |
+| `harness-gpu-isostatic-feedback-rejection.js.map` | `f44ea1bee831109e40d2f55951936d7184e4505074607c541cfb5f783cb8dcd0` |
