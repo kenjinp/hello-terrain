@@ -30,6 +30,10 @@ export type TreeFlowResponseInputs = {
   enabled?: Node;
   /** Whole trees may be inactive; their responses are initialized to zero. */
   active?: (slot: Node) => Node;
+  /** Active trees with a false restart keep their partial response in bank zero. */
+  restart?: (slot: Node) => Node;
+  /** Even work budget; unfinished trees can continue in another GPU batch. */
+  roundsPerBatch?: number;
   /** Original children in an acyclic forest. Each child is visited once. */
   children: (slot: Node, visit: (child: Node) => void) => void;
   /**
@@ -67,6 +71,9 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
   const write = attributes.map((a) => storage(a, "vec4", count * 3));
   const controlAttribute = new StorageBufferAttribute(new Uint32Array(3), 1);
   const control = storage(controlAttribute, "uint", 3).toAtomic();
+  // Consumers run after the writer dispatch. Ordinary loads avoid sending every
+  // terrain invocation through one contended atomic address.
+  const completedControl = storage(controlAttribute, "uint", 3).toReadOnly();
   const indirectAttribute = new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1);
   const indirect = storage(indirectAttribute, "uint", 3);
   let from = 0;
@@ -81,16 +88,24 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
     .compute(1)
     .setName("plateSimTreeResponsesReset");
   const initialize = Fn(() => {
+    const slot = uint(instanceIndex),
+      at = slot.mul(3);
     const resetRows = () => {
-      const at = uint(instanceIndex).mul(3);
       for (let row = 0; row < 3; row++) write[0].element(at.add(row)).assign(vec4(0));
-      if (inputs.active)
-        If(inputs.active(uint(instanceIndex)).not(), () => {
+    };
+    const initializeTree = () => {
+      if (inputs.active) {
+        If(inputs.active(slot), () => {
+          if (inputs.restart) If(inputs.restart(slot), resetRows);
+          else resetRows();
+        }).Else(() => {
+          resetRows();
           write[0].element(at.add(1)).w.assign(2);
         });
+      } else resetRows();
     };
-    if (inputs.enabled) If(inputs.enabled, resetRows);
-    else resetRows();
+    if (inputs.enabled) If(inputs.enabled, initializeTree);
+    else initializeTree();
   })()
     .compute(count, [64])
     .setName("plateSimTreeResponsesInitialize");
@@ -195,22 +210,41 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
       .compute(count, [64])
       .setName(`plateSimTreeResponsesRelax${source}`),
   );
+  // three's WebGPU backend reads a per-node indirect dispatch override. The
+  // installed @types/three omits that runtime property. Keeping it on the node
+  // lets one command pass contain the control/indirect-dispatch sequence.
+  for (const kernel of relax)
+    (kernel as typeof kernel & { dispatchSize: IndirectStorageBufferAttribute }).dispatchSize =
+      indirectAttribute;
+  const stepPasses = relax.map((kernel) => [prepare, kernel]);
+  const batchRounds = inputs.roundsPerBatch ?? 64;
+  if (!Number.isSafeInteger(batchRounds) || batchRounds < 2 || batchRounds % 2 !== 0)
+    throw new Error("Tree response batches require a positive even round count");
+  const solvePasses = [
+    reset,
+    initialize,
+    ...Array.from({ length: batchRounds }, (_, i) => stepPasses[i % 2]).flat(),
+  ];
   return {
+    solvePasses,
+    solve(renderer: WebGPURenderer) {
+      from = 0;
+      renderer.compute(solvePasses as never);
+    },
     bytes: count * 96 + 24,
     attribute: attributes[0],
     controlAttribute,
     response: (slot: Node) => read[0].element(slot.mul(3)).xy,
-    ready: atomicLoad(control.element(0))
-      .equal(0)
-      .and(atomicLoad(control.element(2)).equal(0)),
+    resolved: (slot: Node) => read[0].element(slot.mul(3).add(1)).w.greaterThan(1.5),
+    failed: completedControl.element(2).greaterThan(0),
+    ready: completedControl.element(0).equal(0).and(completedControl.element(2).equal(0)),
     initialize(renderer: WebGPURenderer) {
       from = 0;
       renderer.compute(reset as never);
       renderer.compute(initialize as never);
     },
     step(renderer: WebGPURenderer) {
-      renderer.compute(prepare as never);
-      renderer.compute(relax[from] as never, indirectAttribute);
+      renderer.compute(stepPasses[from] as never);
       from = 1 - from;
     },
     dispose() {

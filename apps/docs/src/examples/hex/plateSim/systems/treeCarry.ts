@@ -51,6 +51,9 @@ export function createTreeCarry(inputs: TreeCarryInputs) {
   const write = attributes.map((a) => storage(a, "vec4", count * 2));
   const controlAttribute = new StorageBufferAttribute(new Uint32Array(2), 1);
   const control = storage(controlAttribute, "uint", 2).toAtomic();
+  // Consumers run after the writer dispatch. Ordinary loads avoid sending every
+  // terrain invocation through one contended atomic address.
+  const completedControl = storage(controlAttribute, "uint", 2).toReadOnly();
   const indirectAttribute = new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1);
   const indirect = storage(indirectAttribute, "uint", 3);
   const fraction = (slot: Node) => clamp(inputs.fraction(slot), 0, 1);
@@ -150,11 +153,28 @@ export function createTreeCarry(inputs: TreeCarryInputs) {
       .setName(`plateSimTreeCarryRelax${source}`),
   );
   const flow = (slot: Node) => read[0].element(slot.mul(2));
+  // three's WebGPU backend reads a per-node indirect dispatch override. The
+  // installed @types/three omits that runtime property. Keeping it on the node
+  // lets one command pass contain the control/indirect-dispatch sequence.
+  for (const kernel of relax)
+    (kernel as typeof kernel & { dispatchSize: IndirectStorageBufferAttribute }).dispatchSize =
+      indirectAttribute;
+  const stepPasses = relax.map((kernel) => [prepare, kernel]);
+  const solvePasses = [
+    reset,
+    initialize,
+    ...Array.from({ length: 64 }, (_, i) => stepPasses[i % 2]).flat(),
+  ];
   return {
+    solvePasses,
+    solve(renderer: WebGPURenderer) {
+      from = 0;
+      renderer.compute(solvePasses as never);
+    },
     bytes: count * 64 + 20,
     attribute: attributes[0],
     controlAttribute,
-    ready: atomicLoad(control.element(0)).equal(0),
+    ready: completedControl.element(0).equal(0),
     flow,
     retained(slot: Node) {
       const available = inputs.load(slot).toVar();
@@ -166,8 +186,7 @@ export function createTreeCarry(inputs: TreeCarryInputs) {
       renderer.compute([reset, initialize] as never);
     },
     step(renderer: WebGPURenderer) {
-      renderer.compute(prepare as never);
-      renderer.compute(relax[from] as never, indirectAttribute);
+      renderer.compute(stepPasses[from] as never);
       from = 1 - from;
     },
     dispose() {

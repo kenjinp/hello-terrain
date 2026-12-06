@@ -201,3 +201,13 @@ and bulk/marker relative inventory errors below9e-10. A paired affine
 coefficient fixes long-channel rounding drift. Transfer scratch67,240,020B atL9.
 These systems still operate on isolated inputs: live C/S/V integration, marine
 redistribution and physical-step refinement remain pending.
+
+
+The spherical sediment benchmark now passes atL7/8/9. Ordinary completion
+loads, batched command submission and resumable per-basin inner solves reduce
+L9 warm median GPU cost6238.72→364.01ms and instrumented submission6781→7.5ms
+for a fixed256-step diagnostic. All12 nonlinear/material outputs are unchanged,
+and the1000-forest test still passes. The next integration must spread work
+through the GPU step scheduler and measure actual frame pacing; these isolated
+numbers do not establish a live simulation improvement or complete the physical
+feature level-agreement gates.

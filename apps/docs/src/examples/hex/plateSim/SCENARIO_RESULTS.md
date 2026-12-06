@@ -2245,3 +2245,94 @@ Raw evidence SHA256:
 - `hardware-gpu-tree-carry-final-level-0.json`: `d0bd4503603bf7097cea3e2ddb856b7087509bfc84d884172d329a3427bdd6e7`.
 - `hardware-gpu-sediment-transfer-level-0.json`: `38c4116d51346b2cfa8f72b7f9f3959538598e76b3bbb5dc22697752a0b5ef24`.
 - `hardware-gpu-sediment-transfer-random-level-0.json`: `821689ec419ad5875836062c705b1a125d09633c9e55c8d1c2ba3b19565e72dd`.
+
+
+## Spherical GPU sediment cost and scheduling corrections (December 6)
+
+The task benchmark uses the real spherical hex graph and the existing cap
+fixture `bare=4*(z-0.25)`km, with0.05km bulk sediment on subaerial valid cells,
+37% of its solid marked, real drainage area/edge lengths, transport coefficient
+20 times the stream-power weight and a1Myr interval. It solves capacity and
+positive material mixing. It does not include incision or marine redistribution.
+Routing/area are prepared once and checked; their cost is excluded from this
+transport timing. Same RTX4090/Chrome158 hardware. All runs schedule256 outer
+steps and check convergence rather than accepting that budget as a solution.
+Cold compilation is recorded separately, followed by three warm repetitions.
+
+The first measurement was too expensive: level9 warm median6,238.72ms GPU and
+6,781ms instrumented host submission. More than5seconds of GPU time was in
+height composition. Every invocation was atomically reading one shared
+completion address, even though those passes only consume the result of an
+earlier writer dispatch. Ordinary read-only storage views retain atomics for
+writers and remove that contention. Level9 GPU cost fell to about775ms.
+
+Stable compute-node arrays then submit a complete outer step in one command
+pass. Per-node indirect dispatch sizes preserve the existing GPU work gates;
+the installed three.js backend supports this runtime property although its
+type declarations omit it. Warm level9 submission falls to19.5ms for the
+whole256-step schedule. The command batching preserves numerical outputs.
+
+The inner response solve now advances four rounds per outer step and retains
+partial state. A basin can proceed only after every response in that basin is
+resolved. This removes most empty indirect dispatches while preserving the
+ability to continue a difficult solve. A first global completion barrier left
+seven random basins unfinished at256steps; its failed result is retained.
+Per-basin inner completion removes that scheduling coupling, and all1000
+random forests pass again within the same256-step schedule. No physical
+coefficient, equation or acceptance threshold changed.
+
+All12 nonlinear/material fixtures pass with **identical height, flow, sediment
+arrays and material metrics** to the pre-optimization result. The1000-forest
+material inventory errors remain−8.065e-10 bulk/−5.668e-10 marker. Six tree
+response checks, seven material-carry checks and eight forest reduction checks
+also pass. Docs typecheck and focused seven-file lint pass.
+
+Median of three warm repetitions (instrumented CPU submission; completion
+includes waiting for the submitted work):
+
+| Level | Before GPU ms | After GPU ms | Before submit ms | After submit ms | Before completion ms | After completion ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 7 | 677.431 | 52.329 | 1609.000 | 7.000 | 1838.500 | 57.700 |
+| 8 | 1686.528 | 92.926 | 2539.600 | 6.700 | 2820.800 | 97.600 |
+| 9 | 6238.720 | 364.013 | 6781.000 | 7.500 | 7119.900 | 369.600 |
+
+The level9 warm completion samples are419.4/369.6/369.2ms; the first is an
+outlier relative to GPU time364.013/363.853/364.628ms. These are three samples,
+not estimates of interactive p95/p99. Timestamps for a batched pass cover the
+whole batch; its final pipeline label does not attribute that time to the final
+kernel alone. CPU timings include timestamp instrumentation, which changes its
+call count when passes are grouped.
+
+All three levels pass completion, nonnegative stocks, marker bounds and
+inventory checks. Bulk relative inventory errors are1.037e-8/7.900e-9/8.111e-9;
+marker errors−1.627e-9/−3.668e-9/−4.401e-9. Maximum per-basin Newton updates
+16/23/26 and backtracks50/108/155. Level9 scratch remains319,390,040B for
+nonlinear state plus67,240,020B for transfer before reuse. The physical feature
+level-agreement checks are separate and remain open.
+
+This benchmark establishes a large isolated cost reduction, **not** a live
+simulation speedup. GPU integration, real interactive cold/warm/rift pacing,
+marine transport, feature preservation and the final full suite still remain.
+Reproduce task`gpu-sediment-benchmark.ts` via bundle`gpu-sediment-basin-inner`,
+method`runGpuSedimentBenchmark(level,"hardware-gpu-sediment-basin-inner")`.
+The original slow bundle is`gpu-sediment-benchmark`; intermediate bundles
+`gpu-sediment-readonly-control`, `gpu-sediment-command-batches` and
+`gpu-sediment-short-inner` preserve the attribution experiments.
+
+Raw evidence SHA256:
+
+- `hardware-gpu-sediment-benchmark-level-7.json`: `d9745fc8a51d774fc45af10e4817482bc87d0dbe146681e5e5f74cef7b4bb9a9`.
+- `hardware-gpu-sediment-benchmark-level-8.json`: `c6d13dbf056fd461219f403a98a0b6d6102dbf39d4f22cc10ed63bb563226183`.
+- `hardware-gpu-sediment-benchmark-level-9.json`: `807fde747155c3aba6603b7abb80ddf16d4d92d8510288f0b8db61a25fd446c2`.
+- `hardware-gpu-sediment-readonly-control-level-9.json`: `292dfc6f0c93f845fb78957eafa0b28d2fc020351b5008d0e0da35e671b0b613`.
+- `hardware-gpu-sediment-command-batches-level-9.json`: `47eba307def33b3b5eb6e51fbd7ae6c02dcc187106493ef31bb91871261467c6`.
+- `hardware-gpu-sediment-short-inner-level-9.json`: `ef09ee8e0a9fcc65acbe9109e071e0f92c335bfbae7f86920343def631c2b329`.
+- `hardware-gpu-sediment-short-inner-random-level-0.json`: `c30213505b41f863e80b61b827461ae04e6cf44df101ae266027b85bf74089af`.
+- `hardware-gpu-sediment-basin-inner-random-level-0.json`: `607299f5af6cf2ae99d89ac6a3017976b15d35c74a82f238b7ee6a8a24d5b259`.
+- `hardware-gpu-sediment-basin-inner-level-0.json`: `29ae7e8001c6ddfc3ae708f59eaf08260b94f383d90f8a7e3dc413019e46cb9d`.
+- `hardware-gpu-sediment-basin-inner-level-7.json`: `f24139d126e3c5b1a2d3140fad8623a245f0136900cd536b1cfeecc2916cbdf9`.
+- `hardware-gpu-sediment-basin-inner-level-8.json`: `fc85f7428b12600575c35627a3a7cec7f4163fdc48bc13f2c339b4908c7b6487`.
+- `hardware-gpu-sediment-basin-inner-level-9.json`: `e35f09d644975697589ec6ab96481eba4d900b4d0333691ad7ef41884b7aae8c`.
+- `hardware-gpu-tree-responses-basin-inner-level-0.json`: `540ac063790848858384aa85f9e9773060fd8dddad2d03b1fd7abed2dc4dd9cb`.
+- `hardware-gpu-tree-carry-basin-inner-level-0.json`: `349e8d749c2308262c7d106e704c001013fbadf5d1ab741bb4e96f13270cd5b7`.
+- `hardware-gpu-forest-norm-basin-inner-level-0.json`: `9dac1bd9b7ef8c643ce5c91908dcedaa788a3bc01004d3d8e13dbc82f47f63be`.

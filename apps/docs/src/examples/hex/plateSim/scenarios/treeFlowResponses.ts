@@ -119,8 +119,7 @@ export async function checkTreeFlowResponses(renderer: WebGPURenderer) {
       },
     });
     try {
-      system.initialize(renderer);
-      for (let round = 0; round < 64; round++) system.step(renderer);
+      system.solve(renderer);
       const [data, controls] = await Promise.all([
         renderer.getArrayBufferAsync(system.attribute),
         renderer.getArrayBufferAsync(system.controlAttribute),

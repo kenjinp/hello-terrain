@@ -3,7 +3,6 @@ import {
   If,
   abs,
   atomicAdd,
-  atomicLoad,
   atomicMax,
   atomicStore,
   float,
@@ -44,9 +43,10 @@ export type ImplicitSedimentInputs = {
  * smooth continuation select updates; only the original unsmoothed equations
  * can set completion. Host batches never read a residual to choose physics.
  *
- * Fixed inner scheduling is checked for completion; failure records an error,
- * never a published partial solve. This component still requires physical
- * float32 material/provenance application, marine transport and live integration.
+ * Short inner batches retain partial GPU state. Per-basin completion is checked
+ * before using any response; a scheduling budget never publishes a partial
+ * solve. Matching positive material/marker application is in sedimentTransfer.
+ * Marine redistribution and live evolving-column integration remain pending.
  */
 export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   const { count } = inputs;
@@ -61,7 +61,7 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     diagnostics = allocate(count);
   const affine = [allocate(count), allocate(count)];
   // (smoothing,continuation stage,phase,iterations), (line step,old merit,commit,backtracks),
-  // (latest merit,exact residual,smooth residual,error). Phases0solve,1line,2restart,3done,4error.
+  // (latest merit,exact residual,smooth residual,error). Phases0solve,1line,2restart,3done,4error,5inner,6new inner,7inner ready.
   const control = allocate(count * 3);
   const reduction = createForestMaxima(
     count,
@@ -77,7 +77,9 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   const c = (row: number) => control.node.element(root().mul(3).add(row));
   const statusAttribute = new StorageBufferAttribute(new Uint32Array(4), 1);
   const status = storage(statusAttribute, "uint", 4).toAtomic();
+  const completedStatus = storage(statusAttribute, "uint", 4).toReadOnly();
   const phase = () => c(0).z;
+  const pendingInner = () => phase().equal(5).or(phase().equal(6));
   const tolerance = 2e-6;
   const positiveParent = (slot: Node) =>
     inputs.parent(slot).lessThan(uint(count)).and(inputs.coefficient(slot).greaterThan(0));
@@ -194,6 +196,7 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
             c(1).x.assign(1);
             c(1).y.assign(stats.x);
             c(0).w.addAssign(1);
+            phase().assign(6);
           });
       });
     });
@@ -203,7 +206,9 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   const responses = createTreeFlowResponses({
     count,
     children: inputs.children,
-    active: () => phase().equal(0),
+    active: pendingInner,
+    restart: () => phase().equal(6),
+    roundsPerBatch: 4,
     matrix: (slot, known) => {
       const coefficient = coefficients.node.element(slot.mul(2)).toVar();
       const supplyCorrection = coefficients.node.element(slot.mul(2).add(1)).x.toVar();
@@ -223,8 +228,31 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
       ];
     },
   });
+  const innerFlags = Fn(() => {
+    const slot = uint(instanceIndex);
+    const incomplete = pendingInner().and(responses.resolved(slot).not());
+    diagnostics.node.element(slot).assign(vec4(0, 0, select(incomplete, float(1), float(0)), 0));
+  })()
+    .compute(count)
+    .setName("plateSimSedimentSolveInnerFlags");
+  const chooseInner = Fn(() => {
+    If(isRoot().and(pendingInner()), () => {
+      If(responses.failed, () => {
+        phase().assign(4);
+        c(2).w.assign(1);
+      })
+        .ElseIf(reduction.maximum(uint(instanceIndex), 2).equal(0), () => {
+          phase().assign(7);
+        })
+        .Else(() => {
+          phase().assign(5);
+        });
+    });
+  })()
+    .compute(count)
+    .setName("plateSimSedimentSolveChooseInner");
   const heightCoefficients = Fn(() => {
-    If(phase().equal(0).and(responses.ready), () => {
+    If(phase().equal(7), () => {
       const slot = uint(instanceIndex),
         coefficient = coefficients.node.element(slot.mul(2)).toVar();
       const supplyCorrection = coefficients.node.element(slot.mul(2).add(1)).x.toVar();
@@ -255,7 +283,7 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     .setName("plateSimSedimentSolveHeightCoefficients");
   const compose = [0, 1].map((source) =>
     Fn(() => {
-      If(phase().equal(0).and(responses.ready), () => {
+      If(phase().equal(7), () => {
         const slot = uint(instanceIndex),
           value = affine[source].node.element(slot).toVar();
         If(value.z.greaterThanEqual(0), () => {
@@ -277,7 +305,7 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   const rounds = Math.ceil(Math.log2(count)),
     finalHeight = affine[rounds % 2].node;
   const makeCandidate = Fn(() => {
-    If(phase().equal(0).and(responses.ready), () => {
+    If(phase().equal(7), () => {
       const slot = uint(instanceIndex),
         response = responses.response(slot).toVar(),
         flow = float(0).toVar();
@@ -290,15 +318,8 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
     .compute(count)
     .setName("plateSimSedimentSolveCandidate");
   const startLine = Fn(() => {
-    If(isRoot(), () => {
-      If(phase().equal(0), () => {
-        If(responses.ready, () => {
-          phase().assign(1);
-        }).Else(() => {
-          phase().assign(4);
-          c(2).w.assign(1);
-        });
-      });
+    If(isRoot().and(phase().equal(7)), () => {
+      phase().assign(1);
     });
   })()
     .compute(count)
@@ -381,35 +402,46 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
   })()
     .compute(count)
     .setName("plateSimSedimentSolveCollectStatus");
+  const initializationPasses = [
+    ...reduction.initializationPasses,
+    reset,
+    initialize,
+    clearStatus,
+    collectStatus,
+  ];
+  const stepPasses = [
+    linearize,
+    ...reduction.passes,
+    prepare,
+    ...responses.solvePasses,
+    innerFlags,
+    ...reduction.maximumPasses,
+    chooseInner,
+    heightCoefficients,
+    ...Array.from({ length: rounds }, (_, i) => compose[i % 2]),
+    makeCandidate,
+    startLine,
+    trial,
+    trialResidual,
+    ...reduction.passes,
+    accept,
+    commit,
+    restart,
+    clearStatus,
+    collectStatus,
+  ];
   return {
     bytes: count * 176 + 16 + responses.bytes + reduction.bytes,
     attribute: current.attribute,
     controlAttribute: control.attribute,
     statusAttribute,
     field: (slot: Node) => current.node.element(slot).xy.add(current.node.element(slot).zw),
-    complete: atomicLoad(status.element(0))
-      .equal(0)
-      .and(atomicLoad(status.element(1)).equal(0)),
+    complete: completedStatus.element(0).equal(0).and(completedStatus.element(1).equal(0)),
     initialize(renderer: WebGPURenderer) {
-      reduction.initialize(renderer);
-      renderer.compute([reset, initialize, clearStatus, collectStatus] as never);
+      renderer.compute(initializationPasses as never);
     },
     step(renderer: WebGPURenderer) {
-      renderer.compute(linearize as never);
-      reduction.run(renderer);
-      renderer.compute(prepare as never);
-      responses.initialize(renderer);
-      for (let round = 0; round < 64; round++) responses.step(renderer);
-      renderer.compute(heightCoefficients as never);
-      for (let round = 0; round < rounds; round++) renderer.compute(compose[round % 2] as never);
-      renderer.compute(makeCandidate as never);
-      renderer.compute(startLine as never);
-      renderer.compute(trial as never);
-      renderer.compute(trialResidual as never);
-      reduction.run(renderer);
-      renderer.compute(accept as never);
-      renderer.compute(commit as never);
-      renderer.compute([restart, clearStatus, collectStatus] as never);
+      renderer.compute(stepPasses as never);
     },
     dispose() {
       responses.dispose();
@@ -421,6 +453,8 @@ export function createImplicitSediment(inputs: ImplicitSedimentInputs) {
         initialize,
         linearize,
         prepare,
+        innerFlags,
+        chooseInner,
         heightCoefficients,
         ...compose,
         makeCandidate,
