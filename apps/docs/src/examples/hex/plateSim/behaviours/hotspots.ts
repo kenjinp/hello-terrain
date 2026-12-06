@@ -20,7 +20,10 @@ import type { World } from "../world";
  * it is surging right now).
  */
 
-/** How hard the plume under a point is pushing (0 if none, about 1 on average, up to 1.6). */
+/** A plume at the top of a surge on the top of its swell pushes this hard. */
+const MOST = 2.2;
+
+/** How hard the plume under a point is pushing (0 if none or resting, up to `MOST`). */
 export function plumeAt(world: World, direction: Node): Node {
   const plume = float(0).toVar();
   for (let h = 0; h < PLATE_SIM_MAX_HOTSPOTS; h++) {
@@ -66,8 +69,9 @@ export function ventAt(world: World, restPosition: Node): Node {
 
 /**
  * Set how hard each hotspot is surging at a time (million years); `lit` is
- * how many are switched on. Each has its own rhythm: surges every 8 to 18
- * million years, riding a swell of 40 to 90, with rests where both are low.
+ * how many are switched on. Each has its own rhythm: a surge every 8 to 18
+ * million years with a rest after it, stronger or weaker with a swell of
+ * 40 to 90.
  */
 export function pulseHotspots(world: World, lit: number, time: number) {
   const { data } = world.hotspots;
@@ -81,7 +85,10 @@ export function pulseHotspots(world: World, lit: number, time: number) {
     const b = (h * 0.414214 + 0.57) % 1;
     const surge = 0.5 + 0.5 * Math.sin((time / (8 + 10 * a) + b) * Math.PI * 2);
     const swell = 0.5 + 0.5 * Math.sin((time / (40 + 50 * b) + a) * Math.PI * 2);
-    const strength = Math.min(Math.max((surge * 0.7 + swell * 0.6 - 0.4) / 0.5, 0), 1) * 1.6;
+    // A surge is a burst: on for the top of each cycle and off between,
+    // however high the swell, which only sets how strong the burst is.
+    const burst = Math.min(Math.max((surge - 0.6) / 0.25, 0), 1);
+    const strength = burst * (0.4 + 0.6 * swell) * MOST;
     data[h * 4 + 3] = 1 + strength;
   }
   world.hotspots.upload();

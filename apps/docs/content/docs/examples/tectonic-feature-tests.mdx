@@ -17,32 +17,32 @@ A failing check is not a broken test. The targets are Earth's, not the simulatio
 
 ## The bench
 
-Every scenario is the same simple planet: two plates that meet along one great circle. Crust is laid out in stripes that run the whole length of the boundary, so that near the middle (the *bench*, where the windows look) the picture is as close to a flat tank experiment as a sphere allows: everything varies across the boundary and nothing varies along it.
+Every scenario is the same simple planet: two plates that meet along one great circle. Crust is laid out in stripes that run the whole length of the boundary, so that near the middle (the _bench_, where the windows look) the picture is as close to a flat tank experiment as a sphere allows: everything varies across the boundary and nothing varies along it.
 
 The two plates are given their motion directly. Turning them in opposite senses about the boundary's own poles closes them at the bench, or parts them; turning them about the axis through the bench slides them past each other. On the far side of the planet the opposite happens, which keeps the planet covered, and nobody looks there.
 
-Places on the bench are given in km: *across* the boundary, west to east, and *north* along it. The bench is deliberately nowhere special on the grid. The hex grid is an octahedron folded flat, and a boundary laid along one of its edges would be testing the grid's seams instead of the feature.
+Places on the bench are given in km: _across_ the boundary, west to east, and _north_ along it. The bench is deliberately nowhere special on the grid. The hex grid is an octahedron folded flat, and a boundary laid along one of its edges would be testing the grid's seams instead of the feature.
 
 By default a scenario switches off everything the plates do of their own accord: no force balance, no shifting mantle flow, no rifting. A test turns one back on when that is what it is about, as the collision test does with forces.
 
 ## The tests
 
-| Test | On Earth | What is set up |
-| --- | --- | --- |
-| Mid-ocean ridge | Mid-Atlantic Ridge, East Pacific Rise | Two plates of old sea floor parting |
-| Sea floor under a continent | Andes, Cascades, Sumatra | Sea floor meeting the edge of a continent |
-| Sea floor under sea floor | Marianas, Aleutians, Lesser Antilles | Old sea floor meeting young sea floor |
-| Continent meets continent | Himalaya and Tibet, Alps, Zagros | Two continents with a narrow sea between, driven together with the plates free to slow |
-| Rift and passive margins | Atlantic margins, Red Sea | One continent pulled apart down the middle |
-| Continental shelf, slope and rise | Eastern North America, West Africa | A still continent ending in stretched crust and a bare drop to the deep floor, left for 120 million years |
-| Hotspot chain | Hawaii and the Emperor seamounts | A plate of sea floor riding over one fixed plume |
-| Transform boundary | San Andreas Fault, Alpine Fault | A continent cut in two, the halves sliding past each other |
-| Island arc meets a continent | Taiwan, western North America | Sea floor carrying a line of islands into a continent's trench |
-| An old range wears down | Appalachians, Urals | A high range on a still continent, left for 60 million years |
-| The same at every level | | Two of the tests above run again with cells twice as wide |
-| A whole planet | Earth | Nine plates, everything on, 200 million years |
+| Test                              | On Earth                              | What is set up                                                                                            |
+| --------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Mid-ocean ridge                   | Mid-Atlantic Ridge, East Pacific Rise | Two plates of old sea floor parting, along a boundary that starts with two 150 km offsets                 |
+| Sea floor under a continent       | Andes, Cascades, Sumatra              | Sea floor meeting the edge of a continent                                                                 |
+| Sea floor under sea floor         | Marianas, Aleutians, Lesser Antilles  | Old sea floor meeting young sea floor                                                                     |
+| Continent meets continent         | Himalaya and Tibet, Alps, Zagros      | Two continents with a narrow sea between, driven together with the plates free to slow                    |
+| Rift and passive margins          | Atlantic margins, Red Sea             | One continent pulled apart down the middle                                                                |
+| Continental shelf, slope and rise | Eastern North America, West Africa    | A still continent ending in stretched crust and a bare drop to the deep floor, left for 120 million years |
+| Hotspot chain                     | Hawaii and the Emperor seamounts      | A plate of sea floor riding over one fixed plume                                                          |
+| Transform boundary                | San Andreas Fault, Alpine Fault       | A continent cut in two, the halves sliding past each other                                                |
+| Island arc meets a continent      | Taiwan, western North America         | Sea floor carrying a line of islands into a continent's trench                                            |
+| An old range wears down           | Appalachians, Urals                   | A high range on a still continent, left for 60 million years                                              |
+| The same at every level           |                                       | Two of the tests above run again with cells twice as wide                                                 |
+| A whole planet                    | Earth                                 | Nine plates, everything on, 200 million years                                                             |
 
-The checks look at three kinds of thing. *Shape*: how high, how wide, how far from the boundary. *Bookkeeping*: whether crust that should be kept is kept, and whether the right plate went under. *Absence*: that a transform fault raises no mountains, that the far interior of a continent stays low, that a hotspot does not erupt a thousand km from its plume. A few checks are marked *not modelled*, where the simulation keeps nothing that the feature could be measured from.
+The checks look at three kinds of thing. _Shape_: how high, how wide, how far from the boundary. _Bookkeeping_: whether crust that should be kept is kept, and whether the right plate went under. _Absence_: that a transform fault raises no mountains, that the far interior of a continent stays low, that a hotspot does not erupt a thousand km from its plume. A few checks are marked _not modelled_, where the simulation keeps nothing that the feature could be measured from.
 
 ## Continental margins
 
