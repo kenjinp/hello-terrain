@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T20:40:32Z
+updated_at: 2026-12-06T20:56:32Z
 ---
+
 
 
 
@@ -297,3 +298,6 @@ Pressure assembly now shares face geometry/source across all8 modes and batches6
 
 
 Local constant-strain triangular membrane element passes128 hardware checks against independent Cartesian projection/barycentric gradients; actionerror8.59e-6, work1.80e-5, rigidpower3.92e-10. No artificial viscosity/strain/area floors; degenerate/invalidinputsreject.20kBfixture/.67–.69ms GPU per128evaluations; no livechanges. This begins spatialdeformationbeyond eightglobalmodes, not a completedfieldsolve/rupture. Globalassembly/loadcoupling/physicalyielding/transportandfinalfeature/renderedgatesremainopen.
+
+
+Local spherical triangle mesh and viscous operator are verified: topology L0/L3/L8/L9, nine work/symmetry/continuum/rigid/invalid-input groups L3/L8/L9. L9 analytic energy error1.039e-5; mesh67.24MB, operator16.81MB, three passes, five bindings. Setup~.224ms GPU; final16 applies11.39–13.33ms with contention. Evidence and limitations recorded. No live mechanics change; local solve/pressure/transport, thermal state, physical yielding/rupture and full feature/pacing completion remain open.
