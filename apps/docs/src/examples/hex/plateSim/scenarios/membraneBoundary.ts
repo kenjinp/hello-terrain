@@ -13,6 +13,7 @@ export async function checkMembraneBoundary(
   renderer: WebGPURenderer,
   timed?: (run: () => void) => Promise<unknown>,
   plateCapacity = 3,
+  resistance: "tangent" | "normal" | "both" = "tangent",
 ) {
   const count = 257,
     plates = 3,
@@ -23,14 +24,17 @@ export async function checkMembraneBoundary(
   const boundary = createMembraneBoundary({
     edgeCount: count,
     plateCount: plateCapacity,
-    maximumSlip: 4,
+    maximumSlip: resistance === "normal" ? 0 : 4,
+    maximumNormalResistance: resistance === "tangent" ? 0 : 16,
     maximumPressure: 8,
     edge: (i) => ({
       before: input.element(i.mul(3)).xyz,
       first: input.element(i.mul(3)).w,
       after: input.element(i.mul(3).add(1)).xyz,
       second: input.element(i.mul(3).add(1)).w,
-      slip: input.element(i.mul(3).add(2)).x,
+      slip: resistance === "normal" ? float(0) : input.element(i.mul(3).add(2)).x,
+      normalResistance:
+        resistance === "tangent" ? undefined : input.element(i.mul(3).add(2)).x.mul(4),
       pressure: input.element(i.mul(3).add(2)).y,
     }),
   });
@@ -160,9 +164,15 @@ export async function checkMembraneBoundary(
             radial = dot(er, r);
           return er.map((v, k) => v - r[k] * radial);
         });
-        const along = fields.map((v) => dot(v, tangent));
+        const along = fields.map((v) => dot(v, tangent)),
+          normal = fields.map((v) => dot(v, n));
         for (let i = 0; i < 8; i++) {
-          for (let j = 0; j < 8; j++) blocks[pair][i * 8 + j] += row[8] * w * along[i] * along[j];
+          for (let j = 0; j < 8; j++)
+            blocks[pair][i * 8 + j] +=
+              row[8] *
+              w *
+              ((resistance === "normal" ? 0 : along[i] * along[j]) +
+                (resistance === "tangent" ? 0 : 4 * normal[i] * normal[j]));
           if (i >= 3) {
             const force = row[9] * w * dot(fields[i], n);
             loads[a * 8 + i] += force;

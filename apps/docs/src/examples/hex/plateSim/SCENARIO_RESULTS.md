@@ -4465,3 +4465,79 @@ the slower earlier sample.
 | `hardware-membrane-pressure-exact-level-8.json` | `afb77f13217d446a5e52774136e5c75b4aead6b566ff941775a9cddc7e7c9130` |
 | `hardware-membrane-pressure-exact-level-9.json` | `dd45d0b6f7f55d9646d86bd5b83168bbfadd7fccf9f5c7c494bdc7a6f2c70d75` |
 | `harness-gpu-membrane-pressure-exact.js.map` | `e199e13ab3ef723d33e65bacb54afa08ea6d23989c03cf5a833c3d03987fe814` |
+
+
+## Normal viscous boundary response
+
+`gpu-membrane-normal` introduces the optional normal resistance; the final
+public input names are verified in `gpu-membrane-normal-final`. The operator
+adds no pass or storage to the existing boundary assembly. The model is a
+narrow incompressible Newtonian strip, with normal coefficient four times its
+tangential coefficient as derived in `GPU_SYSTEMS.md`; neither this ratio nor
+its test values selects a live material strength or fracture threshold.
+
+`runMembraneEdgeCheck(label,"normal")` passes 171 independent 32-point
+velocity-quadrature, reversal, reciprocity, positivity and isotropic-null
+cases. Maximum normalized product error is 4.219e-7; the smallest positive
+normal power is 8.333331e-14 at angle 1e-4 rad. Paired small-angle weights retain
+this mode without an artificial floor. The original 171 tangential cases also
+pass unchanged (maximum error 5.889e-7). Three samples of 128 normal fixture
+evaluations take 4.379648 / 4.385792 / 4.385792 ms GPU; this is not world cost.
+
+`runMembraneBoundaryCheck(label,3,"normal")`, `(label,3,"both")` and
+`(label,48,"both")` each pass all eight assembly/lifecycle groups. Independent
+24-point quadrature gives maximum matrix/load error 6.172e-8. Direct GPU
+assembly-to-equilibrium composition with unequal cell areas agrees with an
+independent double-precision solve within 3.404e-7 for normal-only resistance
+and 2.863e-7 for combined resistance. Exact quantized action–reaction, closed
+constant-pressure torque, repeat/reset/idle, leading unused slots, failure
+preservation and linear scaling remain passing. The 48-slot fixture occupies
+three plates and 257 edges; 32 complete two-batch transactions at the final
+input names take 7.448576 / 7.440384 / 7.441408 ms GPU, maximum batch 0.106496 ms.
+
+`runPlateEdgeListCheck(level,label,true)` supplies the normal coefficient on
+actual spherical faces. All nine list/composition groups pass at L3/8/9;
+rotation blocks are checked by independently evaluating `omega×r` and its
+normal projection with four-point face quadrature. Relative errors are
+1.240e-7 / 2.571e-7 / 3.348e-7. Pressure torque remains exactly zero, every
+matrix repeats exactly, and existing source-failure/overflow checks pass.
+The final L9 witness repeats these checks after naming the coefficient inputs.
+
+| Level | Active edges / batches | Combined list and force GPU ms, three samples |
+|---|---|---|
+| 3 | 95 / 1 | 0.370688 / 0.368640 / 0.347136 |
+| 8 | 3,087 / 13 | 1.712128 / 1.707008 / 1.714176 |
+| 9, final | 6,171 / 25 | 3.104768 / 3.103744 / 3.103744 |
+
+Final L9 submission is 0.4 / 0.4 / 0.4 ms and queue completion 5.6 / 5.1 / 5.8 ms.
+Largest active batches are 0.120832 / 0.122880 / 0.121856 ms. A contemporaneous
+tangential-only L9 preservation run passes all nine groups and takes
+2.392064 / 2.388992 / 2.392064 ms GPU. Earlier tangential-only measurements were
+about 2.96 ms; the varying list/setup times show run variation, so these samples
+are costs of the fixtures rather than a precise isolated arithmetic slowdown.
+The active timing budget is determined by the prescribed CPU fixture geometry;
+GPU state controls completion, with no production readback scheduling.
+
+Boundary storage stays 913,076 B for 48 fixed slots, or 913,088 B with GPU-sized
+sources; the edge list is separate. Maximum actual-composition binding count
+is three. Typecheck and focused lint pass. Default tangential behavior and all
+previous eight boundary/solver groups remain passing. No live consumer changed,
+so the existing physical outcome is still 73/32/4. The thermal column model,
+material transport/localization, physical rupture and final interactive pacing
+remain open.
+
+| Normal-resistance evidence | SHA-256 |
+|---|---|
+| `hardware-membrane-normal-level-0.json` | `2ccdb2a7fedfed1daf1a55101fd62456cb0cbca8a0f64bc5ff82f9716c1dc354` |
+| `hardware-membrane-normal-tangent-preservation-level-0.json` | `f6493f7019761e60344fe9f3a7349e2d623027d14c5cf3a5f7b9aa1912af911d` |
+| `hardware-membrane-normal-boundary-level-0.json` | `78e8b452fde12196d9647c09fd533a54367f7befdfee9eb62f29f87285043403` |
+| `hardware-membrane-normal-combined-level-0.json` | `1d74295254a58e7696f064269b8bc7c4ced01af3c840a0331a9dc2298f93aec1` |
+| `hardware-membrane-normal-capacity-level-0.json` | `3eaea06f80e499c32f58bfb1e5128621e621ad2726f5d4baa4df74263a6057ec` |
+| `hardware-membrane-normal-boundary-preservation-level-0.json` | `9ce308a4138f41ee08418504850b379cee53116ddca2c4ce1eda855ec6517fb5` |
+| `hardware-membrane-normal-geometry-level-3.json` | `7bdeae0e5b88a358efbd4228548c627801f4aabb53e8700035851d0a080d8e93` |
+| `hardware-membrane-normal-geometry-level-8.json` | `cbce5a9416b9a8374d0dcbc8039dab8f58f23649b23cb5046f3d2b122ece321d` |
+| `hardware-membrane-normal-geometry-level-9.json` | `af136a70c668b6554c6cc4a108344fd41aa3f61e469eaa063a93bc38ce090d8b` |
+| `hardware-membrane-normal-geometry-preservation-level-9.json` | `0a3707b0331256b5014c5f5e82cfbfca32016f58e8490fb9237104a9fc554490` |
+| `hardware-membrane-normal-final-capacity-level-0.json` | `8c975ccb12515acab8c832734d09bd250d449d505187bddcf80c42968f45cb00` |
+| `hardware-membrane-normal-final-geometry-level-9.json` | `0b115b6926e072a22bd7bba8aca52138dd9bb9ccc3ac316eeef17d964cace5a5` |
+| `harness-gpu-membrane-normal-final.js.map` | `269b98c7b97b94c8ec64648b10cd87ae7e9b7870ab99e139ba0679cba47bb77c` |

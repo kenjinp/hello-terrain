@@ -21,7 +21,8 @@ import {
   membraneEdgeProduct,
 } from "../behaviours/membraneEdge";
 import { sphericalMembraneBasis } from "../behaviours/sphericalMembrane";
-import { multiplyFloatPair } from "../behaviours/pairedFloat";
+import { addFloatPair, multiplyFloatPair } from "../behaviours/pairedFloat";
+import { membraneNormalMode, membraneNormalProduct } from "../behaviours/membraneNormal";
 import { addWideFloat, wideIntegerToFloatPair } from "../behaviours/wideFloat";
 
 export type MembraneBoundaryInputs = {
@@ -32,33 +33,42 @@ export type MembraneBoundaryInputs = {
   inputFailed?: Node;
   plateCount: number;
   maximumSlip: number;
+  maximumNormalResistance?: number;
   maximumPressure: number;
   /** Each distinct physical edge is supplied once. first>=plateCount skips a
    * slot; equal plate IDs denote an internal edge and are also skipped.
    * before/after are unit vertices oriented with conormal before×after.
    * Pressure is signed, applied along that conormal to first and opposite to
-   * second. Slip is nonnegative. Both coefficients use the nondimensional SI
-   * conversions documented by membraneEdgeProduct, before angle integration. */
+   * second. Slip and optional normal resistance are nonnegative. Coefficients
+   * use the SI conversions in membraneEdgeProduct/membraneNormalProduct,
+   * before angle integration. Omitted normal resistance is exactly zero. */
   edge: (index: Node) => {
     first: Node;
     second: Node;
     before: Node;
     after: Node;
     slip: Node;
+    normalResistance?: Node;
     pressure: Node;
   };
 };
 
-/** Assemble finite-edge tangential resistance and normal pressure loads.
+/** Assemble finite-edge viscous resistance and normal pressure loads.
  * Inputs remain immutable through the transaction. All sums use signed64 Q60
  * arithmetic; each unordered contact pair is normalized by its edge count.
  * Pressure uses one common count so vertex-potential differences telescope and
  * every quantized internal force is added with exactly opposite signs.
  * Published blocks/loads are SUMS, not means. A coupled solver applies the
  * symmetric area scaling after adding these to its cell projection.
- * No normal cohesive or fracture law is implied by this slip resistance. */
+ * No cohesive or fracture law is implied by this viscous resistance. */
 export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
-  const { edgeCount, plateCount, maximumSlip, maximumPressure } = inputs;
+  const {
+    edgeCount,
+    plateCount,
+    maximumSlip,
+    maximumPressure,
+    maximumNormalResistance: maximumNormal = 0,
+  } = inputs;
   if (
     !Number.isInteger(edgeCount) ||
     edgeCount < 1 ||
@@ -68,12 +78,14 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
     plateCount > 48 ||
     !Number.isFinite(maximumSlip) ||
     maximumSlip < 0 ||
+    !Number.isFinite(maximumNormal) ||
+    maximumNormal < 0 ||
     !Number.isFinite(maximumPressure) ||
     maximumPressure < 0 ||
-    maximumSlip + maximumPressure <= 0
+    maximumSlip + maximumNormal + maximumPressure <= 0
   )
     throw new Error("Invalid membrane boundary dimensions or coefficient bounds");
-  const slipScale = 2 ** Math.ceil(Math.log2(Math.max(4 * maximumSlip, 1e-20))),
+  const slipScale = 2 ** Math.ceil(Math.log2(Math.max(4 * (maximumSlip + maximumNormal), 1e-20))),
     pressureScale = 2 ** Math.ceil(Math.log2(Math.max(4 * maximumPressure, 1e-20)));
   if (slipScale > 1e20 || pressureScale > 1e20)
     throw new Error("Membrane boundary coefficients need nondimensionalization");
@@ -131,6 +143,7 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
       before: edge.before.toVar(),
       after: edge.after.toVar(),
       slip: edge.slip.toVar(),
+      normal: (edge.normalResistance ?? float(0)).toVar(),
       pressure: edge.pressure.toVar(),
     };
   };
@@ -143,6 +156,8 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
       .and(edge.before.sub(edge.after).length().lessThan(1.999))
       .and(edge.slip.greaterThanEqual(0))
       .and(edge.slip.lessThanEqual(maximumSlip))
+      .and(edge.normal.greaterThanEqual(0))
+      .and(edge.normal.lessThanEqual(maximumNormal))
       .and(edge.pressure.abs().lessThanEqual(maximumPressure));
   const countDispatchAttribute = inputs.activeEdgeCount
     ? new IndirectStorageBufferAttribute(new Uint32Array([0, 1, 1]), 1)
@@ -228,10 +243,22 @@ export function createMembraneBoundary(inputs: MembraneBoundaryInputs) {
             const inverse = float(1 / slipScale)
               .div(float(atomicLoad(counters.element(p.add(countOffset)))))
               .toVar();
-            const term = multiplyFloatPair(
-              multiplyFloatPair(membraneEdgeProduct(edge, first, second), input.slip),
-              inverse,
-            ).toVar();
+            let resistance = multiplyFloatPair(
+              membraneEdgeProduct(edge, first, second),
+              input.slip,
+            );
+            if (maximumNormal > 0) {
+              const normalFirst = membraneNormalMode(edge, firstMode.rotation, firstMode.rate),
+                normalSecond = membraneNormalMode(edge, secondMode.rotation, secondMode.rate);
+              resistance = addFloatPair(
+                resistance,
+                multiplyFloatPair(
+                  membraneNormalProduct(edge, normalFirst, normalSecond),
+                  input.normal,
+                ),
+              );
+            }
+            const term = multiplyFloatPair(resistance, inverse).toVar();
             const add = (offset: Node, value: Node) => {
               const ok = addWideFloat(counters, offset, value, 60);
               If(ok.not(), () => {

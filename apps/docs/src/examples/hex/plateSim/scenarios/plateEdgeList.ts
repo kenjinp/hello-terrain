@@ -12,6 +12,7 @@ export async function checkPlateEdgeList(
   renderer: WebGPURenderer,
   level = 9,
   timed?: (run: () => void) => Promise<unknown>,
+  normalResistance = false,
 ) {
   const n = 2 ** level,
     width = 2 * n + 1,
@@ -74,6 +75,7 @@ export async function checkPlateEdgeList(
     inputFailed: boundary.failed,
     plateCount: 3,
     maximumSlip: 1,
+    maximumNormalResistance: normalResistance ? 4 : 0,
     maximumPressure: 2,
     edge: (index) => {
       const edge = edgeGeometry(boundary.encoded(index));
@@ -83,6 +85,7 @@ export async function checkPlateEdgeList(
         before: edge.before,
         after: edge.after,
         slip: float(1),
+        normalResistance: normalResistance ? float(4) : undefined,
         pressure: float(2),
       };
     },
@@ -209,6 +212,26 @@ export async function checkPlateEdgeList(
       for (let row = 0; row < 3; row++)
         for (let col = 0; col < 3; col++)
           wanted[p][row * 3 + col] += theta * normal[row] * normal[col];
+      if (normalResistance) {
+        const middle = unit(start.map((v, k) => v + end[k])),
+          tangent = cross(normal, middle);
+        // Independent velocity quadrature of omega×r projected onto the
+        // conormal. Four Gauss points resolve these short physical edges.
+        for (const [x, weight] of [
+          [-0.8611363115940526, 0.34785484513745385],
+          [-0.3399810435848563, 0.6521451548625461],
+          [0.3399810435848563, 0.6521451548625461],
+          [0.8611363115940526, 0.34785484513745385],
+        ]) {
+          const s = (x * theta) / 2,
+            r = middle.map((v, k) => v * Math.cos(s) + tangent[k] * Math.sin(s)),
+            velocity = cross(r, normal);
+          for (let row = 0; row < 3; row++)
+            for (let col = 0; col < 3; col++)
+              wanted[p][row * 3 + col] +=
+                ((4 * weight * theta) / 2) * velocity[row] * velocity[col];
+        }
+      }
     }
     const submit = (budget = 256) => {
       renderer.compute(boundary.passes as never);
