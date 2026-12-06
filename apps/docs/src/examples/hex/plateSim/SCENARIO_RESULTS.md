@@ -3049,3 +3049,79 @@ final scenario/performance gates remain open.
 - `hardware-gpu-reaction-clock-final-level-0.json`: `dc2d3ad7aa8c9d8daf8b9dc556927271c5d8f24b9ca1789d83e209e3a20967d0`
 - `hardware-gpu-reaction-schedule-final-level-0.json`: `6a6e1421c3c2fe5c90b5caa88d64c7e3b415a1311ca7c8eb39188257e718fbca`
 - `hardware-gpu-reaction-clock-preservation-level-5.json`: `28d00a5d35ff193ffa1c8ac6e04848ca0d220fd40a553587013ed57d2065bd77`
+
+
+## Shared transport vertex precision
+
+A free-plate force/cadence test exposed spurious divergence in uniform rock
+columns at higher spin. The rigid-rotation edge flux uses differences of a
+stream function at shared triangle vertices. Each incident cell summed the
+same three centers in its own order, producing different float32 vertices;
+the resulting edge differences no longer telescoped. `triangleVertex` gives
+the last summand a common identity using the largest cell index. The first two
+finite summands commute, so a full three-way sort is unnecessary. No rates,
+material thresholds, flux reconstruction or physical target checks change.
+There is no new buffer or pass, and movement retains its eight-binding limit.
+
+`checkTransportPrecision` exercises the live transport builder directly for
+0.5 Myr with three uniform material columns, without force or clock integration.
+The axial spin is (0,0,0.05) rad/Myr; the oblique spin is (0.03,-0.04,0.02).
+The physical CFL bound chooses 25/26 steps at level 8 and 49/52 at level 9.
+The unchanged maximum-column error gate is 2e-5 and inventory gate is 2e-6.
+
+| Level / spin | Before maximum relative column error | After | After inventory error |
+|---|---:|---:|---:|
+| 8 / axial | 8.172e-5 | 1.788e-6 | 2.224e-8 |
+| 8 / oblique | 1.421e-4 | 3.099e-6 | 2.060e-8 |
+| 9 / axial | 2.863e-4 | 3.115e-6 | 2.088e-8 |
+| 9 / oblique | 6.776e-4 | 4.172e-6 | 2.151e-8 |
+
+All four cases fail before and pass after. The optimized summation gives
+exactly the same measured results as the full-sort candidate. Existing 10-Myr
+movement invariants also pass: uniform columns at levels 8/9, mixed columns
+and converging continental plates at level 8 remain nonnegative and conserve
+all three inventories. The largest relative inventory error is 1.87e-7
+(level-9 sediment); uniform-column deviation is at most 2.89e-5 over 10 Myr.
+
+A fresh full level-8 suite before this isolated transport correction has
+73 pass / 32 fail / 4 not modelled. The full-sort correction has exactly the
+same check outcomes. Collision remains 10/1: height changes 6070→6110 m
+(still above 6000 m), peak 6410→6520 m, width 1147→1169 km, root 74 km;
+all previously passing collision checks remain passing. Erosion verdict is
+unchanged. The optimized summation's final full suite is also 73/32/4, with every
+section sample, metric and check bit-identical to the full-sort candidate.
+These runs freeze the prior CPU force consumer, isolating this correction from
+the separately experimental GPU force integration.
+
+Matched RTX4090/Chrome158 warm frozen-input movement timings at level 9,
+three trials of 64 dispatches: before 69.603/69.619/69.853 ms GPU; full sort
+76.958/77.111/72.917 ms; optimized 72.129/72.305/72.418 ms. Median dispatch
+cost rises 1.0878→1.1298 ms (+3.86%, 0.0420 ms). Optimized instrumented
+submission is 0.3–0.6 ms and completion 73.5–75 ms per 64 calls.
+This is an isolated cost, not an interactive frame-pacing result.
+
+Reproduce `runTransportPrecisionCheck(level,label)` using frozen bundles
+`gpu-before-transport-precision`, `gpu-after-transport-precision` and
+`gpu-canonical-vertex-max`. Full suites use `runScenarios(8,[],label)` on
+`gpu-plate-reactions-final`, `gpu-canonical-vertex-isolated` and
+`gpu-canonical-vertex-max`. Existing invariants use `runConservation`, and
+cost uses `runLiveContactsCheck(9,label)`. Docs typecheck and focused lint pass.
+Raw evidence remains in the task data directory:
+
+- `hardware-before-gpu-plate-reactions-full-level-8.json`: `ad4c2944fd43e754484a328c4f75e3ee4b7ae7a136c163568b566a125bf984e3`
+- `hardware-canonical-vertex-isolated-full-level-8.json`: `add48dca7ce7c5bb0cea0d4e8e35b4c882bd3faed14194cb59d238103e0c6a58`
+- `hardware-before-transport-precision-level-8.json`: `25f30ddd8d03a410bd5282577180d2040995c92d89da4b9ae7a78a40af81730f`
+- `hardware-before-transport-precision-level-9.json`: `19be9a933777e2b09f4bd0895fabc291139bb30073a258f9d7aa820d42aebf23`
+- `hardware-after-transport-precision-level-8.json`: `331edc32186a02789f0e218629a1e73ed9c34aaf30da05b628a6ef2cd14171c4`
+- `hardware-after-transport-precision-level-9.json`: `2ce55b56f66912ff3fd46fcd516f72b9ceedacfb16fdeb72850a042c0b1c0914`
+- `hardware-canonical-vertex-max-precision-level-8.json`: `4750680750ec09697221396946580940172a81a1be3964d8ff6f94bb7c25ce3c`
+- `hardware-canonical-vertex-max-precision-level-9.json`: `1a2e21d1da08f6e56b2645503dbef75aa326f348f91aeed2237dd047340d3f71`
+- `hardware-before-canonical-vertex-cost-level-9.json`: `caf811f811f7db27fdc2a8f1d56c9175b30b3002a1e194a8bbf1e69dea4f1c0b`
+- `hardware-after-canonical-vertex-cost-level-9.json`: `abce14e680002996fcccb4861a500c1daedb6d6133c93f2f93ef85fc94b71c6b`
+- `hardware-canonical-vertex-max-cost-level-9.json`: `a4498de718ff44e01f32921e255cfb1db34ecf29edeb0078fe94a2d772f5d526`
+- `hardware-canonical-vertex-uniform-level-8.json`: `2725b8d665fd7f44a4cf8912e5774b686b34b2c6ddd10d7a915f8bcad8ebca41`
+- `hardware-canonical-vertex-uniform-level-9.json`: `49c468d9f287aec0e05d89e1698ad5c72c4c1830ce0ba68fae1c5f29f610e082`
+- `hardware-canonical-vertex-mixed-level-8.json`: `880d9fb470a80380557f89bdc55765cfca990aa1588333db82f0abd7564debfd`
+- `hardware-canonical-vertex-converging-level-8.json`: `c6f310b8586be5ef4c7aed3743cac4594d638fb00c84d0e3d9ef67cd75444667`
+
+- `hardware-canonical-vertex-max-full-level-8.json`: `6cb05a8786a57d47bc99b9e657f0430a9ca8825d25a2d7b1dd218206af8fb0e7`

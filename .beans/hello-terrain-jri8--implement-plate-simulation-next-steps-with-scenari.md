@@ -5,8 +5,10 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T11:03:38Z
+updated_at: 2026-12-06T11:26:31Z
 ---
+
+
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
 
@@ -180,3 +182,6 @@ GPU torque equilibrium builder passes seven hardware fixtures against independen
 Live GPU collision-contact observer passes five isolated64-bit/tensor/composed-solver fixtures and actual L8/9 motion/reset/provenance checks. All collision/erosion samples,metrics,checks remain bit-identical. Added90256B,no movement binding; medianL9movement1.0871→1.0875ms within timing spread. Typecheck/lintpass. Contact-derived GPU forcepublication/cadence,mantle/fracture,featurepreservation and finalinteractivegatesremainopen.
 
 GPU force transaction and optional clock barrier pass7publication/closed-form fixtures,24scheduler cases,2actual reaction-clock compositions and5publicclock/reset preservationcases. Maxload/spinerror2.97e-7;incomplete/failingmotionuntouched,backlogretained,onepublicationpersequence.48-slotstate6980B,512fixedwarmbatches12.615msGPU;typecheck/lintpass. Notliveyet; forcecadence/stabilityadapter,mantle/fracture,fullfeature/performancegatesremainopen. Freshpre-forcefullL8suite running.
+
+
+Shared triangle vertex precision correction eliminates spurious rigid-rotation divergence. Four direct L8/9 axial/oblique transport cases fail before and pass after; worst relative column error6.78e-4→4.18e-6 with unchanged2e-5gate. Existing uniform/mixed/converging inventory checks pass. Isolated fullL8 preserves73/32/4, all passing collision checks; optimized exact summation final full run73/32/4, allverdictsbit-identicaltofullsort. L9 median frozen move1.0878→1.1298ms, no buffers/passes. Typecheck/lintpass. GPU force integration still experimental; physical Couette contact candidate passes collision11/0L8, full/resolution pending; mantle/fracture/final pacing and existing feature gaps remain.
