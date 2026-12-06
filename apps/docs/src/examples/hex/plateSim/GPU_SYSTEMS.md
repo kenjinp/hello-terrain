@@ -278,6 +278,18 @@ compression/shear and uniform-force cancellation pass. Independent L8/9
 quadrature relative error is 1.92e-7 / 8.06e-8; warm GPU cost is 0.2104 /
 0.6455 ms per reduction. These costs exclude a live force-density adapter.
 
+`plateBoundaryStress` preserves point-force vectors and symmetric first moments
+that a torque-only census discards. Balanced collinear pulls have zero net torque
+but finite tensile stress. Its 3460 B range can share the existing movement
+counter binding; no live adapter is connected yet. Nine signed wide moments use
+1e8 N units. Splitting a rounded float magnitude into two words avoids int32
+conversion overflow; a declared contribution bound prevents signed-int64 overflow.
+The consumer centers moments and divides by physical area, returning N/m.
+Five fixtures pass, including large signed terms, force dipoles, radius/area
+scaling, translated/rotated coordinates, exact reset, rejected publication and
+untouched surrounding counters. Error is 1.09e-7 relative. A synthetic 257-point
+reset/accumulate/publish costs 0.0497 ms GPU; this is not a live boundary cost.
+
 `membraneRheology` is an isothermal incompressible Newtonian branch in series
 with a regularized Drucker–Prager plastic branch. The explicit convention is
 `plastic strain-rate invariant = max(tauII-Y,0)/(2 eta_p)`. Rate-dependent
@@ -287,7 +299,7 @@ this reduced builder omits their elastic and thermal/power-law branches.
 Yield strength interpolates between strong/weak Drucker–Prager values over
 accumulated plastic strain. This differs from linearly interpolating friction
 angle itself. Friction/cohesion weakening is a constitutive approximation used
-in, for example, [Heron et al. (2021)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8329282/).
+in, for example, [the 2021 study of rheological inheritance](https://pmc.ncbi.nlm.nih.gov/articles/PMC8329282/).
 No parameter has yet been selected for a live fracture model.
 
 For held stress/pressure, the plastic ODE is piecewise constant/exponential and

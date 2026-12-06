@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T12:55:05Z
+updated_at: 2026-12-06T13:04:30Z
 ---
+
 
 
 
@@ -197,3 +198,6 @@ Live GPU mantle integration candidate passes15compositionchecks atL8/9: independ
 
 
 Isolated physical stress/rheology builders: plate-average traction moment and tangent principal stress pass analytic strips, covariance, reset/failure and sphericalL8/9;4996B,0.2104/0.6455msGPU. RegularizedDrucker-Prager strain lawpasses240independentRK4/scaling/subdivision/dissipationcases. Fixedsmall-incrementworkloss withdirectincrements+compensatedhistory;workerror52.48%→2.59e-6 withunchangedgates. Typecheck/lintpass,evidencehashescommitted. Notlive:completeforceassembly,thermal/mechanicalparameters,spatialfracture/deformation/ownershipsplit stillpending;planetmarginregression andallfinalgatesremainopen.
+
+
+Isolatedpoint-forcemomentobserverpasses5wide-atomic/dipole/scaling/reset/failure/sharedrangefixtures;balancedpullssurvivenettorquecancellation.3460B,1.09e-7relativeerror,0.0497msGPUper257pointsyntheticcycle. Typecheck/lintpass;notliveyet. Beforefractureloadintegration,testingconsistentnormalpressuretractionacrossallplateedgesandreferencegauge;currentcontinental-only/clampedpressureomitsloadsneededbycompletevirialstress. Collision/fullpreservationremainsmandatory.
