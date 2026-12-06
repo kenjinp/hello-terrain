@@ -13,7 +13,9 @@ export async function checkMembranePressure(
 ) {
   if (!Number.isInteger(plateCapacity) || plateCapacity < 3 || plateCapacity > 48)
     throw new Error("Membrane pressure fixture needs 3..48 plate slots");
-  const count = 8193,
+  // One edge beyond the 65,536-edge dispatch preserves genuine partial-work
+  // coverage, including a partial final workgroup.
+  const count = 65537,
     plates = plateCapacity,
     data = new Float32Array(count * 12),
     attribute = new StorageBufferAttribute(data, 4),

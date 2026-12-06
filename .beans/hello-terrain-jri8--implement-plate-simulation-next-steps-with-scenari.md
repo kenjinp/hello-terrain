@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T20:16:42Z
+updated_at: 2026-12-06T20:29:52Z
 ---
+
 
 
 
@@ -289,3 +290,6 @@ Closed GPU continental pressure/equilibrium/material feedback passes four groups
 
 
 Consistent four-layer isostatic column now computes elevation and horizontal pressure from identical supplied density moments/common reference.161 GPU checks pass against direct density integration/bisection, maxscalederror6.16e-8, weakpressure2.99e-8, depthgauge1.46e-11. Coupled continental feedback uses it and all six groups pass L5/L8/L9, including invalidpressure no-publication/reset recovery. No live density/geotherm/mixture choice or new livepass/storage; wholeL9solve+move201–203ms stillnotrenderedpacing. Typecheck/lintpass, exactartifactsrecorded. Physicalthermalstate/rupture/featureandfinalperformancegatesremainopen.
+
+
+Pressure assembly now shares face geometry/source across all8 modes and batches65,536faces. Paired forward/reverse L9 medians71.185→10.882ms GPU pressure and189.289→75.046ms warm closed-feedback, with exact unchangedcasevalues; largest feedbackgroup3.468→3.486ms. No newbuffer/binding; workgroup scratch384→3072B. All171+171edge/eightcontact/15pressure(3and48slots)/19lifecycle/fiveL9force/fourL7–9pressure/sixL5,8,9feedbackchecks pass. Partialfixture expanded8193→65537 toretain its unchanged multi-batch assertion. Typecheck/lintpass and66-artifactmanifestrecorded. This isisolatedcomputeimprovement,notfinalrenderedpacing; livephysicsintegrationandfeaturegatesstillopen.

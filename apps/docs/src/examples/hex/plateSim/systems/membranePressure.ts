@@ -1,6 +1,7 @@
 import {
   Fn,
   If,
+  Loop,
   atomicAdd,
   atomicLoad,
   atomicMax,
@@ -22,7 +23,7 @@ import {
   workgroupId,
 } from "three/tsl";
 import { IndirectStorageBufferAttribute, StorageBufferAttribute, type Node } from "three/webgpu";
-import { membraneEdgeGeometry, membraneEdgeMode } from "../behaviours/membraneEdge";
+import { membraneEdgePressureGeometry, membraneEdgePressureMode } from "../behaviours/membraneEdge";
 import { sphericalMembraneBasis } from "../behaviours/sphericalMembrane";
 import { addFloatPair, multiplyFloatPair, multiplyFloatPairs } from "../behaviours/pairedFloat";
 import { addWideFloat, wideIntegerToFloatPair } from "../behaviours/wideFloat";
@@ -98,7 +99,10 @@ export function createMembranePressure(inputs: MembranePressureInputs) {
   const countDispatch = countDispatchAttribute
     ? storage(countDispatchAttribute, "uint", 3)
     : undefined;
-  const edgesPerBatch = Math.min(edgeCount, 8192),
+  // One workgroup shares each face's geometry/source across all eight modes.
+  // 65,536 faces bounds a submission while amortizing controller overhead;
+  // hardware L9 comparisons and exact load preservation are recorded in docs.
+  const edgesPerBatch = Math.min(edgeCount, 65536),
     batches = Math.ceil(edgeCount / edgesPerBatch);
   const edgeAt = (index: Node) => {
     const e = inputs.edge(index);
@@ -204,28 +208,21 @@ export function createMembranePressure(inputs: MembranePressureInputs) {
   ).dispatchSize = countDispatchAttribute ?? [Math.ceil(edgeCount / 64), 1, 1];
   const sample = Fn(() => {
     const lane = uint(localId.x),
-      mode = uint(workgroupId.y),
       slot = atomicLoad(counters.element(cursorOffset))
         .add(uint(workgroupId.x).mul(64))
         .add(lane)
         .toVar();
-    const shared = workgroupArray("uint", plateCount * 2);
+    // Separate Q60 counters per plate AND mode; shared geometry does not mix
+    // mode sums. At 48 slots this uses 3,072 B of workgroup storage, no buffer.
+    const shared = workgroupArray("uint", plateCount * 16);
     (shared as typeof shared & { isAtomic: boolean }).isAtomic = true;
-    for (let k = 0; k < Math.ceil((plateCount * 2) / 64); k++) {
+    for (let k = 0; k < Math.ceil((plateCount * 16) / 64); k++) {
       const index = lane.add(k * 64);
-      If(index.lessThan(plateCount * 2), () => {
+      If(index.lessThan(plateCount * 16), () => {
         atomicStore(shared.element(index), uint(0));
       });
     }
     workgroupBarrier();
-    const rows: [Node, Node, Node] = [vec3(0).toVar(), vec3(0).toVar(), vec3(0).toVar()];
-    for (let k = 0; k < 5; k++) {
-      const basis = sphericalMembraneBasis(k);
-      for (let r = 0; r < 3; r++)
-        rows[r].addAssign(
-          select(mode.equal(k + 3), vec3(...(basis[r] as [number, number, number])), vec3(0)),
-        );
-    }
     If(
       atomicLoad(counters.element(phaseOffset))
         .equal(1)
@@ -234,8 +231,6 @@ export function createMembranePressure(inputs: MembranePressureInputs) {
       () => {
         const e = edgeAt(slot);
         If(e.first.lessThan(plateCount).and(valid(e)), () => {
-          const a = e.first.mul(2),
-            b = e.second.mul(2);
           const inverse = float(1 / scale)
             .div(float(atomicLoad(counters.element(countOffset))))
             .toVar();
@@ -260,47 +255,67 @@ export function createMembranePressure(inputs: MembranePressureInputs) {
             add(offset, value.x.mul(sign));
             add(offset, value.y.mul(sign));
           };
-          If(mode.lessThan(3), () => {
-            for (const [vertex, sign] of [
-              [e.before, 1],
-              [e.after, -1],
-            ] as [Node, number][]) {
-              const component = vertex.element(mode).mul(sign).toVar();
-              addPair(a, multiplyFloatPair(first, component), -1);
-              addPair(b, multiplyFloatPair(second, component));
-              If(e.first.notEqual(e.second), () => {
-                const pressure = multiplyFloatPair(external, component).toVar();
-                addPair(a, pressure);
-                addPair(b, pressure, -1);
-              });
+          const edge = membraneEdgePressureGeometry(e.before, e.after);
+          Loop(8, ({ i }) => {
+            const mode = uint(i),
+              a = e.first.mul(16).add(mode.mul(2)),
+              b = e.second.mul(16).add(mode.mul(2));
+            const rows: [Node, Node, Node] = [vec3(0).toVar(), vec3(0).toVar(), vec3(0).toVar()];
+            for (let k = 0; k < 5; k++) {
+              const basis = sphericalMembraneBasis(k);
+              for (let r = 0; r < 3; r++)
+                rows[r].addAssign(
+                  select(
+                    mode.equal(k + 3),
+                    vec3(...(basis[r] as [number, number, number])),
+                    vec3(0),
+                  ),
+                );
             }
-          }).Else(() => {
-            const edge = membraneEdgeGeometry(e.before, e.after),
-              flux = membraneEdgeMode(edge, vec3(0), rows).pressure;
-            // Unlike rigid rotations, these modes do not use telescoping
-            // vertex potentials. Subtract the pressures as exact float pairs
-            // before quantizing. Separately quantizing large reference terms
-            // loses small differences across millions of short faces.
-            const firstDifference = addFloatPair(
-                vec2(e.external, 0),
-                vec2(e.internalFirst.negate(), 0),
-              ).toVar(),
-              secondDifference = addFloatPair(
-                vec2(e.internalSecond, 0),
-                vec2(e.external.negate(), 0),
-              ).toVar();
-            addPair(a, multiplyFloatPairs(flux, multiplyFloatPair(firstDifference, inverse)));
-            addPair(b, multiplyFloatPairs(flux, multiplyFloatPair(secondDifference, inverse)));
+            If(mode.lessThan(3), () => {
+              for (const [vertex, sign] of [
+                [e.before, 1],
+                [e.after, -1],
+              ] as [Node, number][]) {
+                const component = vertex.element(mode).mul(sign).toVar();
+                addPair(a, multiplyFloatPair(first, component), -1);
+                addPair(b, multiplyFloatPair(second, component));
+                If(e.first.notEqual(e.second), () => {
+                  const pressure = multiplyFloatPair(external, component).toVar();
+                  addPair(a, pressure);
+                  addPair(b, pressure, -1);
+                });
+              }
+            }).Else(() => {
+              const flux = membraneEdgePressureMode(edge, vec3(0), rows);
+              // Unlike rigid rotations, these modes do not use telescoping
+              // vertex potentials. Subtract the pressures as exact float pairs
+              // before quantizing. Separately quantizing large reference terms
+              // loses small differences across millions of short faces.
+              const firstDifference = addFloatPair(
+                  vec2(e.external, 0),
+                  vec2(e.internalFirst.negate(), 0),
+                ).toVar(),
+                secondDifference = addFloatPair(
+                  vec2(e.internalSecond, 0),
+                  vec2(e.external.negate(), 0),
+                ).toVar();
+              addPair(a, multiplyFloatPairs(flux, multiplyFloatPair(firstDifference, inverse)));
+              addPair(b, multiplyFloatPairs(flux, multiplyFloatPair(secondDifference, inverse)));
+            });
           });
         });
       },
     );
     workgroupBarrier();
     If(lane.lessThan(plateCount), () => {
-      const low = atomicLoad(shared.element(lane.mul(2))).toVar(),
-        high = atomicLoad(shared.element(lane.mul(2).add(1))).toVar();
-      If(low.notEqual(0).or(high.notEqual(0)), () => {
-        addWideInteger(counters, lane.mul(16).add(mode.mul(2)), low, high);
+      Loop(8, ({ i }) => {
+        const offset = lane.mul(16).add(uint(i).mul(2)),
+          low = atomicLoad(shared.element(offset)).toVar(),
+          high = atomicLoad(shared.element(offset.add(1))).toVar();
+        If(low.notEqual(0).or(high.notEqual(0)), () => {
+          addWideInteger(counters, offset, low, high);
+        });
       });
     });
   })()
@@ -308,7 +323,7 @@ export function createMembranePressure(inputs: MembranePressureInputs) {
     .setName("plateSimMembranePressureSample");
   (sample as typeof sample & { dispatchSize: number[] }).dispatchSize = [
     Math.ceil(edgesPerBatch / 64),
-    8,
+    1,
     1,
   ];
   const advance = Fn(() => {

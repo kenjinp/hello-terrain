@@ -823,8 +823,9 @@ canonicalized. Both float components survive multiplication and accumulation.
 This numerical reference does not select a thermal or lithostatic model.
 
 Two initialization passes reset state and count/validate faces. The count pass
-also reduces the pressure reference. Fixed batches process at most 8,192 edges;
-64-lane workgroups accumulate each mode locally before exact global addition.
+also reduces the pressure reference. Fixed batches now process at most 65,536
+edges. Each 64-lane workgroup shares face geometry/source across all eight
+modes, with separate Q60 counters for every plate/mode before exact global addition.
 GPU cursor/phase state controls completion. Reset, incomplete work, invalid
 inputs and upstream failures preserve previous output; an empty valid source
 publishes zero. All sources must remain immutable until completion. Diagnostic
@@ -840,8 +841,8 @@ optimization are retained in `SCENARIO_RESULTS.md`.
 
 The pressure operator uses 6,180 B at 48 slots with a GPU-sized source (6,168 B
 with a fixed source). Actual-grid composition uses at most four bindings;
-its edge list is separate, up to 12,582,924 B at L9. Final full-L9 pressure
-assembly measures 98.101 / 71.430 / 71.005 ms GPU across 384 bounded batches;
+its edge list is separate, up to 12,582,924 B at L9. The original 8,192-edge
+implementation measured 98.101 / 71.430 / 71.005 ms GPU across 384 bounded batches;
 the first sample is slower across list, count and sample stages. The largest
 sample batch is 0.658432 ms, and setup/count peaks at 2.501632 ms. This is
 compute cost, not rendered frame pacing, and no live buffer or pass is added.
@@ -1223,3 +1224,45 @@ explicitly distinguish reference densities, thermal effects and mantle depletion
 when relating continental and ridge elevations. This helper encodes no such
 calibration. The existing live GDH1/continental endmember and volcanic-support
 approximations remain unchanged pending consistent state and transport.
+
+
+## Pressure assembly scheduling and shared geometry
+
+The pressure builder now evaluates all eight modes for a face in one workgroup,
+sharing geometry, owner IDs, source pressures and normalization. Mode sums stay
+separate. Exact Q60 addition preserves the original output despite regrouping.
+`membraneEdgePressureGeometry` and `membraneEdgePressureMode` emit only the
+geometry and arithmetic required by pressure; contact resistance still uses
+its complete edge moments, with shared flux arithmetic. No physical law,
+pressure reference, normalization or solver tolerance changes.
+
+The selected batch is 65,536 faces, versus the original 8,192. At L9 this reduces
+pressure batches from 384 to 48 and the closed feedback fixture's fixed solve
+budget from 512 to 176. Per-workgroup scratch grows from 384 to 3,072 B at 48
+slots, with no new storage buffer or binding. Operator storage remains 6,180 B.
+The actual three-owner grid's pressure shader shrinks 99,407 to 96,035 characters.
+
+Two adjacent forward/reverse comparison pairs on hardware WebGPU give median
+whole L9 pressure assembly 71.185 -> 10.882 ms GPU, with CPU submission
+3.50 -> .65 ms. Warm pressure/equilibrium/material intervals fall 189.289 ->
+75.046 ms GPU and 24.0 -> 10.25 ms CPU. Largest grouped pressure work is
+2.527 -> 1.642 ms; largest grouped warm feedback work is 3.468 -> 3.486 ms.
+These are compute transactions, not rendered frames. Shared GPU variation is
+visible in other trials, which are retained. Batching alone gave a smaller gain;
+removing unused edge calculations alone did not demonstrate a GPU speedup.
+
+All pressure and coupled-feedback case values in the direct paired comparisons
+are identical. Independent checks retain 171 tangent and 171 normal edge cases,
+eight mixed-contact groups, 15 pressure groups at 3/48 allocated slots, four
+whole-sphere groups at L7/L8/L9, 19 force lifecycle groups, five fully occupied
+L9 force groups and six feedback groups at L5/L8/L9. The partial-pressure fixture
+now has 65,537 faces so its first batch remains genuinely incomplete; the prior
+8,193-face fixture correctly completed in one new batch and failed that fixture
+assumption. Its unchanged 14 other checks and the failure are preserved. The
+expanded fixture retains every original assertion and tolerance. Typecheck/lint
+pass; a missing workgroupId import during cleanup was caught and restored.
+
+The fully occupied 48-slot L9 force fixture measures 95.63–95.74 ms GPU with
+176 submitted batches; its previous case values are identical. This measurement
+is not directly paired with its older timing. Final interactive scheduling,
+thermal state, localization/rupture and physical feature targets remain open.
