@@ -1892,3 +1892,42 @@ SHA256 under the task proof directory:
 - `hardware-gpu-tree-benchmark-level-7.json`: `1a132ea2b32147a409f5b47ca837c0b3e198f3badb4a7ea475d972ec726545b7`.
 - `hardware-gpu-tree-benchmark-level-8.json`: `662e41b8424ad2ef0792069ee747b445072c67bc053cfc45f457971ea5bae41c`.
 - `hardware-gpu-tree-benchmark-level-9.json`: `492c34bb170e865897aca705a0b69e82f981c8e39f255c0f3b16a255991d7040`.
+
+
+## GPU rigid plate rotation and transport exclusions (December 6)
+
+`systems/plateRotation.ts` applies `behaviours/rigidRotation.ts`, the quaternion
+exponential of world angular velocity in rad/Myr. It writes only the pose;
+activity, angular velocity and interval are inputs. World-space rotation
+left-multiplies the current material-to-world pose. This remains isolated until
+the shared GPU plate records and scheduler replace CPU uploads/reorganisation.
+
+The first hardware fixture found direct GPU sine unsuitable for tiny increments:
+quarter-turn quaternion error reached2.81543e-5 after256steps, and a1e-8rad/Myr
+spin disappeared. The [WGSL accuracy rules](https://www.w3.org/TR/2025/CRD-WGSL-20250322/#accuracy-of-builtin-functions)
+allow absolute trigonometric error. For |half-angle|<=1/8, the implementation now
+uses sinc/cos Taylor expansions with the first omitted term below1.5e-12; larger
+angles use trig functions. This is numerical evaluation of the same exponential,
+not a physical rate cutoff or feature calibration.
+
+Five fixtures at1/2/16/256steps all pass: stationary pose, quarter turn,
+noncommuting initial pose, inactive plate, and tiny finite spin. The original
+5e-6 quaternion error limit stays; the tiny-spin case now also requires5e-14.
+Worst quaternion error3.58e-7, norm error below1.1e-7; spins/activity are unchanged.
+One storage binding. Docs typecheck and focused three-file lint pass. Reproduce
+with `checkPlateRotation(renderer)`, or the task bundle`gpu-plate-rotation-sinc`
+method`runPlateRotationCheck("hardware-gpu-plate-rotation-sinc")`.
+Raw`hardware-gpu-plate-rotation-sinc-level-0.json` SHA256:`270d838e6efa439df42a2d51586694bbbf9507b4b3ab42e0703e4730385634a1`.
+The failed direct-sine result is retained as`hardware-gpu-plate-rotation-level-0.json`.
+
+Two task-only transport probes are explicitly rejected, not connected to live
+physics. `implicit-transport-probe.py/json` solves a convex potential formulation
+with a nonnegative-sediment constraint. It incorrectly lowers the effective
+potential of a bare sill: a3-cell basin with bed[0,4,1]km and2km bulk sediment at
+the last cell sends1.923km past the4km sill. That does not implement the required
+bed-limited capacity law. A fixed physical bed plus zero/capacity/exhausted active
+states corrects the five analytic cases, but`transport-policy-probe.py/json`
+finds policy cycles in random branching fixtures0,4,34(seed1827). No unconverged
+iteration or conservation-only result is accepted as transport correctness.
+The grounded tree solver remains valid for its stated linear equation; these
+failures concern the nonlinear physical transport closure and active-set method.

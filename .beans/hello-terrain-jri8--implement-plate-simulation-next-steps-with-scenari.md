@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T06:20:59Z
+updated_at: 2026-12-06T06:31:16Z
 ---
+
 
 
 
@@ -148,3 +149,6 @@ Isolated GPU material model now passes6conversion+6Airyloading fixtures on hardw
 
 
 GPU grounded-tree linear solver added for implicittransport: ninehardwarefixtures andreal sphericalL7/8/9pass; L9contracts16rounds,error1.43e-6km,scaledresidual1.73e-7. Warm19.866msGPU/30mscompletion,201,720,028Bscratchbefore reuse. Incomplete/singularsolvesgatedonGPU;<=8bindings,typechecklintpass. This isnotyetphysicaltransport orliveintegration; nonlinearpositivity/conservation/markers/marinebehavior remainopen.
+
+
+GPU rigidrotation component passes20hardware checks; directsinlosttinyspin anddrifted2.82e-5 over256steps, sincseriesfixreduces3.58e-7 withunchangedthreshold/tightertinyspincheck. Typecheck/three-filelintpass. NotliveuntilGPUplateownership. Transportpotentialprototype rejected forpassingasedimentloadthroughahighbaresill; fixed-bedpolicycorrectsanalyticcasesbutcyclesinrandombranches, explicitlyunselected.
