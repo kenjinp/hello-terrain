@@ -5448,3 +5448,107 @@ All45 raw/frozen artifacts are enumerated in task-data `local-balance-artifacts.
 | `hardware-local-balance-complete-level-9.json` | `1896fa1c7297705306d1b06eba571947a437de2dcab0bc69f91dc46993309b81` |
 | `hardware-multilevel-represented-level-9.json` | `4d8cf9da01d54adb3eff4ee213a129576ccf9607090c8d7bb775055eedcfe193` |
 | `harness-gpu-local-balance-complete.js.map` | `2254ca93d779e95426fb751b7a682ac8b2874cac272a74f68a4fbe9997c9f1c7` |
+
+
+## Sparse local stiffness cache and bounded assembly (experimental)
+
+`triangleMembraneFrame` and `triangleMembraneStrain` now supply exactly the same
+rounded geometry and paired B operation to the existing element and a new
+`triangleMembraneStiffness` builder. The original128 single-word/138 paired
+case values and all preceding L9 uncached equilibrium case values remain
+identical after extraction. For strain coordinates(ux,vy,shear), the cached
+block is B_i^T W B_j with W=2 etaH A times [[2,1,0],[1,2,0],[0,0,2]].
+No constitutive equation, coefficient or physical target changes.
+
+`plateMembraneMatrix` stores three paired entries of each symmetric nodal block
+and four paired entries for each undirected edge. Reverse action uses the same
+block transposed. The fixed-side node map makes summation independent of atomic
+edge-list order. Its L9 matrix binding is125,878,296B, below the guaranteed
+128MiB storage-binding size; all topology/maps/coefficient state use188,891,240B.
+`plateMembraneMatrixOperator` uses16,810,008B and excludes inactive folded slots.
+The source fields and cached coefficients must remain frozen through each solve.
+
+All12 cache groups pass L3/L8/L9: independent original-element action/power,
+rigid and basal behavior, reciprocity, unassembled/partial exclusion, invalid
+coefficients/active inputs, ignored inactive inputs, zero rebuild and exact
+recovery after atomically reordered topology. L9 degree-two action error1.668e-10,
+oscillatory2.138e-11, rigid absolute error4.191e-14 per input norm, basal relative
+error3.703e-9; work discrepancy<=4.032e-11 and reciprocity3.894e-14. Limits remain
+1e-6 for nonzero force,1e-10 absolute rigid difference,1e-9 work and1e-10 reciprocity.
+
+The initial cache run was rejected by WebGPU for mixing atomic writes and a
+readonly alias of the same control buffer. Internal reads now use atomicLoad.
+The next run correctly refused an invalid topology map: TSL had initialized a
+reused slot expression inside one conditional branch, so other directions read
+its default zero. Explicit variables before the direction branches fix it;
+saved generated shaders document the cause. Neither failed run is discarded.
+
+Assembly is independently budgetable on GPU. Geometry setup is reusable; `begin`
+resets only coefficient assembly, and each `batch` processes at most16,384 nodes
+and edges. A GPU cursor exposes complete only after all192 L9 batches. The
+standalone fixture uses128 entries at L3 to exercise partial assembly there.
+Both malformed coefficients and unfinished work prevent cached action. The
+full-list `passes` convenience remains available for offline experiments.
+
+Optional `cacheMatrix` in `plateMembraneBalance` uses cached actions only for CG.
+Final verification always recomputes b-Ax with the original element operator.
+Initialization submits geometry setup if needed and starts coefficient assembly;
+it does not submit all assembly batches. New GPU phase5 performs one batch per
+tick, then starts CG in that same tick when assembly completes. Phases1/2/3/4
+retain solve/verify/complete/failure meanings. All decisions stay on GPU. The
+sixth control word counts preparation batches for observation; it never drives
+host scheduling. Coefficients in invalid-source fixtures are now set before
+initialization, consistent with the frozen-source contract. Invalid or nonpositive
+preconditioned norms fail at initialization with reason3; no rejection assertion
+or physical tolerance is relaxed.
+
+All11 cached equilibrium/lifecycle groups pass L3/L8/L9; all11 matrix-free groups
+still pass. L9 requires192 preparation batches,91 manufactured-field or88
+pressure iterations, then original-operator verification (the final preparation
+tick also performs the first CG iteration). Manufactured field error1.264e-12,
+pressure continuum error6.9741405e-6, heterogeneous field error4.880e-12. The
+largest fresh original-equation residual is4.852e-10 versus the1e-6 limit.
+The cache changes neither iteration count nor the independently observed
+second-order pressure convergence. Total optional L9 solver state is362,847,088B,
+plus the separately owned fine mesh/source fields, and58 passes per tick.
+
+On the same hardware RTX4090/Chrome158 path, paired forward/reverse L9 trials
+before phased assembly measured active matrix-free pressure solves386.154/
+390.924ms versus cached211.470/229.427ms, excluding cache construction. Corresponding
+manufactured solves585.558/576.070ms versus415.431/254.271ms show more contention.
+The final phased transaction includes construction and verification in its
+active ticks:428.461/279.581ms for manufactured/pressure, plus22.905/23.597ms
+submitted after completion in a384-tick budget. Host submission24.0/22.7ms is for
+the complete diagnostic budget, not a frame. Largest active tick3.805ms; preceding
+trial3.988ms. This is still an isolated throughput experiment, not rendered pacing.
+
+Standalone final L9 topology setup.583ms GPU; first whole assembly127.342ms;
+warm separately submitted assembly37.810ms over192 batches, largest.361ms.
+Other warmed trials31.143ms, largest.759ms, demonstrate contention variation.
+Sixteen final cached actions cost7.686/7.641/7.644ms; preceding trials3.832/
+3.843/3.832ms. First CPU assembly submission and asynchronous shader compilation
+are still material cold-start costs. Batching provides a scheduling mechanism;
+it does not establish final live frame cost or permit readback-selected budgets.
+
+No live material/ownership/thermal/rupture system or feature target is changed.
+The strict1e-8 full-field subtraction witness is still a failure, and the local
+flat-element volume flux still needs a compatible material adapter preserving
+existing analytic rigid-motion flux. Full-suite status remains73 passing/32
+failing/4 deferred at the latest full run. Feature matching, physical localization
+and rupture, live integration, and actual L9 cold/warm/river/rift pacing remain
+open. Typecheck and focused lint pass.
+
+Reproduce `runPlateMembraneMatrixCheck(level,label)` using
+`gpu-local-matrix-complete`, and `runPlateMembraneBalanceCheck(level,label,384,true,true)`
+using `gpu-local-cache-final` (L8 also recorded in `gpu-local-cache-progress`).
+Use `(3,label,512,true,false)` for the preserved matrix-free path. The final
+source map contains207 plateSim sources matching this checkpoint. All42
+raw/frozen artifacts, including rejected runs, are in task-data
+`local-matrix-artifacts.json` (SHA-256 `5a83bc3083de80ec7a8c9c36282e753c7ed6802fbbcecaee8b15dfe0fa6a239f`).
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-local-matrix-complete-level-9.json` | `27b6d1ef30e767dc62649fa234919bc9a3568d6b5964e0fb54238497f5e61ba4` |
+| `hardware-local-cache-final-level-9.json` | `1a4c3e765f0755c64c03a16014ff609ea0eecdc213eb0e616afacea023dc01ad` |
+| `hardware-triangle-strain-paired-preserved-level-0.json` | `83b8a27ae6ae2da7ba5b12a21c35e06f7d1c0018307211035296f40a3823c323` |
+| `harness-gpu-local-cache-final.js.map` | `91c7451e39fa5ad08f0f960c7696c4b34fef1773c93493f784ee21b0ea814958` |
