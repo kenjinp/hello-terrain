@@ -1144,8 +1144,11 @@ The independent small-amplitude continuum rate is
 `lambda=6*C0*(dPi/dC)*pressureScale/(1+11*mu)`, where
 `dPi/dC=g*(rho_m-rho_c)*rho_c/rho_m*C0` with km/TN conversion,
 `pressureScale=10^12*secondsPerMyr/(basalDrag*R²)` and
-`mu=eta_l*H/(basalDrag*R²)`. Here eta_l=10^23 Pa s, H=100 km,
-basalDrag=10^20 Pa s / 200 km, giving lambda=.0096767863 / Myr.
+`mu=2*eta_l*H/(basalDrag*R²)`. Here eta_l=10^23 Pa s, H=100 km,
+basalDrag=10^20 Pa s / 200 km, giving lambda=.00524703418 / Myr.
+The initial fixture omitted the factor2 and therefore simulated eta_l=5e22
+Pa s despite its1e23 label; its historical measurements below are retained.
+The correction and current measurements are recorded at the end of this document.
 For the degree-two mode, surface divergence is -3 r.E.r and pressure equilibrium
 sets its rate coefficient to -2 times the pressure coefficient/(1+11*mu).
 The finite-volume material equation then supplies the factor 6*C0.
@@ -1341,3 +1344,28 @@ Live deformation, consistent pressure/material coupling, thermal state,
 yielding/rupture, the32 physical mismatches and final interactive evidence remain
 open; the existing73/32/4 full scenario result has not been rerun for these
 isolated builders.
+
+
+## Physical membrane normalization correction
+
+Comparing the local element's independently verified spherical energy with
+`membraneProjection` exposed a factor2 omission in the closed-feedback fixture.
+Projection's documented coefficient is2*eta*H/(basalDrag*R²), but the fixture
+supplied eta*H/(basalDrag*R²). The old analytic reference reused that same
+coefficient, so agreement alone did not catch the dimensional conversion error.
+The old outputs remain valid for half the stated sheet viscosity (5e22 Pa s),
+not the labelled1e23 Pa s. This affects the isolated fixture, not live mechanics.
+
+The fixture now supplies the documented factor2 and derives its continuum
+reference directly from physical work integrals: for ||E||_F=1,
+int|v|²=4*pi/5 and int2*(D:D+trace(D)^2)=88*pi/5, giving total resistance
+basalDrag*R²+22*eta*H. Thus mu=.98547311616 and lambda=.005247034183/Myr.
+No accuracy, temporal-convergence, conservation or rejection bound changes.
+
+All six groups pass L5/L8/L9. Largest amplitude error5.18546e-4, decay-rate
+error9.88521e-3, inventory error7.69048e-9. Temporal ratios2.10972/1.97838/
+2.03469; invalid columns still preserve every physical/source word and reset
+recovers. Warm L9 whole-interval samples278.637/281.410ms GPU were measured
+under contention; they are not paired performance comparisons or frame pacing.
+The remaining physical targets, local solve/coupling and live integration are
+unchanged open gates.
