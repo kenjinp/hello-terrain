@@ -9,8 +9,8 @@ export type PlateSimParams = {
   arcRate: number;
   /** Share of a mountain's height above the plains lost per million years. */
   erosionRate: number;
-  /** Width of the shallow shelf sediment builds off a quiet coast, in km. 0 for none. */
-  shelfWidthKm: number;
+  /** Width of the continental slope: how far out sediment falls from a shelf's edge to the deep floor, in km. */
+  slopeWidthKm: number;
   /** Number of hotspots, 0 to 12. */
   hotspots: number;
   /** Height gained per million years over a vent, with the plume at its usual strength. */
@@ -26,7 +26,7 @@ export const DEFAULT_PARAMS: PlateSimParams = {
   crumpleDepthKm: 900,
   arcRate: 0.06,
   erosionRate: 0.004,
-  shelfWidthKm: 300,
+  slopeWidthKm: 100,
   hotspots: 5,
   hotspotRate: 0.12,
   slabPull: 1,

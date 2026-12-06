@@ -13,6 +13,7 @@ import {
   PLATE_SIM_MAX_HOTSPOTS,
   PLATE_SIM_MAX_PLATES,
   PLATE_SIM_MAX_RATE,
+  SEA_METRES,
 } from "./constants";
 import { DEFAULT_PARAMS } from "./types";
 
@@ -87,9 +88,12 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   const hotspotAttribute = new StorageBufferAttribute(hotspotData, 4);
   const hotspots = storage(hotspotAttribute, "vec4", PLATE_SIM_MAX_HOTSPOTS).toReadOnly();
 
-  // Depth gained per cell going out across the shelf: from the shelf top down
-  // to the deep sea floor over the shelf's width.
+  // Depth gained per cell going down the continental slope: from the shelf's
+  // edge to the deep sea floor over the slope's width.
   const shelfStep = (widthKm: number) => (widthKm <= 0 ? 10 : (0.56 * cellKm) / widthKm);
+  // Depth gained per cell across a shelf that waves keep swept: about one
+  // part in two thousand, 0.03 degrees.
+  const sweptStep = (Math.tan((0.03 * Math.PI) / 180) * cellKm * 1000) / SEA_METRES;
   // Share of the squeeze that survives crossing one cell of continent.
   const landCarryFor = (depthKm: number) => Math.exp(-cellKm / Math.max(depthKm, 1));
 
@@ -133,6 +137,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     /** How fast erosion, sediment, collapse and creep spread (see `constants.ts`). */
     spreads: { ...DEFAULT_SPREADS, ...spreads },
     shelfStep,
+    sweptStep,
     landCarryFor,
 
     rest,
@@ -153,7 +158,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       riverDrop: uniform(0),
       /** New crust given each step to a cell of volcanic arc (`plates/arcs.ts`). */
       arcDrop: uniform(0),
-      shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.shelfWidthKm)),
+      shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.slopeWidthKm)),
       landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
       view: uniform(0, "int"),
       jitter: uniform(1),

@@ -138,7 +138,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       uniforms.hotspotRate.value = params.hotspotRate;
       tuning.slabPull = params.slabPull;
       tuning.collisionGrip = params.collisionGrip;
-      uniforms.shelfDrop.value = world.shelfStep(params.shelfWidthKm);
+      uniforms.shelfDrop.value = world.shelfStep(params.slopeWidthKm);
       uniforms.landCarry.value = world.landCarryFor(params.crumpleDepthKm);
       pulseHotspots(world, params.hotspots, clock.time);
     },

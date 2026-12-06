@@ -40,13 +40,18 @@ export const COUNTER_SEA_SEDIMENT_SETTLED = 20;
 export const COUNTER_SEA_SEDIMENT_MOVED = 21;
 export const COUNTER_ARC_LAID = 22;
 export const COUNTER_ARC_SITES = 23;
-export const SEA_SEDIMENT_SCALE = 1024;
+export const SEA_SEDIMENT_SCALE = 4096;
 /** Crust handed back to a plate's collision belts, in units of `RIVER_SCALE` (`behaviours/mountains.ts`). */
 export const COUNTER_CRUST_LAID = 24;
 /** Collision belts are counted in whole numbers of 1/`JOIN_SCALE` of a cell. */
 export const JOIN_SCALE = 256;
-/** Continental crust is counted in whole numbers of 1/`CRUST_COUNT_SCALE`. */
-export const CRUST_COUNT_SCALE = 16;
+/**
+ * Continental crust is counted in whole numbers of 1/`CRUST_COUNT_SCALE`:
+ * fine enough that the thin crust drawn out over sea floor counts too. The
+ * totals wrap round many times over; only the difference between the two
+ * of them is ever used, and that comes out right (`plates/census.ts`).
+ */
+export const CRUST_COUNT_SCALE = 4096;
 export const FORCE_SCALE = 4096;
 
 /** Plates closing at this share of top speed or more squeeze the crust fully. */
@@ -126,6 +131,12 @@ export const SEAMOUNT_HEIGHT = 1.2;
 export const VOLCANIC_FIELD_HEIGHT = 0.3;
 
 /** Metres per unit of elevation, above and below sea level, for the NOAA ramp. */
+/**
+ * How much of a pile of sediment shows as height. The rest is the rock
+ * beneath sinking under the load: sediment is about two thirds as dense as
+ * the mantle that gives way under it.
+ */
+export const SEDIMENT_FLOATS = 0.45;
 export const LAND_METRES = 6500;
 /**
  * Crust floats on the mantle (isostasy), so the height of a continent follows
