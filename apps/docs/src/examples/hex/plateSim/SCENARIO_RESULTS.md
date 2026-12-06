@@ -5113,3 +5113,59 @@ selection or rupture implementation; these remain required before integration.
 |---|---|
 | `hardware-triangle-membrane-level-0.json` | `1c882727f35576f9f647ede11e4f11d9712ba247c28e8265f7a26399cac42b84` |
 | `harness-gpu-triangle-membrane.js.map` | `7cff5b0f64f79c016ac8b8e89bc859457481e7a8f9c0d7f172bc51382703525d` |
+
+
+## Spherical local membrane assembly evidence
+
+`plateTriangleMesh` builds immutable positions and oriented incident triangles
+on the actual folded grid. `plateMembraneOperator` gathers each node's six/four
+incident elements and projects input velocity and output action tangentially:
+`P*K*P`. Face viscosity must be nonnegative and cyclically invariant. There is
+no floating-point atomic scatter. Each element contributes one third of its
+positive power to each incident node. These are operator scratch outputs, not
+published motion: inputs remain frozen, uninitialized geometry cannot complete,
+and invalid element data rejects the transaction. No local force solver,
+pressure/basal model, plastic law, rupture selector or live path is added here.
+
+Topology passes at L0/L3/L8/L9 against independent CPU polar-angle ordering,
+including all folded seams and six four-neighbor cells. Every face is positively
+oriented and present at all three corners; exact Euler counts hold. L9 has
+1,048,578 vertices and2,097,152 faces. Spherical area closes to4*pi within8.1e-14
+relative; cached-position error is at most2.850e-7. Reinitialization is exact.
+The L9 cache costs67,240,008B; three setup passes measure.225280/.223232/.223232ms
+GPU. First CPU submission was78.2ms, including shader preparation; this is not
+an isolated cold GPU compilation measurement.
+
+Nine operator groups pass at L3/L8/L9. For the unit Frobenius-norm degree-two
+strain mode, continuum power is88*pi/5. Relative energy errors decrease
+4.1162e-2 ->4.13284e-5 ->1.03917e-5. Largest work discrepancy4.1341e-7,
+normalized tangent-action error2.251e-7; uniform-viscosity reciprocity error
+9.041e-9. Spatially varying viscosity changes action by45.8–48.6% while retaining
+work and symmetry (largest relative errors6.736e-8/6.758e-8). Rigid rotation has
+normalized float32 residual power at most5.462e-10, below1e-7. Zero velocity and
+zero viscosity are exact; negative viscosity rejects and reset recovers exactly.
+
+L9 operator scratch is16,810,008B plus16,810,000B for the fixture's input velocity;
+the geometry cache is separate. Three passes/application, five storage bindings,
+16,843 shader characters. Final16-application GPU trials13.331456/13.256704/
+11.386880ms show contention; earlier trials with the same operator source range
+3.273728–12.369920ms. All trials are retained. These measurements are neither a
+complete force solve nor rendered frame pacing. Typecheck/focused lint pass.
+Live deformation, consistent pressure/material coupling, thermal state,
+yielding/rupture, the32 physical mismatches and final interactive evidence remain
+open; the existing73/32/4 full scenario result has not been rerun for these
+isolated builders.
+
+Reproduce with `runPlateTriangleMeshCheck(level,label)` in `gpu-triangle-mesh`
+and `runPlateMembraneOperatorCheck(level,label)` in `gpu-local-membrane-complete`.
+All artifacts remain under the task evidence directory. The complete frozen
+bundle matches all189 included plate-simulation sources.
+
+| Artifact | SHA-256 |
+|---|---|
+| `local-membrane-artifacts.json` | `91e6b4a41266bdb2b0779591aa974f33796b14b2dae3c91daa991e809f3776f0` |
+| `hardware-triangle-mesh-level-9.json` | `28a060fc26043096bdc5e47fd34c95a3e4c2fdefc9757f00fb0145aaeda2ec34` |
+| `hardware-local-membrane-complete-level-3.json` | `dc2c2ac8f355743e86bbcb0439224617a4f8878a56cea8d64279ac95eb4b96e8` |
+| `hardware-local-membrane-complete-level-8.json` | `a61ae5a948949d60d9c6dd2e0bdad05b2b8e099f7645e825ca14540a1c09489f` |
+| `hardware-local-membrane-complete-level-9.json` | `7b8db3c090aed36f1cc26d0b4ee9d05240efa2c592290f49da081d5489a422dd` |
+| `harness-gpu-local-membrane-complete.js.map` | `9cb170175198ad347493d073cdb8b26af7a251ec8af60a7b78d77417d5621742` |
