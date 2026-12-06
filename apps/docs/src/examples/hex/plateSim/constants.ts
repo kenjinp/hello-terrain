@@ -173,7 +173,3 @@ export const SEA_LEVEL_CRUST = NORMAL_CRUST_KM / CRUST_KM_PER_HEIGHT;
  */
 export const CONTINENT_MIN = 0.35;
 export const SEA_METRES = 8000;
-/** Elevation of untouched continent, which the ramp shows as low plains. */
-export const PLAINS = 0.08;
-/** How far above the plains the hardest squeeze can hold the ground. */
-export const SUPPORTED_HEIGHT = 0.9;

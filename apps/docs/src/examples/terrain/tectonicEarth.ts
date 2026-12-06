@@ -1,4 +1,4 @@
-import { LAND_METRES, PLAINS, type PlateSim, SEA_METRES } from "@/examples/hex/plateSim";
+import { LAND_METRES, type PlateSim, SEA_METRES } from "@/examples/hex/plateSim";
 import { isSkirtVertex, type ElevationCallback } from "@hello-terrain/three";
 import {
   Fn,
@@ -120,7 +120,7 @@ function reliefHeight(
   const offset = vec3(params.seed * 0.53, params.seed * 1.91, params.seed * 0.29);
   const base = select(
     elevation.greaterThan(0),
-    max(elevation.sub(PLAINS), 0).mul(LAND_METRES),
+    elevation.mul(LAND_METRES),
     elevation.mul(SEA_METRES),
   );
   // Rugged where the plates have raised the ground, or are squeezing it now.

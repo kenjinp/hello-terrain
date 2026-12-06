@@ -4,7 +4,6 @@ import {
   CONTINENT_MIN,
   CRUST_KM_PER_HEIGHT,
   LAND_METRES,
-  PLAINS,
   PLANET_RADIUS_KM,
   PLATE_SIM_MAX_HOTSPOTS,
   SEA_METRES,
@@ -104,7 +103,7 @@ export function describeTile(
     plateSpeedCmPerYear: speed * PLANET_RADIUS_KM * 0.1,
     kind,
     elevationMetres: land
-      ? Math.max(elevation - PLAINS, 0.002) * LAND_METRES
+      ? Math.max(elevation, 0.002) * LAND_METRES
       : Math.min(elevation, -0.0001) * SEA_METRES,
     ageMillionYears: age,
     heat,

@@ -7,7 +7,7 @@ export type PlateSimParams = {
   crumpleDepthKm: number;
   /** Height gained per million years by sea floor above a subducting plate. */
   arcRate: number;
-  /** Share of a mountain's height above the plains lost per million years. */
+  /** How fast land wears down towards the level its rivers can cut to; 0.004 is the usual rate. */
   erosionRate: number;
   /** Width of the continental slope: how far out sediment falls from a shelf's edge to the deep floor, in km. */
   slopeWidthKm: number;
