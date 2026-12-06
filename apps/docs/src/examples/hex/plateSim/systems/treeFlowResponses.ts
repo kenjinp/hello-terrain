@@ -28,6 +28,8 @@ export type TreeFlowResponseInputs = {
   count: number;
   /** Optional uniform GPU gate for an entire requested inner solve. */
   enabled?: Node;
+  /** Whole trees may be inactive; their responses are initialized to zero. */
+  active?: (slot: Node) => Node;
   /** Original children in an acyclic forest. Each child is visited once. */
   children: (slot: Node, visit: (child: Node) => void) => void;
   /**
@@ -82,6 +84,10 @@ export function createTreeFlowResponses(inputs: TreeFlowResponseInputs) {
     const resetRows = () => {
       const at = uint(instanceIndex).mul(3);
       for (let row = 0; row < 3; row++) write[0].element(at.add(row)).assign(vec4(0));
+      if (inputs.active)
+        If(inputs.active(uint(instanceIndex)).not(), () => {
+          write[0].element(at.add(1)).w.assign(2);
+        });
     };
     if (inputs.enabled) If(inputs.enabled, resetRows);
     else resetRows();

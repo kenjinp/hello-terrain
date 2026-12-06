@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T07:16:13Z
+updated_at: 2026-12-06T07:33:51Z
 ---
+
 
 
 
@@ -168,3 +169,6 @@ GPU convergence reduction passes6fixturesthroughL9allocation: sums/maxima,partia
 
 
 Implemented isolated GPU nonlinear sediment request solve with correction equations and paired-float state. All10 analytic/hard fixtures and1000 combined seeded31-node forests pass unchanged residual/deposit checks; absolute-value predecessor stalls are preserved. Combined31k test requires156 Newton updates/857 backtracks,7.1125s cold elapsed: performance remains open. Six tree-response preservation checks, docs typecheck and focused lint pass. No material/provenance application or live-path integration claim; those, marine redistribution, per-basin scheduling, final physical/full suites and publication remain outstanding.
+
+
+GPU nonlinear control is now per basin. Fixed a missing Newton capacity-intercept term when trials cross sea emergence; added regressions209/531. All12 nonlinear fixtures and1000 independent forests pass, plus8 deterministic forest diagnostics and6 tree-response preservation checks. Combined31k cold diagnostic1.938s versus7.1125s previous global schedule; not L9 pacing evidence. Typecheck/focused lint pass. Conservative positive sediment/marker transfer is under isolated implementation; live integration and final gates remain open.

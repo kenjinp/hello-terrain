@@ -179,3 +179,15 @@ requires156 updates/857 backtracks in that combined test (7.1125s cold elapsed);
 this is an explicit performance gap, not a live-path improvement claim.
 Nonnegative conservative material/marker application, marine redistribution,
 physical-step refinement and shared runtime integration remain pending.
+
+
+The nonlinear solver now owns controls per drainage basin, with GPU forest
+maxima and deterministic two-word fixed-point squared residual sums. This
+exposed and fixed the missing capacity-intercept term associated with the
+height-residual correction source at sea emergence. All12 branch fixtures,
+1000 independent forests, eight forest reduction fixtures and six response
+preservation checks pass. The combined31k cold diagnostic falls to1.938s, with
+34 Newton updates/130 backtracks at the worst basin; this remains an isolated
+cost, not final level-9 pacing evidence. Solver scratch is319,390,040B atL9
+before buffer reuse. Material/provenance application and live integration remain
+open.
