@@ -1,7 +1,7 @@
-import { clamp, float, max, min, mix, select, smoothstep, uint, vec3 } from "three/tsl";
+import { clamp, float, mix, select, smoothstep, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { noaaRampColor } from "../../noaaRamp";
-import { LAND_METRES, PLAINS, SEA_METRES } from "../constants";
+import { LAND_METRES, SEA_METRES } from "../constants";
 import { rgb } from "../crust";
 import type { Sample } from "./sample";
 
@@ -76,17 +76,12 @@ export function ageColor({ age, land }: Sample): Node {
 }
 
 /**
- * Elevation on geomancer's NOAA ramp. The simulation's units become metres:
- * untouched continent sits a couple of hundred metres up, the highest ranges
- * near 6 km, the deepest sea floor near 7 km down.
+ * Elevation on geomancer's NOAA ramp, with the same sea-level reference
+ * and metre scales as inspection and scenario snapshots.
  */
 export const elevationColor = ({ elevation, land }: Sample) =>
   noaaRampColor(
-    select(
-      land,
-      max(elevation.sub(PLAINS), 0.002).mul(LAND_METRES),
-      min(elevation, -0.0001).mul(SEA_METRES),
-    ),
+    select(land, elevation.mul(LAND_METRES), elevation.mul(SEA_METRES)),
   );
 
 /** Stress: how hard each place is being squeezed. */

@@ -38,7 +38,7 @@ Every vertex of the terrain asks the simulation about its position, and gets bac
 const crust = sim.sampleCrust(direction); // { elevation, land, squeeze, age }
 ```
 
-The simulation's elevation is used as it stands, on the same scale as its elevation view: untouched continent is a couple of hundred metres up, the highest ranges near 6 km, the deepest sea floor near 7 km down. That gives the height of each 40 km or so of ground. Noise then adds what is finer than a cell.
+The simulation's elevation uses the same sea-level reference and metre scales as its elevation view, inspection panel and scenario snapshots. That gives the mean height of each simulation cell. Noise then adds detail finer than a cell.
 
 The terrain's own compute pass reads the simulation's buffers directly. Nothing is copied or baked, and it costs the terrain one extra storage buffer.
 

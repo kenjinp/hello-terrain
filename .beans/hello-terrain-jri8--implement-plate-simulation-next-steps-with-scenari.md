@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T05:03:19Z
+updated_at: 2026-12-06T05:10:16Z
 ---
+
 
 
 
@@ -124,3 +125,6 @@ Repeated tests reject the earlier rounded coupled solver. Bounded hybrid transpo
 
 
 Full1f28198 L8before-physical-unit suite completed80/25/4 in4809.72s onSwiftShader. Collision11/0,erosion7/0; planet7/5, levels3/2. Complete rawproofpreservedwithSHA256andallchecks; physicalplanetvolume88.34% exposesold95.9%model-unitpass. Firstmate reportscheckpoint77f5571 pushedtoorigin/fm/terrain-plate-scenarios; notfinalvalidation. Numericalaudit tightensoutgoingpositivityboundto0.5forallreservoirs; task-onlymeasured-CFLretryprototype typechecks, GPUstresspending. Newphysicsunselectedandfinalgoalsremainopen.
+
+
+Curved L8 gauge probe preserves uniform columns (1.44e-4 max relative error), reservoir inventory (<4.84e-8), and positive columns, but exposes an82.7Myr false thermal-age reset. Metadata correction is isolated and queued for continental/oceanic checks. High-spin retry probe fixes negative columns, conserves reservoirs within4.4e-9, and exactly preserves accepted-step census counts; no final cost claim. Isolated physical-unit GPU6 provenance passes all4probes, maxerror2.47e-7. Corrected520m land rendering offset in palette/TectonicEarth with docs; typecheck and focusedlintpass.
