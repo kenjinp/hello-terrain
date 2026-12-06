@@ -185,6 +185,8 @@ export type Column = {
   /** Million years since the plate underneath formed. */
   age: number;
   squeeze: number;
+  /** What it is squeezed by: one of the `CAUSE_` numbers in `crust.ts`, 0 for nothing. */
+  cause: number;
   heat: number;
 };
 

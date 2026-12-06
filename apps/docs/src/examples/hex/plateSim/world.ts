@@ -173,7 +173,13 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     plates: plateRows,
     counters: { data: counterData, attribute: counterAttribute, node: counters },
     hotspots: { data: hotspotData, upload: uploadHotspots, node: hotspots },
-    fault: { node: fault, attribute: faultAttribute },
+    // `read` is a node of its own for drawing: marking one read-only marks
+    // it for every pass that uses it, and the passes write to `node`.
+    fault: {
+      node: fault,
+      read: storage(faultAttribute, "vec4", slotCount).toReadOnly(),
+      attribute: faultAttribute,
+    },
 
     uniforms: {
       /** Length of the step being taken, in million years. */

@@ -172,6 +172,8 @@ What was learned on the way:
 - **A change that passes its own test can drain the planet.** The arc ridge, ungated stretching and the bare patch each did.
 - **Both sides of an exchange between neighbours must read the same numbers**, or rock appears from nothing.
 
+- **The tests and the audit never draw the planet.** `toReadOnly()` marks the node it is called on, not a copy: a view that calls it on a buffer the passes write to makes those passes fail to compile, on the live page only. From item E until the fix, the page at `/examples/plate-tectonics` showed a planet that never moved while every measurement passed. Views read `world.fault.read` and the mantle's own read-only node. After touching anything under `views/`, open the live page and check the console.
+
 ### Map of the code
 - `systems/`: GPU passes. `moveCrust` (carry parcels, overlaps, gaps), `ageCrust` (everything that happens in place), `faults` (how head-on each boundary is), `capturePieces` (stray pieces), `surveyPlate` (rift cuts).
 - `behaviours/`: one rule each. `arrivals`, `docking`, `subduction`, `spreading` run in the move; `surroundings`, `mountains`, `arcs`, `volcanism`, `rivers`, `burial`, `seaFloor` in the ageing.

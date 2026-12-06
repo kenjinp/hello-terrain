@@ -69,6 +69,7 @@ export async function takeSnapshot(
       volcanic: volcanic * LAND_METRES,
       age,
       squeeze: crust[slot * 4 + 1],
+      cause: Math.floor(tag[slot * 4]),
       heat: crust[slot * 4 + 2],
     };
   };
