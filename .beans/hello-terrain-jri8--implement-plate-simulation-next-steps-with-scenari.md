@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T21:34:48Z
+updated_at: 2026-12-06T22:10:36Z
 ---
+
 
 
 
@@ -313,3 +314,6 @@ Local pressure/basal/volume coupling verified:112 element groups,7 pressure grou
 
 
 Paired element/reduction arithmetic verified:138 paired element groups (including sub-ulp corrections and low-word validity),128 original groups numerically identical, exact-superaccumulator reductions through1,050,625slots. Force/work equality reaches1.3e-13. Experimental paired sphere operator has a strict tiny-correction failure atL8/9; still uncommitted and under investigation. No feature/live completion claim.
+
+
+Experimental GPU local tangent equilibrium passes11 groupsL3/8/9, plus4multilevel algebra groups and original128/138 element values unchanged. Additive inverse reducesL9 iterations2000/1895→91/88; independentpressureerror6.974e-6, manufactured9.64e-14, worstfreshforce4.67e-10. Optional157145836B+fine67MBmesh; finalactiveGPU572/404ms vsunpreconditioned25188/23379ms, largeunpairedcontentionvariation, nofinalpacingclaim. Hybrid49passes, force-onlyaction unchanged. Reciprocity4.29e-16, additiveenergy1.01e-13; CPU/GPUreciprocalobserverfailure correctedusingactualstoredcoefficient withoutchanginglimits. Strictfullfield1e-8perturbationstillfailsL8/9 andretained. Typecheck/lintpass,45artifactmanifest+202frozenmatching sources. No liveintegration/physicaltargets changed;73/32/4gaps, thermal/materialcompatibility/yielding/rupture andfinalinteractiveperformance remainopen.
