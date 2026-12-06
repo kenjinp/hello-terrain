@@ -29,6 +29,7 @@ export async function checkPlateMembraneBalance(
   timed?: (run: () => void) => Promise<unknown>,
   budget = 512,
   multilevel = false,
+  cacheMatrix = false,
 ) {
   if (!Number.isInteger(budget) || budget < 2 || budget > 4097)
     throw new Error("Local balance fixture needs2..4097 submitted iterations");
@@ -122,6 +123,7 @@ export async function checkPlateMembraneBalance(
     solver = createPlateMembraneBalance({
       mesh,
       multilevel,
+      cacheMatrix,
       drive: (slot) => load.element(slot),
       etaH: viscosity,
       basal,
@@ -135,7 +137,7 @@ export async function checkPlateMembraneBalance(
       .setName("plateSimLocalBalanceFixturePublish");
   const cases: Record<string, unknown>[] = [],
     timings = [];
-  const configure = (scenario: number) => {
+  const configure = (scenario: number, solveEta = 0.05, solveDrag = 1) => {
     eta.value = 0.05;
     drag.value = 1;
     kind.value = scenario;
@@ -145,6 +147,8 @@ export async function checkPlateMembraneBalance(
     renderer.compute(reference.passes as never);
     renderer.compute(pressure.passes as never);
     renderer.compute(prepare);
+    eta.value = solveEta;
+    drag.value = solveDrag;
     solver.initialize(renderer);
   };
   const observe = async () => {
@@ -180,7 +184,11 @@ export async function checkPlateMembraneBalance(
       name: "incomplete local solve cannot publish",
       phase: partial.flags[0],
       iterations: partial.flags[1],
-      pass: partial.flags[0] === 1 && partial.actual.every((v) => v === 7),
+      assemblyBatches: partial.flags[5],
+      pass:
+        [1, 5].includes(partial.flags[0]) &&
+        partial.flags[1] <= 1 &&
+        partial.actual.every((v) => v === 7),
     });
     if (timed) timings.push(await timed(() => solver.tick(renderer, budget - 1)));
     else solver.tick(renderer, budget - 1);
@@ -219,8 +227,7 @@ export async function checkPlateMembraneBalance(
       flags: zero.flags,
       pass: zero.flags[0] === 3 && zero.flags[1] === 0 && zero.actual.every((v) => v === 0),
     });
-    configure(0);
-    eta.value = -1;
+    configure(0, -1);
     solver.tick(renderer, 8);
     const invalid = await observe();
     cases.push({
@@ -229,9 +236,7 @@ export async function checkPlateMembraneBalance(
       pass:
         invalid.flags[0] === 4 && invalid.flags[2] !== 0 && invalid.actual.every((v) => v === 7),
     });
-    configure(0);
-    eta.value = 0;
-    drag.value = 0;
+    configure(0, 0, 0);
     solver.tick(renderer, 8);
     const singular = await observe();
     cases.push({
@@ -288,6 +293,7 @@ export async function checkPlateMembraneBalance(
     let stageTiming;
     if (timed) {
       configure(0);
+      if (cacheMatrix) solver.tick(renderer, solver.preparationBatches);
       stageTiming = await timed(() => {
         for (let k = 0; k < 4; k++) for (const pass of solver.iteration) renderer.compute(pass);
       });
@@ -298,6 +304,7 @@ export async function checkPlateMembraneBalance(
       cases,
       budget,
       multilevel,
+      cacheMatrix,
       bytes: solver.bytes,
       meshBytes: mesh.bytes,
       passesPerIteration: solver.iteration.length,

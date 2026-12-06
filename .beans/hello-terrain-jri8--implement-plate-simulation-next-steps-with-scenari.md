@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T22:10:36Z
+updated_at: 2026-12-06T22:39:17Z
 ---
+
 
 
 
@@ -317,3 +318,6 @@ Paired element/reduction arithmetic verified:138 paired element groups (includin
 
 
 Experimental GPU local tangent equilibrium passes11 groupsL3/8/9, plus4multilevel algebra groups and original128/138 element values unchanged. Additive inverse reducesL9 iterations2000/1895→91/88; independentpressureerror6.974e-6, manufactured9.64e-14, worstfreshforce4.67e-10. Optional157145836B+fine67MBmesh; finalactiveGPU572/404ms vsunpreconditioned25188/23379ms, largeunpairedcontentionvariation, nofinalpacingclaim. Hybrid49passes, force-onlyaction unchanged. Reciprocity4.29e-16, additiveenergy1.01e-13; CPU/GPUreciprocalobserverfailure correctedusingactualstoredcoefficient withoutchanginglimits. Strictfullfield1e-8perturbationstillfailsL8/9 andretained. Typecheck/lintpass,45artifactmanifest+202frozenmatching sources. No liveintegration/physicaltargets changed;73/32/4gaps, thermal/materialcompatibility/yielding/rupture andfinalinteractiveperformance remainopen.
+
+
+GPU sparse local stiffness cache passes12groupsL3/8/9 and11cachedCGgroups, with original128/138element and pre-cache solvervalues preserved after sharedstrainextraction. L9cachedactionerror<=3.703e-9; finalforceverificationalwaysusesoriginaloperator (<4.852e-10). One128MiB-compatiblematrixbinding125878296B; optionalcache188891240B, fullcachedsolver362847088B. GPUphase5 assembles192boundedbatches before91/88CGiterations, nohostreadbackdecisions. Finalwholeactive428/280ms inclassembly, max3.805ms/tick; standalonewarmassembly37.81ms,max.361ms/batch. PairedpressureCG386/391→211/229ms excludingassembly; variablecontention/coldcompilecostexplicit. Atomic-aliasandTSLbranch-hoist failuresretainedandfixed. Typecheck/lintpass,207frozensourcesmatching. Stillnotlive/complete:strict tinyprobe, rigidmaterialcompatibility,thermal/yield/rupture,73/32/4featuregaps andrenderedL9pacingopen.

@@ -18,11 +18,17 @@ import { createComputeGate } from "./computeGate";
 import { createComputeDispatchGate } from "./computeDispatchGate";
 import { createPairedSum } from "./pairedSum";
 import { createPlateMembranePairedOperator } from "./plateMembranePairedOperator";
+import { createPlateMembraneMatrix } from "./plateMembraneMatrix";
+import { createPlateMembraneMatrixOperator } from "./plateMembraneMatrixOperator";
 import { createPlateMembraneMultilevel } from "./plateMembraneMultilevel";
 import type { createPlateTriangleMesh } from "./plateTriangleMesh";
 
 /** Experimental GPU conjugate-gradient solve in two tangent coordinates.
  * Coefficients and drive remain immutable until completion or explicit reset.
+ * Cached assembly is phase5 and progresses one bounded batch per tick;
+ * the same tick may begin CG after the last batch. Phase1 solves, phase2
+ * verifies, phase3 is complete and phase4 failed. Initialization never submits
+ * the entire cache assembly. Coefficients stay frozen through both phases.
  * All iterates, products, reductions, convergence/failure decisions and work
  * gating are GPU resident. Host iteration budgets only submit a fixed list.
  * The recursive target is1e-10; publication eligibility requires an independent
@@ -37,12 +43,13 @@ export function createPlateMembraneBalance(options: {
   etaH: (a: Node, b: Node, c: Node) => Node;
   basal: (slot: Node) => Node;
   multilevel?: boolean;
+  cacheMatrix?: boolean;
 }) {
   const { mesh, drive } = options,
     attribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 12), 4),
     field = storage(attribute, "vec4", mesh.slots * 3),
-    controlAttribute = new StorageBufferAttribute(new Uint32Array(5), 1),
-    control = storage(controlAttribute, "uint", 5).toAtomic(),
+    controlAttribute = new StorageBufferAttribute(new Uint32Array(6), 1),
+    control = storage(controlAttribute, "uint", 6).toAtomic(),
     statsAttribute = new StorageBufferAttribute(new Float32Array(12), 4),
     stats = storage(statsAttribute, "vec4", 3),
     at = (slot: Node, k: number) => field.element(slot.mul(3).add(k)),
@@ -70,6 +77,22 @@ export function createPlateMembraneBalance(options: {
     calculatePower: false,
     velocity: (slot) => select(phase.equal(2), at(slot, 0), at(slot, 2)),
   });
+  const matrix = options.cacheMatrix
+      ? createPlateMembraneMatrix({ mesh, etaH: options.etaH, basal: options.basal })
+      : undefined,
+    cached = matrix
+      ? createPlateMembraneMatrixOperator({ matrix, velocity: (slot) => at(slot, 2) })
+      : undefined,
+    applied = (slot: Node) =>
+      cached
+        ? select(phase.equal(2), operator.action(slot), cached.action(slot))
+        : operator.action(slot),
+    operatorReady = cached
+      ? select(phase.equal(2), operator.complete, cached.complete)
+      : operator.complete,
+    operatorFailed = cached
+      ? select(phase.equal(2), operator.failed, cached.failed)
+      : operator.failed;
   const preconditioner = options.multilevel
     ? createPlateMembraneMultilevel({
         mesh,
@@ -85,7 +108,7 @@ export function createPlateMembraneBalance(options: {
     ),
     curvature = createPairedSum(
       mesh.slots,
-      (slot) => dot(at(slot, 2), operator.action(slot)),
+      (slot) => dot(at(slot, 2), cached ? cached.action(slot) : operator.action(slot)),
       "plateSimLocalCurvatureSum",
     ),
     preconditionedNorm = preconditioner
@@ -103,6 +126,7 @@ export function createPlateMembraneBalance(options: {
     atomicStore(control.element(2), uint(0));
     atomicStore(control.element(3), uint(0));
     atomicStore(control.element(4), uint(0));
+    atomicStore(control.element(5), uint(0));
     for (let k = 0; k < 3; k++) stats.element(k).assign(vec4(0));
     If(mesh.complete.not(), () => {
       fail(6);
@@ -130,12 +154,9 @@ export function createPlateMembraneBalance(options: {
     .setName("plateSimLocalBalanceInitialize");
   const initializeNorm = Fn(() => {
     If(phase.equal(1), () => {
-      If(
-        error.notEqual(0).or(residualNorm.finite.not()).or(preconditionedNorm.finite.not()),
-        () => {
-          fail(1);
-        },
-      ).Else(() => {
+      If(error.notEqual(0).or(residualNorm.finite.not()), () => {
+        fail(1);
+      }).Else(() => {
         stats.element(1).assign(vec4(preconditionedNorm.sum, residualNorm.sum));
         If(value(residualNorm.sum).equal(0), () => {
           If(atomicLoad(control.element(3)).equal(0), () => {
@@ -143,7 +164,12 @@ export function createPlateMembraneBalance(options: {
           }).Else(() => {
             fail(5);
           });
-        });
+        }).ElseIf(
+          preconditionedNorm.finite.not().or(value(preconditionedNorm.sum).lessThanEqual(0)),
+          () => {
+            fail(3);
+          },
+        );
       });
     });
   })()
@@ -152,7 +178,7 @@ export function createPlateMembraneBalance(options: {
   const alpha = Fn(() => {
     atomicStore(control.element(4), uint(0));
     If(active, () => {
-      If(operator.failed.or(operator.complete.not()).or(error.notEqual(0)), () => {
+      If(operatorFailed.or(operatorReady.not()).or(error.notEqual(0)), () => {
         fail(2);
       }).Else(() => {
         If(phase.equal(1), () => {
@@ -182,7 +208,7 @@ export function createPlateMembraneBalance(options: {
     If(phase.equal(1), () => {
       const coefficient = stats.element(0).xy;
       at(slot, 0).assign(combine(at(slot, 0), at(slot, 2), coefficient));
-      at(slot, 1).assign(combine(at(slot, 1), operator.action(slot), coefficient.negate()));
+      at(slot, 1).assign(combine(at(slot, 1), applied(slot), coefficient.negate()));
       If(
         finite(at(slot, 0))
           .and(finite(at(slot, 1)))
@@ -285,6 +311,27 @@ export function createPlateMembraneBalance(options: {
   })()
     .compute(mesh.slots)
     .setName("plateSimLocalBalanceDirection");
+  const prepare = Fn(() => {
+    if (matrix)
+      If(phase.equal(1), () => {
+        atomicStore(control.element(0), uint(5));
+      });
+  })()
+    .compute(1)
+    .setName("plateSimLocalCachePrepare");
+  const prepared = Fn(() => {
+    if (matrix)
+      If(phase.equal(5), () => {
+        atomicStore(control.element(5), atomicLoad(control.element(5)).add(1));
+        If(matrix.failed, () => {
+          fail(2);
+        }).ElseIf(matrix.complete, () => {
+          atomicStore(control.element(0), uint(1));
+        });
+      });
+  })()
+    .compute(1)
+    .setName("plateSimLocalCachePrepared");
   const preconditionPasses = (condition: Node, name: string) =>
     preconditioner
       ? [
@@ -295,14 +342,38 @@ export function createPlateMembraneBalance(options: {
   const initialization = [
       reset,
       initialize,
+      ...(matrix
+        ? [
+            ...bodyGate.group(
+              matrix.geometryComplete.not(),
+              matrix.geometryPasses,
+              "plateSimLocalCacheTopologyGate",
+            ),
+            ...matrix.begin,
+          ]
+        : []),
       ...(preconditioner?.setup ?? []),
       ...preconditionPasses(phase.equal(1), "plateSimLocalInitialPreconditionGate"),
       ...gate.group(phase.equal(1), residualNorm.passes, "plateSimLocalInitialNormGate"),
       initializeNorm,
       ...bodyGate.group(phase.equal(1), [direction], "plateSimLocalInitialDirectionGate"),
+      ...(matrix ? [prepare] : []),
     ],
     iteration = [
-      ...bodyGate.group(active, operator.passes, "plateSimLocalMatrixGate"),
+      ...(matrix
+        ? [
+            ...bodyGate.group(phase.equal(5), matrix.batch, "plateSimLocalCacheAssemblyGate"),
+            prepared,
+          ]
+        : []),
+      ...bodyGate.group(
+        cached ? phase.equal(2) : active,
+        operator.passes,
+        "plateSimLocalMatrixGate",
+      ),
+      ...(cached
+        ? bodyGate.group(phase.equal(1), cached.passes, "plateSimLocalCachedMatrixGate")
+        : []),
       ...gate.group(phase.equal(1), curvature.passes, "plateSimLocalCurvatureGate"),
       alpha,
       ...bodyGate.group(active, [update], "plateSimLocalUpdateGate"),
@@ -318,11 +389,13 @@ export function createPlateMembraneBalance(options: {
     operator,
     initialization,
     iteration,
+    preparationBatches: matrix?.assemblyBatches ?? 0,
     bytes:
       attribute.array.byteLength +
       controlAttribute.array.byteLength +
       statsAttribute.array.byteLength +
       operator.bytes +
+      (matrix && cached ? matrix.bytes + cached.bytes : 0) +
       residualNorm.bytes +
       curvature.bytes +
       (preconditioner ? preconditioner.bytes + preconditionedNorm.bytes : 0) +
@@ -342,7 +415,11 @@ export function createPlateMembraneBalance(options: {
     dispose() {
       gate.dispose();
       bodyGate.dispose();
+      prepare.dispose();
+      prepared.dispose();
       operator.dispose();
+      cached?.dispose();
+      matrix?.dispose();
       if (preconditioner) {
         preconditioner.dispose();
         preconditionedNorm.dispose();

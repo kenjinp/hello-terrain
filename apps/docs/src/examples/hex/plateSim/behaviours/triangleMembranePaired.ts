@@ -1,6 +1,7 @@
-import { If, cross, float, vec2, vec3 } from "three/tsl";
+import { If, float, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { addFloatPair, multiplyFloatPair, multiplyFloatPairs } from "./pairedFloat";
+import { triangleMembraneFrame, triangleMembraneStrain } from "./triangleMembraneStrain";
 
 /** Same constant-strain law as triangleMembrane, with paired velocity, strain,
  * action and power arithmetic for iterative force solves. Geometry remains
@@ -19,54 +20,21 @@ export function triangleMembranePaired(
 ) {
   const axes = ["x", "y", "z"] as const,
     finite = (v: Node) => v.abs().lessThan(3.4028234e38),
-    edge1 = position[1].sub(position[0]).toVar(),
-    edge2 = position[2].sub(position[0]).toVar(),
-    normalArea = cross(edge1, edge2).toVar(),
-    twiceArea = normalArea.length().toVar(),
-    length = edge1.length().toVar(),
-    valid = finite(twiceArea)
-      .and(twiceArea.greaterThan(0))
-      .and(finite(length))
-      .and(length.greaterThan(0))
-      .and(finite(etaH))
-      .and(etaH.greaterThanEqual(0))
-      .toVar(),
+    frame = triangleMembraneFrame(position),
+    valid = frame.valid.and(finite(etaH)).and(etaH.greaterThanEqual(0)).toVar(),
     strain = [vec2(0).toVar(), vec2(0).toVar(), vec2(0).toVar()],
     action = [0, 1, 2].map(() => [vec2(0).toVar(), vec2(0).toVar(), vec2(0).toVar()]),
     power = vec2(0).toVar(),
     area = float(0).toVar();
-  for (const field of [...position, ...high, ...low])
+  for (const field of [...high, ...low])
     for (const axis of axes) valid.andAssign(finite(field[axis]));
   const add = (a: Node, b: Node) => addFloatPair(a, b).toVar(),
     mul = (a: Node, b: Node) => multiplyFloatPair(a, b).toVar(),
-    product = (a: Node, b: Node) => multiplyFloatPairs(a, b).toVar(),
-    dot = (v: Node[], direction: Node) =>
-      v.reduce<Node>((sum, component, k) => add(sum, mul(component, direction[axes[k]])), vec2(0));
+    product = (a: Node, b: Node) => multiplyFloatPairs(a, b).toVar();
   If(valid, () => {
-    const t = edge1.div(length).toVar(),
-      normal = normalArea.div(twiceArea).toVar(),
-      u = cross(normal, t).toVar(),
-      x = edge2.dot(t).toVar(),
-      y = twiceArea.div(length).toVar(),
-      g1x = float(1).div(length).toVar(),
-      g2y = float(1).div(y).toVar(),
-      g1y = x.negate().mul(g1x).mul(g2y).toVar(),
-      first = axes.map((axis) =>
-        add(vec2(high[1][axis], low[1][axis]), vec2(high[0][axis], low[0][axis]).negate()),
-      ),
-      second = axes.map((axis) =>
-        add(vec2(high[2][axis], low[2][axis]), vec2(high[0][axis], low[0][axis]).negate()),
-      ),
-      firstT = dot(first, t).toVar(),
-      firstU = dot(first, u).toVar(),
-      secondT = dot(second, t).toVar(),
-      secondU = dot(second, u).toVar(),
-      ux = mul(firstT, g1x),
-      vx = mul(firstU, g1x),
-      uy = add(mul(firstT, g1y), mul(secondT, g2y)),
-      vy = add(mul(firstU, g1y), mul(secondU, g2y)),
-      shear = mul(add(uy, vx), float(0.5)),
-      measure = twiceArea.mul(0.5).toVar(),
+    const { t, u, g1x, g1y, g2y } = frame,
+      { ux, vy, shear } = triangleMembraneStrain(frame, high, low),
+      measure = frame.area.toVar(),
       weight = etaH.mul(measure).mul(2).toVar(),
       xx = mul(add(mul(ux, float(2)), vy), weight),
       yy = mul(add(ux, mul(vy, float(2))), weight),
