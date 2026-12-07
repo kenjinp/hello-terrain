@@ -45,6 +45,9 @@ import type { createPlateTriangleMesh } from "./plateTriangleMesh";
  * It keeps squared residuals away from under/overflow without changing the
  * operator or relative convergence limits. Published velocity restores units;
  * nonfinite rescaled solutions still fail before publication.
+ * Optional initial velocity is checked by the original operator in phase6
+ * during initialization. Immediate completion requires the same1e-10 solve
+ * target (and thus also satisfies1e-6 publication); otherwise CG resumes.
  */
 export function createPlateMembraneBalance(options: {
   mesh: ReturnType<typeof createPlateTriangleMesh>;
@@ -59,6 +62,10 @@ export function createPlateMembraneBalance(options: {
    * it fixed throughout a solve. Matching completed caches skip reassembly.
    * Without a revision every initialization rebuilds, as before. */
   coefficientRevision?: Node;
+  /** Optional paired tangent velocity in physical units, e.g. a prior completed
+   * publication. It is only a numerical initial guess. The original operator
+   * must verify it against the new load before it can complete the solve. */
+  initialVelocity?: (slot: Node) => Node;
 }) {
   if (options.coefficientRevision !== undefined && !options.cacheMatrix)
     throw new Error("Coefficient revisions require a cached local matrix");
@@ -102,7 +109,7 @@ export function createPlateMembraneBalance(options: {
     etaH: options.etaH,
     basal: options.basal,
     calculatePower: false,
-    velocity: (slot) => select(phase.equal(2), at(slot, 0), at(slot, 2)),
+    velocity: (slot) => select(phase.equal(2).or(phase.equal(6)), at(slot, 0), at(slot, 2)),
   });
   const matrix = options.cacheMatrix
       ? createPlateMembraneMatrix({ mesh, etaH: options.etaH, basal: options.basal })
@@ -199,6 +206,12 @@ export function createPlateMembraneBalance(options: {
       }).Else(() => {
         atomicMax(control.element(2), uint(1));
       });
+      if (options.initialVelocity) {
+        const guess = options.initialVelocity(slot).toVar();
+        If(finite(guess), () => at(slot, 0).assign(guess)).Else(() => {
+          atomicMax(control.element(2), uint(1));
+        });
+      }
     });
   })()
     .compute(mesh.slots)
@@ -226,6 +239,7 @@ export function createPlateMembraneBalance(options: {
   const scaleLoad = Fn(() => {
     const slot = uint(instanceIndex);
     If(phase.equal(1), () => {
+      if (options.initialVelocity) at(slot, 0).mulAssign(stats.element(2).w);
       for (const k of [1, 2]) at(slot, k).mulAssign(stats.element(2).w);
     });
   })()
@@ -254,6 +268,97 @@ export function createPlateMembraneBalance(options: {
   })()
     .compute(1)
     .setName("plateSimLocalBalanceInitializeNorm");
+  const beginGuess = Fn(() => {
+    If(phase.equal(1), () => {
+      atomicStore(control.element(4), uint(0));
+      If(error.notEqual(0).or(residualNorm.finite.not()), () => {
+        fail(1);
+      }).Else(() => {
+        // Relative residual always uses the full new load, never the smaller
+        // initial-guess residual. This retains the original publication limit.
+        stats.element(1).zw.assign(residualNorm.sum);
+        If(value(residualNorm.sum).equal(0), () => {
+          If(atomicLoad(control.element(3)).equal(0), () => {
+            atomicStore(control.element(0), uint(3));
+          }).Else(() => fail(5));
+        }).Else(() => {
+          atomicStore(control.element(0), uint(6));
+        });
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimLocalBalanceBeginGuess");
+  const residualOfGuess = Fn(() => {
+    const slot = uint(instanceIndex);
+    If(phase.equal(6), () => {
+      const load = at(slot, 1),
+        applied = operator.action(slot);
+      at(slot, 1).assign(
+        vec4(
+          addFloatPair(load.xy, applied.xy.negate()),
+          addFloatPair(load.zw, applied.zw.negate()),
+        ),
+      );
+      if (loadBound)
+        If(finite(at(slot, 0).mul(stats.element(2).z)).not(), () => {
+          atomicMax(control.element(2), uint(1));
+        });
+      If(at(slot, 1).notEqual(vec4(0)).any(), () => atomicMax(control.element(4), uint(1)));
+    }).ElseIf(phase.equal(3), () => {
+      // A globally zero load has the known zero solution even if the supplied
+      // guess was nonzero. Never publish that guess through the zero-load path.
+      at(slot, 0).assign(vec4(0));
+    });
+  })()
+    .compute(mesh.slots)
+    .setName("plateSimLocalBalanceGuessResidual");
+  const checkGuess = Fn(() => {
+    If(phase.equal(6), () => {
+      if (revisionChanged)
+        If(revisionChanged, () => {
+          revision!.element(0).assign(0);
+          fail(7);
+        });
+      If(phase.equal(6), () => {
+        If(operator.failed.or(operator.complete.not()), () => fail(2))
+          .ElseIf(
+            error
+              .notEqual(0)
+              .or(residualNorm.finite.not())
+              .or(
+                value(residualNorm.sum)
+                  .equal(0)
+                  .and(atomicLoad(control.element(4)).notEqual(0)),
+              ),
+            () => fail(5),
+          )
+          .Else(() => {
+            const relative = sqrt(
+              value(divideFloatPairs(residualNorm.sum, stats.element(1).zw)),
+            ).toVar();
+            If(finite(relative).not(), () => fail(5)).Else(() => {
+              stats.element(2).x.assign(relative);
+              If(relative.lessThanEqual(1e-10), () => {
+                atomicStore(control.element(0), uint(3));
+              })
+                .ElseIf(
+                  preconditionedNorm.finite
+                    .not()
+                    .or(value(preconditionedNorm.sum).lessThanEqual(0)),
+                  () => fail(3),
+                )
+                .Else(() => {
+                  stats.element(1).xy.assign(preconditionedNorm.sum);
+                  atomicStore(control.element(0), uint(1));
+                });
+            });
+          });
+      });
+    });
+  })()
+    .compute(1)
+    .setName("plateSimLocalBalanceCheckGuess");
   const alpha = Fn(() => {
     atomicStore(control.element(4), uint(0));
     if (revisionChanged)
@@ -457,9 +562,21 @@ export function createPlateMembraneBalance(options: {
           ? bodyGate.group(reused.not(), preconditioner.setup, "plateSimLocalCacheDiagonalGate")
           : preconditioner.setup
         : []),
-      ...preconditionPasses(phase.equal(1), "plateSimLocalInitialPreconditionGate"),
-      ...gate.group(phase.equal(1), residualNorm.passes, "plateSimLocalInitialNormGate"),
-      initializeNorm,
+      ...(options.initialVelocity
+        ? [
+            ...gate.group(phase.equal(1), residualNorm.passes, "plateSimLocalFullLoadNormGate"),
+            beginGuess,
+            ...bodyGate.group(phase.equal(6), operator.passes, "plateSimLocalGuessOperatorGate"),
+            residualOfGuess,
+            ...gate.group(phase.equal(6), residualNorm.passes, "plateSimLocalGuessNormGate"),
+            ...preconditionPasses(phase.equal(6), "plateSimLocalGuessPreconditionGate"),
+            checkGuess,
+          ]
+        : [
+            ...preconditionPasses(phase.equal(1), "plateSimLocalInitialPreconditionGate"),
+            ...gate.group(phase.equal(1), residualNorm.passes, "plateSimLocalInitialNormGate"),
+            initializeNorm,
+          ]),
       ...bodyGate.group(phase.equal(1), [direction], "plateSimLocalInitialDirectionGate"),
       ...(matrix ? [prepare] : []),
     ],
@@ -536,7 +653,18 @@ export function createPlateMembraneBalance(options: {
       }
       curvature.dispose();
       residualNorm.dispose();
-      for (const pass of [reset, initialize, initializeNorm, alpha, update, advance, direction])
+      for (const pass of [
+        reset,
+        initialize,
+        initializeNorm,
+        beginGuess,
+        residualOfGuess,
+        checkGuess,
+        alpha,
+        update,
+        advance,
+        direction,
+      ])
         pass.dispose();
     },
   };
