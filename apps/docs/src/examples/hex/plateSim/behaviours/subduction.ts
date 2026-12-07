@@ -52,15 +52,20 @@ const SCRAPED = 0.15;
  * Subduction: where two plates overlap, the one underneath is lost and the
  * one on top is squeezed.
  *
- * Under sea floor, how hard depends on how fast it is being driven under
- * (40% of top speed or more squeezes fully). Between continents it depends
- * on the stress across the join, and that is where squeeze is hardest. The squeeze is stored with the
+ * Over sinking sea floor the squeeze is a mark of the trench, the same at
+ * any speed, that fades with distance. Where land goes under it depends on
+ * how fast (40% of top speed or more squeezes fully), and between
+ * continents on the stress across the join, which is where squeeze is
+ * hardest. The squeeze is stored with the
  * upper parcel, along with what caused it and which way it came from; the
  * ageing pass spreads it inland and turns it into mountains or island arcs.
  *
  * It is also where the plates feel each other: the pull of a sinking slab
  * and the grip of colliding continents are added up here for each plate.
  */
+/** Sea floor closing at this share of top speed or more, 5 mm a year, is going under: slower, and it is a boundary that mostly slides. */
+const SLAB_SINKS = 0.05;
+
 export function subduct(world: World, center: Node, arrival: Arrival) {
   const upperPlate = arrival.rest.w;
   const relative = cross(
@@ -82,8 +87,7 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     .toVar();
   const upperLand = arrival.land.greaterThan(0.5);
   const lowerLand = arrival.underLand.greaterThan(0.5);
-  // Sea floor going under is squeezed by how fast it goes: the faster, the
-  // more of it melts under the upper plate.
+  // Land going under squeezes by how fast it goes.
   const byRate = closing.div(PLATE_SIM_MAX_RATE * TYPICAL_CLOSING);
   // Colliding continents hold each other nearly still, so their speed says
   // little. What crumples them is the stress across the join: the load each
@@ -98,9 +102,15 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
     float(0),
   );
   const force = select(lowerLand.and(upperLand), max(byRate, stress.div(OROGENY_STRESS)), byRate);
-  const squeeze = clamp(force, 0, 1)
-    .mul(select(lowerLand, float(1), float(0.7)))
-    .toVar();
+  // Over a slab of sea floor the squeeze is not a force but a mark of the
+  // trench: it fades with distance from here (`squeeze.ts`), and the arc
+  // stands where it has faded so far (`arcs.ts`). A slab sinks to where it
+  // melts however slowly it goes down, so the mark is the same at any
+  // speed that is going under at all. How much melts goes with how much
+  // floor is fed in, and that is counted where the floor is lost
+  // (`plates/arcs.ts`).
+  const slab = clamp(closing.div(PLATE_SIM_MAX_RATE * SLAB_SINKS), 0, 1).mul(0.7);
+  const squeeze = select(lowerLand, clamp(force, 0, 1), slab).toVar();
   arrival.crust.y.assign(max(arrival.crust.y, squeeze));
 
   // Worked out here, once: an expression first used inside a branch is
