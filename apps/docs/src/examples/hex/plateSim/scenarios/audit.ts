@@ -354,6 +354,32 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
             else reach.push(far[s] * snap.cellKm);
           }
           reach.sort((a, b) => a - b);
+          // How much of the continents is thin crust standing under water.
+          {
+            const THICK = [25, 32, 45];
+            const by = [0, 0, 0, 0];
+            const wet = [0, 0, 0, 0];
+            for (const s of slots) {
+              if (!cont[s]) continue;
+              const k = THICK.findIndex((km) => thick[s] < km);
+              const band = k < 0 ? THICK.length : k;
+              by[band]++;
+              if (elev[s] < -200) wet[band]++;
+            }
+            say(
+              `        continent by crust thickness, % of all continent (of which deeper than 200 m): ${[
+                "under 25 km",
+                "25 to 32",
+                "32 to 45",
+                "over 45",
+              ]
+                .map(
+                  (name, k) =>
+                    `${name} ${((100 * by[k]) / Math.max(contCells, 1)).toFixed(0)} (${((100 * wet[k]) / Math.max(contCells, 1)).toFixed(0)})`,
+                )
+                .join("; ")}`,
+            );
+          }
           // What lies inland of a trench that has continent at it, ring by ring.
           {
             const RINGS = [50, 100, 150, 200, 300, 400];
