@@ -153,6 +153,7 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           shallow = 0,
           oldest = 0;
         // Land above 3 km by what holds it up: nothing now, a collision, a slab under the continent, anything else.
+        const arc = { cells: 0, height: 0, crust: 0, highest: 0, high: 0 };
         const highBy = [0, 0, 0, 0];
         const highCrust = [0, 0, 0, 0];
         const highSqueeze = [0, 0, 0, 0];
@@ -174,6 +175,19 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
             if (c.elevation > -200) shallow++;
           }
           if (!c.continent) oldest = Math.max(oldest, c.age);
+          // The margin over a slab, where its arc should stand.
+          if (
+            c.continent &&
+            c.cause === CAUSE_UNDER_CONTINENT &&
+            c.squeeze > 0.3 &&
+            c.squeeze < 0.5
+          ) {
+            arc.cells++;
+            arc.height += c.elevation;
+            arc.crust += c.crustKm;
+            arc.highest = Math.max(arc.highest, c.elevation);
+            if (c.elevation > 1500) arc.high++;
+          }
           if (c.elevation > 3000) {
             const kind =
               c.squeeze < 0.05
@@ -301,7 +315,9 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
               (name, k) =>
                 `${name} ${((100 * highBy[k]) / Math.max(hs.length, 1)).toFixed(2)} (${(highCrust[k] / Math.max(highBy[k], 1)).toFixed(0)}, ${(highSqueeze[k] / Math.max(highBy[k], 1)).toFixed(2)})`,
             )
-            .join("; ")}`,
+            .join(
+              "; ",
+            )}. Continent in the arc's band over a slab: ${((100 * arc.cells) / Math.max(hs.length, 1)).toFixed(2)}% of land, mean ${(arc.height / Math.max(arc.cells, 1)).toFixed(0)} m, highest ${arc.highest.toFixed(0)} m, above 1,500 m ${((100 * arc.high) / Math.max(arc.cells, 1)).toFixed(0)}%, crust ${(arc.crust / Math.max(arc.cells, 1)).toFixed(0)} km`,
         );
         if (T + EVERY > END) {
           for (const [name, low, high, column, swings] of ACCEPT) {

@@ -4,6 +4,7 @@ import {
   dot,
   float,
   floor,
+  min,
   fract,
   select,
   sin,
@@ -12,7 +13,14 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { COUNTER_ARC_LAID, COUNTER_ARC_SITES, RIVER_SCALE, SEA_LEVEL_CRUST } from "../constants";
+import {
+  ARC_SITE_SCALE,
+  COUNTER_ARC_LAID,
+  COUNTER_ARC_SITES,
+  RIVER_SCALE,
+  SEA_LEVEL_CRUST,
+  TYPICAL_CLOSING,
+} from "../constants";
 import { CAUSE_UNDER_CONTINENT, CAUSE_UNDER_SEA_FLOOR } from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
@@ -20,7 +28,7 @@ import type { Parcel } from "./parcel";
 /**
  * Where an arc stands: over the part of the slab that has sunk deep enough
  * to melt, some 100 to 200 km in from the trench. Squeeze over a slab going
- * down at a usual speed is 0.7 at the trench (`subduction.ts`) and fades
+ * down at any speed is 0.7 at the trench (`subduction.ts`) and fades
  * with distance (`squeeze.ts`), so the arc is a band of squeeze: 1 inside
  * it, 0 outside, with soft edges.
  */
@@ -30,6 +38,8 @@ export const arcBand = (squeeze: Node) =>
   smoothstep(ARC_FAR - 0.04, ARC_FAR + 0.04, squeeze).mul(
     float(1).sub(smoothstep(ARC_NEAR - 0.04, ARC_NEAR + 0.04, squeeze)),
   );
+/** A trench closing two and a half times as fast as usual feeds its arc no more than this. */
+const MOST_FED = 2.5;
 /** Arc crust is not stacked higher than this, as a height: about 5,500 m. */
 const HIGHEST = 0.85;
 /**
@@ -58,7 +68,7 @@ const MARGIN = -0.05;
  * ridge an island arc stands on and, in time, new continent.
  * Both ends are counted in whole units, so nothing is made or lost.
  */
-export function growArc(world: World, parcel: Parcel) {
+export function growArc(world: World, parcel: Parcel, closing: Node) {
   const cause = floor(parcel.tag.x);
   const overSlab = cause.equal(CAUSE_UNDER_CONTINENT).or(cause.equal(CAUSE_UNDER_SEA_FLOOR));
   // On a continent's margin the arc builds a range. Under water it builds
@@ -70,13 +80,20 @@ export function growArc(world: World, parcel: Parcel) {
   );
   If(overSlab.and(arcBand(parcel.squeeze).greaterThan(0.5)).and(room), () => {
     const row = world.counterRow(parcel.plate);
-    atomicAdd(world.counters.node.element(row.add(uint(COUNTER_ARC_SITES))), uint(1));
+    // More melts where more floor is fed in: a cell takes its share of the
+    // account in proportion to how fast the trench beside it is closing,
+    // and counts as that much of a site.
+    const fed = min(closing.div(TYPICAL_CLOSING), MOST_FED).toVar();
+    atomicAdd(
+      world.counters.node.element(row.add(uint(COUNTER_ARC_SITES))),
+      uint(floor(fed.mul(ARC_SITE_SCALE).add(0.5))),
+    );
     const chance = fract(
       sin(dot(parcel.position, vec3(71.917, 23.441, 5.331)).add(parcel.age.mul(13.7))).mul(
         43758.5453,
       ),
     );
-    const laid = floor(world.uniforms.arcDrop.mul(RIVER_SCALE).add(chance)).toVar();
+    const laid = floor(world.uniforms.arcDrop.mul(fed).mul(RIVER_SCALE).add(chance)).toVar();
     If(laid.greaterThan(0), () => {
       parcel.continental.addAssign(laid.div(RIVER_SCALE));
       atomicAdd(world.counters.node.element(row.add(uint(COUNTER_ARC_LAID))), uint(laid));

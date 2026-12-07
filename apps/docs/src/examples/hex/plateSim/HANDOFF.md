@@ -6,7 +6,7 @@ History of every round, with what was tried and dropped, is in `claude/level9-lo
 
 ## 1. Where things stand
 
-**Level 8 feature tests: 8 checks fail**, 123 pass (kenbox GPU, whole suite in one run).
+**Level 8 feature tests: 9 checks fail**, 122 pass (kenbox GPU, whole suite in one run).
 
 **Level 9 audit at 2,000 Myr**, seeds 4, 11, 23 and 31, as of the last commit for item H:
 
@@ -27,7 +27,7 @@ The two "mean of the second half" rows used to be read off the last sample, wher
 
 ### Failing checks at level 8, by cause
 
-As of the last commit for item H (8 fail, 123 pass).
+As of the arc commit after item H (9 fail, 122 pass).
 
 | Cause | Checks | Count |
 |---|---|---|
@@ -36,7 +36,7 @@ As of the last commit for item H (8 fail, 123 pass).
 | A margin thins over 350 km and wears down to its rivers' grade; nothing warms its flank | Rift shoulders -80 m (wants 300 to 1,200). | 1 |
 | Lowlands sit at their rivers' grade and nothing lifts interiors | Planet: mean height of the land 430 to 550 m (wants 600). | 1 |
 | One sample over | Oblique belt 353 km wide (limit 350). | 1 |
-| Arc range in a band one cell wide at level 7 (G) | Levels 7 against 8: crest 37% apart (limit 15%). | 1 |
+| Arc range in a band one cell wide at level 7 (G) | Levels 7 against 8: crest 26% apart (limit 15%), and width 176 against 221 km. | 2 |
 | Floor not recycled fast enough | Planet: mean sea depth about 4,500 m (wants 3,300 to 4,100). | 1 |
 | One left (H) | Stretching: crust thins to 17 km (wants 22). | 1 |
 
@@ -50,7 +50,8 @@ The planet's checks wander between runs: median plate speed 2.2 to 2.9 cm a year
 - **Level 7 planet test loses rock** (91%). Level 7 is not a target, but it says something is level-dependent.
 - **Land above 3 km swings between 1% and 5% within a level 9 run**, and cells cut off from their plate spike to 2 to 7% for one reading in some runs. The audit now judges both by their mean over the second half of the run (`scenarios/audit.ts`). By that measure, ten level 9 planets since F average 3.2% of land above 3 km (2.3 to 4.2; the limit is 3), and about half of them average over 1% of cells cut off. Both are failing more often than they pass; the end-of-run readings quoted for C to F were single samples of this.
 - **What the high land is** (the audit now prints it under each reading). Over two level 9 planets, every cell above 3 km is being squeezed right now: 85 to 95% of them in a collision belt, with about 60 km of crust and squeeze about 0.6, the rest squeezed with no cause recorded (belts whose collision has just ended). None is old unsqueezed ground. Fourteen planet means since F average 3.1% (standard deviation 0.55). Earth's bedrock above 3 km is about 2.7% of its land, nearly all of it Tibet and the Andes. So the planet is within a fifth of Earth and made of the right thing, and a band that stops at 3 fails an Earth-like planet about half the time. The level 8 planet check allows 0.5 to 5 for the same number. Nothing in the simulation was changed for this; the band is Ken's call.
-- **No range over a sinking slab ever stands above 3 km on a level 9 planet** (0.00% at every reading), though the Andes feature test builds one of 3 to 5.5 km. In the test the plates close at 7 cm a year. On a planet the median plate moves 1.1 to 2.3 cm a year, squeeze over a slab goes with closing speed up to 4 cm a year (`TYPICAL_CLOSING`), and the arc is laid where squeeze is 0.32 to 0.48 (`arcBand`): below about 1.8 cm a year the squeeze never reaches the band and a trench gets no arc at all. This is item G's fault (arc by squeeze band, not by distance) made worse by slow plates, and it is why the planet has no Andes.
+- **The planet has no Andes, because no continent ever stands at a trench.** At level 9, continent lying in the arc's band over a slab is 0.00 to 0.09% of the land at every reading, and what there is lies under water (the audit prints it). Sea floor goes under sea floor everywhere. Why: a trench is only ever born by foundering (`plates/rifting.ts`), along a cut through the middle of a plate that misses its continents, and the plate on top is never consumed, so the strip of sea floor between a continent and its trench lasts for ever. On Earth old floor gives way beside the continent it split from. Tried: a foundering cut that may cross a continent and hands over sea floor only, so the break runs round the coast. Result at level 9: 24 and 26 plates, 2.8 and 5.8% of cells cut off (the new plate comes in pieces, and continents left on its side are stray pieces that get captured back, which undoes the coast-following break), and still under 0.1% of land over a slab. Reverted. What it needs: a cut placed along one continent's coast with that continent wholly on the staying side, in one piece, and a check on why floor does not then go under the coast.
+- **Arcs at slow trenches: fixed.** Squeeze over a slab went with closing speed, and the arc is laid where squeeze is 0.32 to 0.48, so a trench closing at under 1.8 cm a year (most of a planet's) had no arc. The mark is now 0.7 at any speed over 5 mm a year, and each arc cell takes crust in proportion to how fast the boundary beside it closes (`world.fault`'s fourth number, from `systems/faults.ts`). Without that second part the Andes test fell to 2,480 m, because the slow ends of its trench shared the supply; with it the range is 3,360 m (was 3,040) and the crest at levels 8 and 7 is 26% apart (was 37%). One check is newly over: range width at levels 8 and 7, 176 against 221 km, one sample at level 7.
 - **Mean sea depth is still about 4,800 m** with Earth's depth curve in. The floor is old because plates are slow; this now waits on C and D, not on the curve.
 - **Oldest sea floor reads exactly run time plus 500 Myr**: some floor is never recycled at all. Not looked into.
 

@@ -15,6 +15,7 @@ import {
   vec4,
 } from "three/tsl";
 import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { PLATE_SIM_MAX_RATE } from "../constants";
 import { restPosition, turn } from "../crust";
 import type { World } from "../world";
 
@@ -43,7 +44,9 @@ const PAIR = 64;
  *    share of their whole speed against each other: 1 head-on, 0 sliding
  *    past, -1 parting. Cells with no boundary near get 1.
  *
- * `world.fault` holds the result, as the first of its numbers.
+ * `world.fault` holds the result, as the first of its numbers, and as its
+ * last how fast the two are closing there, as a share of top speed (0
+ * where they are not, or no boundary is near).
  */
 export function createFaults(world: World) {
   const rest = world.rest.write[0];
@@ -113,6 +116,7 @@ export function createFaults(world: World) {
     // After an even number of rounds the notes are back in `first`.
     const note = first.element(slot).toVar();
     const closing = float(1).toVar();
+    const rate = float(0).toVar();
     If(note.w.greaterThan(0.5).and(length(note.xyz).greaterThan(1e-9)), () => {
       const low = floor(note.w.div(PAIR));
       const high = note.w.sub(low.mul(PAIR));
@@ -126,10 +130,11 @@ export function createFaults(world: World) {
             .negate()
             .div(speed),
         );
+        rate.assign(max(closing.mul(speed), 0).div(PLATE_SIM_MAX_RATE));
       });
     });
     const kept = world.fault.node.element(slot);
-    kept.assign(vec4(closing, kept.yzw));
+    kept.assign(vec4(closing, kept.yz, rate));
   });
 
   // One round reaches one cell further; an even number, so the notes end

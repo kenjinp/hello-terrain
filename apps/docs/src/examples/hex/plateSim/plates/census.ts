@@ -8,6 +8,7 @@ import {
   COUNTER_JOINS,
   COUNTER_ARC_LAID,
   COUNTER_ARC_SITES,
+  ARC_SITE_SCALE,
   COUNTER_COAST,
   COUNTER_CRUST_LAID,
   COUNTER_SEA_SEDIMENT_MOVED,
@@ -167,7 +168,7 @@ export function takeCensus(
     riverLaid += count(COUNTER_RIVER_LAID) / RIVER_SCALE;
     coast += count(COUNTER_COAST);
     arcLaid += count(COUNTER_ARC_LAID) / RIVER_SCALE;
-    arcSites += count(COUNTER_ARC_SITES);
+    arcSites += count(COUNTER_ARC_SITES) / ARC_SITE_SCALE;
     seaFixed += count(COUNTER_SEA_FIXED) / RIVER_SCALE;
     seaCells += Math.max(area - continent, 0);
     seaSedimentLost +=

@@ -102,6 +102,8 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   // (`systems/grade.ts`).
   // And third: how far the plate there is bent up or down by the loads
   // around it (`systems/flex.ts`).
+  // And last: how fast the plates at the boundary nearby are closing, as
+  // a share of top speed (`systems/faults.ts`).
   const faultData = new Float32Array(slotCount * 4);
   for (let slot = 0; slot < slotCount; slot++) faultData.fill(1, slot * 4, slot * 4 + 2);
   const faultAttribute = new StorageBufferAttribute(faultData, 4);

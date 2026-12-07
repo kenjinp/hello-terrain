@@ -40,6 +40,8 @@ export const COUNTER_SEA_SEDIMENT_SETTLED = 20;
 export const COUNTER_SEA_SEDIMENT_MOVED = 21;
 export const COUNTER_ARC_LAID = 22;
 export const COUNTER_ARC_SITES = 23;
+/** Arc sites are counted in whole numbers of 1/`ARC_SITE_SCALE` of a cell. */
+export const ARC_SITE_SCALE = 16;
 export const SEA_SEDIMENT_SCALE = 4096;
 /** Crust handed back to a plate's collision belts, in units of `RIVER_SCALE` (`behaviours/mountains.ts`). */
 export const COUNTER_CRUST_LAID = 24;
