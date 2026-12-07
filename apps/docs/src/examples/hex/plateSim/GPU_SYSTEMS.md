@@ -1840,3 +1840,55 @@ localization/rupture and actual interactive L9 pacing remain open. Both scenes
 still await diagnostic advancement and the transitional CPU fracture bridge;
 simply replacing that loop with submit would violate the bridge's requirement
 for drained GPU work before ownership changes.
+
+
+## Verified initial velocity for local equilibrium
+
+Optional `initialVelocity(slot)` supplies a paired tangent velocity in physical
+units. Initialization scales it with the new load, computes its residual using
+the original element operator, and retains the full new load norm as the
+relative-error denominator. Phase6 performs this initialization check. An
+immediate completion requires1e-10; otherwise CG continues from the supplied
+velocity with the unchanged1e-10 recursive and1e-6 fresh-publication limits.
+A zero load explicitly clears a nonzero guess. Nonfinite guesses and failed
+operator evaluation cannot publish. This is a numerical initial value, not a
+physical lag or a relaxed force balance. The default path remains unchanged.
+
+All30 solver groups pass L3/L8/L9, including exact/nearby/perturbed guesses,
+changed resistance, zero load, invalid input,1e-12/1e12 physical scaling and
+recovery. Exact supplied solutions require zero iterations; a1.192e-7 relative
+initial error still iterates under the retained1e-10 target. The11 default
+and21 coefficient-revision groups at L3/L9 preserve every previous case value.
+The separate strict full-field tiny-correction subtraction witness remains
+unresolved; this change does not claim to fix it.
+
+The coupled fixture stores previous velocity only after successful equilibrium
+and material publication. A separate store pass keeps the portable maximum
+at eight bindings. It adds16,810,000B at L9, for610,794,724B total optional
+fixture state. All six physical groups pass L5/L8/L9. L9 amplitudes differ
+from the zero-start experiment by at most1.950e-12; inventory error is below
+3.820e-14 and temporal refinement ratio is2.010418. Final-step CG iterations
+for dt2/1/.5Myr fall from88 to76/73/71 (L8:70/68/66; L5:47/46/44).
+
+RTX4090/Chrome158 fixed512-tick warm transactions cost734.492/718.480/317.674ms
+GPU and26.1/24.5/28.3ms CPU submission, with largest grouped work11.767/
+11.140/11.694ms. An earlier paired-fixture run measured627.716/285.593/
+650.401ms. This variability does not establish a robust timing improvement
+from the iteration reduction. The final first transaction costs885.159ms GPU
+and3427.2ms CPU submission with shader construction. These budgets include
+idle work after convergence and are not rendered frame measurements.
+
+The first prototype exposed a void atomic-write callback emitted as a value;
+statement callbacks fix its WGSL. Adding velocity storage to the material
+publication shader exceeded eight bindings; a separate gated store fixes it.
+The first nearby-guess fixture multiplied paired words separately, adding
+fine-grid noise and correctly requiring38/44 iterations at L8/L9 instead of
+the expected zero. Paired multiplication fixes that fixture. A subsequent
+prototype accepted guesses at the existing1e-6 publication limit; the final
+version strengthens this shortcut to1e-10 to retain both original accuracy
+requirements. All intermediate records and source maps remain in evidence.
+
+The final map matches212 sources; docs typecheck and focused lint pass. Live
+physics and the73/32/4 feature result are unchanged. Thermal history/reference
+selection, live local deformation, physical localization/rupture, the CPU
+fracture bridge and final actual L9 pacing remain open.

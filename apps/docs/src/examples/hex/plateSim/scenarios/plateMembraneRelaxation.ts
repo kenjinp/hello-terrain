@@ -22,6 +22,7 @@ export async function checkPlateMembraneRelaxation(
   timed?: (run: () => void) => Promise<unknown>,
   normalizeLoad = true,
   reuseCoefficients = false,
+  initialGuess = false,
 ) {
   const mesh = createPlateTriangleMesh(level),
     n = 2 ** level,
@@ -40,6 +41,10 @@ export async function checkPlateMembraneRelaxation(
     nonfinite = uniform(Number.NaN),
     attribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 8), 4),
     field = storage(attribute, "vec4", mesh.slots * 2),
+    velocityAttribute = initialGuess
+      ? new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4)
+      : undefined,
+    velocity = velocityAttribute ? storage(velocityAttribute, "vec4", mesh.slots) : undefined,
     pressureAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots), 1),
     pressureField = storage(pressureAttribute, "float", mesh.slots),
     loadAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4),
@@ -55,6 +60,7 @@ export async function checkPlateMembraneRelaxation(
     const slot = uint(instanceIndex);
     field.element(slot.mul(2)).assign(vec4(0));
     field.element(slot.mul(2).add(1)).assign(vec4(0));
+    velocity?.element(slot).assign(vec4(0));
     If(mesh.active(slot), () => {
       const z = mesh.position(slot).z,
         c = z
@@ -129,6 +135,7 @@ export async function checkPlateMembraneRelaxation(
     cacheMatrix: true,
     normalizeLoad,
     coefficientRevision: reuseCoefficients ? uint(0) : undefined,
+    initialVelocity: velocity ? (slot) => velocity.element(slot) : undefined,
     drive: (slot) => load.element(slot),
   });
   const flux = createPlateMembraneFlux({
@@ -158,7 +165,20 @@ export async function checkPlateMembraneRelaxation(
   })()
     .compute(mesh.slots)
     .setName("plateSimLocalRelaxationPublish");
-  const afterSolve = [...flux.passes, ...transport.passes, publish],
+  const rememberVelocity = Fn(() => {
+    if (velocity)
+      If(solver.complete.and(transport.complete), () => {
+        velocity.element(instanceIndex).assign(solver.solution(uint(instanceIndex)));
+      });
+  })()
+    .compute(mesh.slots)
+    .setName("plateSimLocalRelaxationRememberVelocity");
+  const afterSolve = [
+      ...flux.passes,
+      ...transport.passes,
+      publish,
+      ...(velocity ? [rememberVelocity] : []),
+    ],
     budget = 512,
     derivative =
       ((9.81e-6 * (MANTLE_DENSITY - CRUST_DENSITY) * CRUST_DENSITY) / MANTLE_DENSITY) *
@@ -169,7 +189,8 @@ export async function checkPlateMembraneRelaxation(
       (6 * referenceColumn * derivative * 1e12 * secondsPerMyr) /
       (basalDrag * radius * radius + 22 * viscosity * layerMetres),
     cases: { name: string; pass: boolean; [key: string]: unknown }[] = [],
-    timings: unknown[] = [];
+    timings: unknown[] = [],
+    warmTimings: unknown[] = [];
   const configure = () => {
     renderer.compute(reset);
     renderer.compute(seed);
@@ -228,7 +249,10 @@ export async function checkPlateMembraneRelaxation(
       const initial = await measure();
       if (timed) timings.push(await timed(step));
       else step();
-      for (let k = 1; k < duration / interval; k++) step();
+      for (let k = 1; k < duration / interval; k++) {
+        if (initialGuess && timed && k === 1) warmTimings.push(await timed(step));
+        else step();
+      }
       const result = await observe(),
         expected = initial.amplitude * Math.exp(-lambda * duration),
         relativeError = Math.abs(result.amplitude / expected - 1),
@@ -302,8 +326,10 @@ export async function checkPlateMembraneRelaxation(
       pressureScale,
       normalizeLoad,
       reuseCoefficients,
+      initialGuess,
       budget,
       timings,
+      warmTimings,
       bytes:
         mesh.bytes +
         solver.bytes +
@@ -311,12 +337,14 @@ export async function checkPlateMembraneRelaxation(
         flux.bytes +
         transport.bytes +
         attribute.array.byteLength +
+        (velocityAttribute?.array.byteLength ?? 0) +
         pressureAttribute.array.byteLength +
         loadAttribute.array.byteLength +
         clockAttribute.array.byteLength,
     };
   } finally {
-    for (const pass of [reset, seed, prepare, prepareLoad, publish]) pass.dispose();
+    for (const pass of [reset, seed, prepare, prepareLoad, publish, rememberVelocity])
+      pass.dispose();
     transport.dispose();
     flux.dispose();
     solver.dispose();

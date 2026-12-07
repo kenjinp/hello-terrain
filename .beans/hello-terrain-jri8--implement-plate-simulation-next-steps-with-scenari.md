@@ -5,8 +5,9 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-06T23:51:10Z
+updated_at: 2026-12-07T00:05:02Z
 ---
+
 
 
 
@@ -341,3 +342,8 @@ Optional depth in the shared GPU cooling helper passes407 independent image-temp
 ## GPU coefficient reuse checkpoint
 
 Optional coefficientRevision reuses completed local stiffness/multilevel diagonals; GPU invalidates/rebuilds changed versions and rejects mid-transaction revision changes before publication. Adds16B/two initialization gates/no iteration pass. All21groupsL3/8/9;original14normalized and11defaultcases exact. Six closed-feedbackgroupsL5/8/9 reproduce every earlier value except assembly count. L9fixed512ticks338.287mscold/310.985reused,pressure304.438ms;still91/88iterations. Coupled678.790/322.692/323.038ms GPU;firstgroup60.295ms,warmmax4.886ms;notrenderedpacing. Fullstorage593984724B,8bindings. Typecheck/lintpass;212sourcesmatch. Evidencecoefficient-reuse-artifacts.json SHAba825e405275efc42dd3648066dc2e6f11180f1c0b8ec902aaba4649ff7dc69e. Livefeatures73/32/4,thermal/rupture integration, CPUfracturebridge andfinalinteractivepacingremainopen.
+
+
+## Initial velocity checkpoint
+
+GPU optional initialVelocity uses original-operator residual, full new-load denominator and physical scaling. Immediate completion requires1e-10; continuing CG retains1e-10/1e-6 solve/publication limits.30groupsL3/8/9pass;11default+21revisiongroupsL3/9exact. Six coupledphysicalgroupsL5/8/9pass;L9finaliterations88→76/73/71,amplitudediff<=1.950e-12,mass<=3.820e-14,refinement2.010418. Previousvelocityonevec4/nodeplusseparategatedstorekeeps8bindings;total610794724B. WarmGPU734/718/318msfixed512ticks,earlier628/286/650ms:contentionprecludesrobusttimingclaim. ColdCPU3427ms;notinteractivepacing. RetainedWGSLvoid/bindingandunpairedfixturefailures;finalinitialshortcutstrengthenedto1e-10.27artifactmanifest63b8747043670bb23bfdf8a35cdafd572782d20863fceb28924af26389b77578;212sourcesmatch;typecheck/lintpass. Live73/32/4andthermal/rupture/pacinggatesremainopen.

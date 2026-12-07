@@ -32,6 +32,7 @@ export async function checkPlateMembraneBalance(
   cacheMatrix = false,
   normalizeLoad = false,
   cacheRevisions = false,
+  initialGuess = false,
 ) {
   if (!Number.isInteger(budget) || budget < 2 || budget > 4097)
     throw new Error("Local balance fixture needs2..4097 submitted iterations");
@@ -43,6 +44,7 @@ export async function checkPlateMembraneBalance(
     scalarDrive = uniform(0),
     magnitude = uniform(1),
     revision = uniform(0, "uint"),
+    guessFactor = uniform(0),
     heterogeneous = uniform(0, "int"),
     targetAttribute = new StorageBufferAttribute(new Float32Array(mesh.slots * 4), 4),
     target = storage(targetAttribute, "vec4", mesh.slots),
@@ -139,6 +141,13 @@ export async function checkPlateMembraneBalance(
       cacheMatrix,
       normalizeLoad,
       coefficientRevision: cacheRevisions ? revision : undefined,
+      initialVelocity: initialGuess
+        ? (slot) =>
+            vec4(
+              multiplyFloatPair(target.element(slot).xy, guessFactor),
+              multiplyFloatPair(target.element(slot).zw, guessFactor),
+            )
+        : undefined,
       drive: (slot) => load.element(slot),
       etaH: viscosity,
       basal,
@@ -456,6 +465,86 @@ export async function checkPlateMembraneBalance(
           restored.actual.every((v, i) => v === manufactured.actual[i]),
       });
     }
+    if (initialGuess) {
+      const solveGuess = async (factor: number, scenario = 0, solveEta = 0.05) => {
+        guessFactor.value = factor;
+        configure(scenario, solveEta);
+        solver.tick(renderer, budget);
+        return observe();
+      };
+      for (const factor of [1, 1 - 1e-7, 0.8]) {
+        const result = await solveGuess(factor);
+        cases.push({
+          name: `original-equation validation of initial velocity factor ${factor}`,
+          flags: result.flags,
+          diagnostics: result.diagnostics,
+          relativeError: result.error,
+          pass:
+            result.flags[0] === 3 &&
+            result.flags[2] === 0 &&
+            result.diagnostics[8] <= 1e-6 &&
+            result.error < 3e-5 &&
+            (factor === 1 ? result.flags[1] === 0 : result.flags[1] > 0),
+        });
+      }
+      const zeroGuess = await solveGuess(1, 2);
+      cases.push({
+        name: "zero load discards nonzero initial velocity before publication",
+        flags: zeroGuess.flags,
+        pass:
+          zeroGuess.flags[0] === 3 &&
+          zeroGuess.flags[1] === 0 &&
+          zeroGuess.actual.every((v) => v === 0),
+      });
+      const changed = await solveGuess(1, 0, 0.1);
+      cases.push({
+        name: "old exact velocity is re-solved when physical resistance changes",
+        flags: changed.flags,
+        diagnostics: changed.diagnostics,
+        pass:
+          changed.flags[0] === 3 &&
+          changed.flags[2] === 0 &&
+          changed.flags[1] > 0 &&
+          changed.diagnostics[8] <= 1e-6 &&
+          changed.error > 0.01,
+      });
+      const invalidGuess = await solveGuess(NaN);
+      cases.push({
+        name: "nonfinite initial velocity cannot publish",
+        flags: invalidGuess.flags,
+        pass:
+          invalidGuess.flags[0] === 4 &&
+          invalidGuess.flags[2] !== 0 &&
+          invalidGuess.actual.every((v) => v === 7),
+      });
+      if (normalizeLoad)
+        for (const scale of [1e-12, 1e12]) {
+          magnitude.value = scale;
+          const result = await solveGuess(1);
+          cases.push({
+            name: `initial physical velocity uses normalized load units at scale ${scale}`,
+            flags: result.flags,
+            diagnostics: result.diagnostics,
+            relativeError: result.error,
+            pass:
+              result.flags[0] === 3 &&
+              result.flags[2] === 0 &&
+              result.flags[1] === 0 &&
+              result.error < 3e-5 &&
+              result.diagnostics[8] <= 1e-6,
+          });
+        }
+      magnitude.value = 1;
+      const recoveredGuess = await solveGuess(0);
+      cases.push({
+        name: "reset after invalid initial velocity recovers original exact solution",
+        flags: recoveredGuess.flags,
+        pass:
+          recoveredGuess.flags[0] === 3 &&
+          recoveredGuess.flags[2] === 0 &&
+          recoveredGuess.actual.every((v, i) => v === manufactured.actual[i]),
+      });
+    }
     let stageTiming;
     if (timed) {
       configure(0);
@@ -473,6 +562,7 @@ export async function checkPlateMembraneBalance(
       cacheMatrix,
       normalizeLoad,
       cacheRevisions,
+      initialGuess,
       cacheTimings,
       bytes: solver.bytes,
       meshBytes: mesh.bytes,
