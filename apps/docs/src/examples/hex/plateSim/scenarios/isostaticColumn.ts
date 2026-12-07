@@ -9,6 +9,7 @@ import { isostaticColumn } from "../behaviours/isostaticColumn";
 export async function checkIsostaticColumn(
   renderer: WebGPURenderer,
   timed?: (run: () => void) => Promise<unknown>,
+  referenceDatums = false,
 ) {
   type Sample = {
     name: string;
@@ -19,6 +20,7 @@ export async function checkIsostaticColumn(
     referenceAnomaly: number[];
     offset: number;
     referenceOffset: number;
+    referenceElevation: number;
     mantle: number;
     water: number;
     gravity: number;
@@ -40,6 +42,7 @@ export async function checkIsostaticColumn(
     referenceAnomaly: [0, 0],
     offset: 0,
     referenceOffset: 0,
+    referenceElevation: 0,
     mantle: 3300,
     water: 1000,
     gravity: 9.81,
@@ -118,6 +121,57 @@ export async function checkIsostaticColumn(
     ["overflowing layer moment", { h: [1e30, 0, 35, 0] }],
   ] as [string, Partial<Sample>][])
     samples.push(sample(name, { ...changes, valid: false }));
+  let gaugeStart = 0;
+  if (referenceDatums) {
+    const original = samples.filter((s) => s.valid && !s.weak);
+    for (const elevation of [-2.6, 0.4])
+      for (const s of original)
+        samples.push({
+          ...s,
+          name: `${s.name}; reference elevation ${elevation} km`,
+          referenceElevation: elevation * s.scale,
+        });
+    for (const elevation of [-12, -2.6, -1e-6, 0, 1e-6, 0.4, 8]) {
+      samples.push(
+        sample(`identical columns at elevation ${elevation} km`, {
+          h: [0, 0, 35, 0],
+          referenceElevation: elevation,
+        }),
+      );
+      for (const c of [0, 20, 35, 55, 80])
+        samples.push(
+          sample(`sea-level crossing C=${c}, reference elevation ${elevation} km`, {
+            h: [0, 0, c, 0],
+            referenceElevation: elevation,
+          }),
+        );
+    }
+    gaugeStart = samples.length;
+    // Both reference columns have exactly the same mass above the compensation
+    // plane, but different elevations and pressure integrals. Changing between
+    // them may only add a spatially constant pressure offset.
+    for (const [c, elevation] of [
+      [35, 0.5],
+      [25, -1],
+    ])
+      for (const current of [40, 15])
+        samples.push(
+          sample(`reference gauge C=${c}, current C=${current}`, {
+            h: [0, 0, current, 0],
+            ref: [0, 0, c, 0],
+            mantle: 3200,
+            water: 800,
+            referenceElevation: elevation,
+          }),
+        );
+    for (const elevation of [NaN, Infinity, 1e30, -1e30])
+      samples.push(
+        sample(`invalid reference elevation ${elevation}`, {
+          referenceElevation: elevation,
+          valid: false,
+        }),
+      );
+  }
   const data = new Float32Array(
       samples.flatMap((s) => [
         ...s.h,
@@ -128,7 +182,7 @@ export async function checkIsostaticColumn(
         ...s.ref,
         ...s.referenceAnomaly,
         s.gravity,
-        0,
+        s.referenceElevation,
       ]),
     ),
     sourceAttribute = new StorageBufferAttribute(data, 4),
@@ -148,6 +202,7 @@ export async function checkIsostaticColumn(
       anomaly: thermal.xy,
       referenceThickness: ref,
       referenceAnomaly: refThermal.xy,
+      referenceElevationKm: referenceDatums ? refThermal.w : undefined,
       mantleDensity: thermal.z,
       waterDensity: thermal.w,
       gravity: refThermal.z,
@@ -195,7 +250,7 @@ export async function checkIsostaticColumn(
       }
       return [mass, first];
     };
-    const ref = integrate(s.ref, s.referenceAnomaly, s.referenceOffset, 0);
+    const ref = integrate(s.ref, s.referenceAnomaly, s.referenceOffset, s.referenceElevation);
     let low = -50 * s.scale,
       high = 50 * s.scale;
     for (let k = 0; k < 64; k++) {
@@ -222,6 +277,7 @@ export async function checkIsostaticColumn(
             ref: values.slice(12, 16),
             referenceAnomaly: values.slice(16, 18),
             gravity: values[18],
+            referenceElevation: values[19],
           },
           observed = Array.from(actual.subarray(i * 4, i * 4 + 2)),
           expected = s.valid ? reference(uploaded, 400 * s.scale) : [0, 0],
@@ -285,6 +341,28 @@ export async function checkIsostaticColumn(
       weakError: 0,
       pass: scalingError < 2e-6,
     });
+    if (referenceDatums) {
+      const first = gaugeStart * 4,
+        elevationError = Math.max(
+          Math.abs(actual[first] - actual[first + 8]),
+          Math.abs(actual[first + 4] - actual[first + 12]),
+        ),
+        pressureDifference = actual[first + 1] - actual[first + 5],
+        alternateDifference = actual[first + 9] - actual[first + 13],
+        error = Math.max(
+          elevationError,
+          Math.abs(pressureDifference - alternateDifference) / Math.abs(pressureDifference),
+        );
+      cases.push({
+        name: "equal-mass reference changes only the pressure gauge",
+        observed: [elevationError, pressureDifference, alternateDifference],
+        expected: [0, pressureDifference, pressureDifference],
+        error,
+        gaugeError: 0,
+        weakError: 0,
+        pass: error < 2e-6,
+      });
+    }
     run();
     const repeated = await read();
     cases.push({
