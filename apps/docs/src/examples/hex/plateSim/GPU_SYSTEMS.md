@@ -1936,3 +1936,94 @@ manifest `reference-datum-artifacts.json` inventories seven artifacts; SHA-256
 | `hardware-reference-datum-level-0.json` | `768ee35493500b977277eacbada21753bc67c884b68e1a545875fb111855a058` |
 | `hardware-reference-datum-feedback-level-9.json` | `44fc32cca58d0a2f9c1527e976c0f69135cfd8314c8e3ec8dc8c5a6e3f155f6c` |
 | `harness-gpu-reference-datum.js.map` | `9e39861fc265bdce593b06357e643db2de6ea79dce4e0a7aab0a68ba10a7be4d` |
+
+
+## Conservative column heat conduction (isolated)
+
+`behaviours/columnHeat` advances `C*dT/dt=d/dz(k*dT/dz)+Q` by a backward-Euler
+finite-volume step. Cells may have different positive thicknesses, volumetric
+heat capacities and conductivities. The interface conductance is the reciprocal
+of the sum of the half-cell thermal resistances. Each boundary independently
+prescribes temperature or heat flux. Inputs use m, seconds, K, J/(m³K), W/(mK),
+and W/m³; downward boundary flux is positive. There is no numerical timestep
+cap, temperature clamp, or age reset.
+
+The GPU solves temperature increments with a direct tridiagonal factorization.
+A positive Schur-complement recurrence retains heat capacity in stiff steps;
+one residual correction reuses those factors against the original flux balance.
+Paired temperature words preserve weak heating. The returned compensated
+increment budget is separate from the final rounding of stored temperatures;
+both are checked independently. Nonfinite, invalid or negative final
+temperatures reject the whole column and produce zero scratch. The caller owns
+transactional publication across coupled columns. This helper itself creates
+no storage or pass and selects no thermal grid, basal depth or reference profile.
+
+The344 groups at each of1/24/48 depth cells pass independent dense pivoted
+equations and heat accounting: all four temperature/flux boundary combinations,
+heterogeneous capacities/conductivities, intervals1e-8 to1000Myr, radiogenic
+heating, distributed heat removal, maximum principle, zero interval, unit
+covariance, exact repeat, overflow and invalid inputs. The24-cell maximum
+compensated budget error is2.394e-12 against2e-9; the stored-temperature heat
+error is1.866e-8 against2e-6. The one-cell stiff stress case reaches3.255e-10
+for the compensated budget. Its weakest stored-temperature changes reach
+1.516e-6, still under2e-6. No existing feature criterion changed.
+
+A separately evolved Dirichlet sine mode passes four groups at each of12/24/48
+cells, using16/32/64 physical steps over10Myr. Temporal-error ratios are
+1.988/1.994, demonstrating first-order backward Euler. Measured spatial decay
+rate errors are.00569854/.00142708/.000356923; refinement ratios3.993/3.998
+demonstrate second-order convergence on the uniform depth grid. Discrete-mode
+amplitude error is below3.631e-14, and the evolved heat budget below1.693e-13.
+The24-cell grid is a benchmark, not a selected grid for young ridge geotherms.
+
+The same evolution kernel checks every column in batches of263,169 and
+1,050,625, corresponding to L8/L9 atlas capacities. All three trials pass at
+each capacity with identical amplitudes and no readback-dependent decisions.
+The L9 fixture owns201,720,032B, split across two100,860,000B temperature
+bindings plus diagnostics; each binding stays below128MiB. The advance pass
+uses three bindings. Coefficients are uniform in this batch benchmark, and
+independent columns publish in place; this is not the storage or timing of a
+live coupled thermal/material transaction.
+
+RTX4090/Chrome158/driver610.88 measurements:
+
+| Batch | First run GPU ms | Later repeated GPU ms | First CPU submission ms |
+|---|---|---|---|
+| L8 capacity |89.689 /89.831 /90.947|2.840 /2.857 /2.853|51.5; repeat61.3|
+| L9 capacity |206.180 /11.581 /11.601|11.580 /11.596 /11.579|51.8; repeat57.2|
+
+Warm CPU submission is0–.1ms at this timer's resolution. These samples expose
+substantial cold/warm variation; they do not isolate driver compilation from
+GPU clock changes or shared contention. No rendered-frame improvement is
+claimed. Shader depth loops replace the first1,450,519-character unrolled
+prototype while preserving every then-current case value. The final generic
+24-cell shader, including residual correction, is159,025characters; the
+uniform-coefficient evolution shader is156,572characters.
+
+Early evidence retains a missing scratch-harness export, an incorrect audit
+normalization by nearly zero net heat, and an observer that collapsed paired
+words before subtracting a tiny change. Those observer errors were corrected
+without changing their numerical limits. The original stiff one-cell budget
+failure4.475e-9 at a2e-9 limit was a numerical issue: residual correction fixes
+it. Keeping the compensated increment budget distinct from rounded owner
+temperatures avoids claiming more precision than their two-word representation.
+
+All215 frozen source files match; docs typecheck and focused lint pass. Live
+features remain73pass/32fail/4deferred. Thermal advection, strain heating and
+vertical material motion, melt/latent heat, reference/composition selection,
+live local mechanics, physical rupture and final interactive pacing remain open.
+This is a conduction building block, not a claim that the full thermal model
+or the original scenario targets are complete.
+
+Reproduce with `gpu-column-heat-final`, `runColumnHeatCheck(label,depthCells)`
+and `runColumnHeatEvolutionCheck(label,depthCells,columns)`. The task-data
+manifest `column-heat-artifacts.json` inventories55 artifacts, including failed
+prototypes; SHA-256
+`db4a6999e3e11c3b4af9786404aa8261b04efd51905022043aec20ce07f05161`.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-column-heat-final-24-level-0.json` | `4158a863811b865d88ff4136940f878a2b136edef40ad9a229df4d36de2fa7ae` |
+| `hardware-column-heat-batch-repeat-level9-level-0.json` | `0a67b58015f132e3a273238befb2e5666a076d361d938a057c58380578d25460` |
+| `hardware-column-heat-evolution-final-48-level-0.json` | `3c9fe6b25540f39e61b93f124c48e7642a90223b8828eb79a7b4f3151bc43870` |
+| `harness-gpu-column-heat-final.js.map` | `53c005553442a17a1b514f4f36445d840926381b4c08e15a1a25894f2bcec15b` |

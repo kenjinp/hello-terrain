@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-07T00:13:23Z
+updated_at: 2026-12-07T00:34:00Z
 ---
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
@@ -331,3 +331,7 @@ GPU optional initialVelocity uses original-operator residual, full new-load deno
 ## Known-elevation reference checkpoint
 
 Optional referenceElevationKm sets common sea-level mass datum from a physical reference column.506 independent density integration checks pass, max6.159e-8;400/800km compensation agreement2.281e-11.161 defaultcases and159 explicit-zero originalinputs exact; sixcoupledgroupsL5/8/9 preserveallphysicalvalues/iterations. No livepass/state change.503inputs48,288B/two bindings;128evaluations4.575/4.527/4.519msGPU,notfull-grid/pacing. Typecheck/lintpass,212frozensources;7artifactmanifest6274dee5c469f5639c9c944406a2377f81fab8b9bd44ec88e577f92487a0c643. Live73/32/4,thermalhistory/localmechanics/rupture andfinalinteractivepacingremainopen.
+
+## Column heat conduction checkpoint
+
+Paired GPU finite-volume backward-Euler conduction, heterogeneous layers and temperature/flux boundaries; positive Schur complement plus one residual correction.344 groups each1/24/48cells pass; compensated heat error<=3.255e-10 at2e-9, stored-temperature error<=1.516e-6 at2e-6. Four eigenmode groups each12/24/48cells show first-order time ratios1.988/1.994 and second-order space3.993/3.998. L8/L9 atlas-capacity all-column audits pass, L9 state201720032B/two100860000B temperature bindings plusdiagnostics. RepeatedL9GPU11.58–11.60ms,first206.18ms;CPUfirst51.8ms,warm0–.1ms. Cold/warmvariationnotfullyattributed,notrenderedpacing.215frozensources,typecheck/lintpass,55artifactmanifestdb4a6999e3e11c3b4af9786404aa8261b04efd51905022043aec20ce07f05161. Retainedfailedobserver/stiffsolveprototypes. Isolatedconductiononly; thermaladvection/materialmotion/reference/melt andlivephysics/rupture/73-32-4features/finalpacingremainopen.
