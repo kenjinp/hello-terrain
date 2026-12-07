@@ -5,28 +5,8 @@ status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-05T18:55:59Z
-updated_at: 2026-12-07T00:05:02Z
+updated_at: 2026-12-07T00:13:23Z
 ---
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 Implement NEXT_STEPS.md A–F and two small fixes while preserving all passing checks and deferred physics. Record device, full level-8 baseline and final results, isolated conservation before/after suites, level agreement, and measured level-9 cost. Commit on fm/terrain-plate-scenarios; validation and fast-forward publication follow firstmate direction.
 
@@ -347,3 +327,7 @@ Optional coefficientRevision reuses completed local stiffness/multilevel diagona
 ## Initial velocity checkpoint
 
 GPU optional initialVelocity uses original-operator residual, full new-load denominator and physical scaling. Immediate completion requires1e-10; continuing CG retains1e-10/1e-6 solve/publication limits.30groupsL3/8/9pass;11default+21revisiongroupsL3/9exact. Six coupledphysicalgroupsL5/8/9pass;L9finaliterations88→76/73/71,amplitudediff<=1.950e-12,mass<=3.820e-14,refinement2.010418. Previousvelocityonevec4/nodeplusseparategatedstorekeeps8bindings;total610794724B. WarmGPU734/718/318msfixed512ticks,earlier628/286/650ms:contentionprecludesrobusttimingclaim. ColdCPU3427ms;notinteractivepacing. RetainedWGSLvoid/bindingandunpairedfixturefailures;finalinitialshortcutstrengthenedto1e-10.27artifactmanifest63b8747043670bb23bfdf8a35cdafd572782d20863fceb28924af26389b77578;212sourcesmatch;typecheck/lintpass. Live73/32/4andthermal/rupture/pacinggatesremainopen.
+
+## Known-elevation reference checkpoint
+
+Optional referenceElevationKm sets common sea-level mass datum from a physical reference column.506 independent density integration checks pass, max6.159e-8;400/800km compensation agreement2.281e-11.161 defaultcases and159 explicit-zero originalinputs exact; sixcoupledgroupsL5/8/9 preserveallphysicalvalues/iterations. No livepass/state change.503inputs48,288B/two bindings;128evaluations4.575/4.527/4.519msGPU,notfull-grid/pacing. Typecheck/lintpass,212frozensources;7artifactmanifest6274dee5c469f5639c9c944406a2377f81fab8b9bd44ec88e577f92487a0c643. Live73/32/4,thermalhistory/localmechanics/rupture andfinalinteractivepacingremainopen.

@@ -1203,15 +1203,15 @@ localization/rupture, feature mismatches and final rendered pacing remain open.
 
 `behaviours/isostaticColumn` accepts four layer thicknesses ordered downward,
 their densities, signed zeroth/first density-anomaly moments measured down from
-the same surface, ambient mantle/water densities, gravity and a flat reference
-column. A possible layer order is S/V/C/basalt; basalt is explicit input, not
+the same surface, ambient mantle/water densities, gravity and a reference
+column at a specified elevation (zero by default). A possible layer order is S/V/C/basalt; basalt is explicit input, not
 inferred from a continental threshold. One common reference must apply across
 the connected physical model. Numerical validity does not prove that arbitrary
 moments represent a positive density profile; their physical construction is
 the caller's responsibility.
 
 Let B=sum[(rho_m-rho_i)*h_i]-anomaly0 and
-M=sum[(rho_m-rho_i)*h_i*midDepth_i]-anomaly1. Local mass balance gives
+M=sum[(rho_m-rho_i)*h_i*midDepth_i]-anomaly1. For a zero-elevation reference, local mass balance gives
 `e=(B-Bref)/rho_m` above water and `(B-Bref)/(rho_m-rho_w)` below water.
 The depth-integrated horizontal pressure difference is
 `g*(M-Mref-e*(B+Bref)/2)`. Terms containing the common compensation plane
@@ -1892,3 +1892,47 @@ The final map matches212 sources; docs typecheck and focused lint pass. Live
 physics and the73/32/4 feature result are unchanged. Thermal history/reference
 selection, live local deformation, physical localization/rupture, the CPU
 fracture bridge and final actual L9 pacing remain open.
+
+
+## Known-elevation reference column
+
+`isostaticColumn` now accepts optional `referenceElevationKm`, relative to sea
+level. A submerged reference uses support rho_m-rho_w; an emerged reference
+uses rho_m. Its common mass datum is `B0=Bref-support(er)*er`. The current
+elevation is `(B-B0)/support(e)`, and pressure is
+`g*(M-Mref-[e*(B+B0)-er*(Bref+B0)]/2)`, with the existing km²-to-TN/m
+conversion. Thus an observed ridge elevation can set the sea-level datum
+without selecting a continental thermal thickness solely to fit ridge depth.
+The caller still supplies a physically justified density/temperature profile;
+this change selects no live reference or thermal history.
+
+Independent piecewise density quadrature and mass-balance bisection pass506
+checks, including reference elevations -12 to8km, mixed thermal/compositional
+anomalies, sea-level crossings, scale changes and invalid/overflowing inputs.
+Equal-mass reference columns at different elevations preserve elevation and
+spatial pressure differences. Maximum scaled error is6.159e-8; changing the
+compensation plane from400 to800scaled km changes the independent answer by
+at most2.281e-11. The original161 case records are exactly unchanged on the
+default path, and all159 original input cases are exact with explicit zero
+reference elevation. Six coupled membrane-feedback groups at each of L5/L8/L9
+preserve every previous physical result, including iteration counts.
+
+The helper adds no storage or pass. On RTX4090/Chrome158, the503-input fixture
+uses48,288B/two bindings;128 evaluations cost4.575/4.527/4.519ms GPU. The default
+159-input fixture costs4.316/4.341/4.324ms in the same run. These are small
+fixture timings, not full-grid or rendered performance measurements. Typecheck
+and focused lint pass; the frozen map matches212 plateSim sources. Live
+features remain73pass/32fail/4deferred; thermal evolution, live local mechanics,
+physical rupture and final interactive pacing are still open.
+
+Reproduce with bundle `gpu-reference-datum`,
+`runIsostaticColumnCheck(label,true)` (false for the original fixture), and
+`runPlateMembraneRelaxationCheck(level,label,true,true,true)`. The task-data
+manifest `reference-datum-artifacts.json` inventories seven artifacts; SHA-256
+`6274dee5c469f5639c9c944406a2377f81fab8b9bd44ec88e577f92487a0c643`.
+
+| Artifact | SHA-256 |
+|---|---|
+| `hardware-reference-datum-level-0.json` | `768ee35493500b977277eacbada21753bc67c884b68e1a545875fb111855a058` |
+| `hardware-reference-datum-feedback-level-9.json` | `44fc32cca58d0a2f9c1527e976c0f69135cfd8314c8e3ec8dc8c5a6e3f155f6c` |
+| `harness-gpu-reference-datum.js.map` | `9e39861fc265bdce593b06357e643db2de6ea79dce4e0a7aab0a68ba10a7be4d` |

@@ -12,7 +12,8 @@ import {
  * signed density moments are integral(deltaRho dz), integral(z*deltaRho dz),
  * with z measured down from this same surface. They may describe thermal or
  * compositional anomalies; their interpretation/offset is the caller's job.
- * The reference column has elevation zero and shares the layer densities.
+ * The reference column shares the layer densities and has a specified elevation
+ * relative to sea level (zero by default).
  * It must be the same reference throughout a connected physical model.
  * Input validity checks numerical range, not realizability of the supplied
  * anomaly moments; the caller owns the actual positive density profile.
@@ -20,9 +21,11 @@ import {
  * Local isostasy equates mass above a common plane below every density anomaly.
  * B=sum((rho_m-rho_i)*h_i)-anomaly0 is the buoyancy moment and
  * M=sum((rho_m-rho_i)*h_i*midDepth_i)-anomaly1 its first depth moment.
- * e=(B-Bref)/(rho_m-rho_water) underwater, or (B-Bref)/rho_m on land.
+ * A reference at er sets B0=Bref-support(er)*er, where support is rho_m-rho_water
+ * underwater and rho_m on land. Then e=(B-B0)/support(e).
  * The integrated horizontal pressure difference is
- * g*(M-Mref-e*(B+Bref)/2). Terms containing the common compensation depth
+ * g*(M-Mref-[e*(B+B0)-er*(Bref+B0)]/2).
+ * Terms containing the common compensation depth
  * cancel by isostasy, so no arbitrary depth/gauge or whole-column subtraction
  * remains. Paired arithmetic preserves weak differences between thick columns.
  *
@@ -37,6 +40,7 @@ export function isostaticColumn(input: {
   anomaly: Node;
   referenceThickness: Node;
   referenceAnomaly: Node;
+  referenceElevationKm?: Node;
   mantleDensity: Node;
   waterDensity: Node;
   gravity: Node;
@@ -47,6 +51,7 @@ export function isostaticColumn(input: {
     anomaly,
     referenceThickness,
     referenceAnomaly,
+    referenceElevationKm,
     mantleDensity,
     waterDensity,
     gravity,
@@ -70,6 +75,7 @@ export function isostaticColumn(input: {
       .and(waterDensity.lessThan(mantleDensity)),
   );
   valid.andAssign(finite(gravity).and(gravity.greaterThan(0)));
+  if (referenceElevationKm !== undefined) valid.andAssign(finite(referenceElevationKm));
   If(valid, () => {
     const moments = (h: Node, extra: Node) => {
       const depth = vec2(0).toVar(),
@@ -85,17 +91,36 @@ export function isostaticColumn(input: {
       return { buoyancy, first };
     };
     const current = moments(thickness, anomaly),
-      reference = moments(referenceThickness, referenceAnomaly),
-      difference = addFloatPair(current.buoyancy, reference.buoyancy.negate()).toVar(),
+      reference = moments(referenceThickness, referenceAnomaly);
+    const datum = reference.buoyancy.toVar();
+    if (referenceElevationKm !== undefined) {
+      const support = referenceElevationKm
+        .lessThan(0)
+        .select(mantleDensity.sub(waterDensity), mantleDensity);
+      datum.assign(
+        addFloatPair(
+          reference.buoyancy,
+          multiplyFloatPair(vec2(referenceElevationKm, 0), support).negate(),
+        ),
+      );
+    }
+    const difference = addFloatPair(current.buoyancy, datum.negate()).toVar(),
       submerged = difference.x.add(difference.y).lessThan(0),
       support = submerged.select(mantleDensity.sub(waterDensity), mantleDensity),
       elevation = divideFloatPairs(difference, vec2(support, 0)).toVar(),
       firstDifference = addFloatPair(current.first, reference.first.negate()).toVar(),
-      shift = multiplyFloatPairs(
-        elevation,
-        addFloatPair(current.buoyancy, reference.buoyancy),
+      shift = multiplyFloatPairs(elevation, addFloatPair(current.buoyancy, datum)).toVar();
+    if (referenceElevationKm !== undefined)
+      shift.assign(
+        addFloatPair(
+          shift,
+          multiplyFloatPair(addFloatPair(reference.buoyancy, datum), referenceElevationKm).negate(),
+        ),
+      );
+    const pressureMoment = addFloatPair(
+        firstDifference,
+        multiplyFloatPair(shift, float(-0.5)),
       ).toVar(),
-      pressureMoment = addFloatPair(firstDifference, multiplyFloatPair(shift, float(-0.5))).toVar(),
       // km² -> m², N/m -> TN/m. Gravity is supplied in m/s².
       pressure = multiplyFloatPair(multiplyFloatPair(pressureMoment, gravity), float(1e-6)).toVar();
     for (const value of [elevation, pressure])
