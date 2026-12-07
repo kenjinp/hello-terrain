@@ -1,7 +1,7 @@
 import { hexCanonical, hexLocate, hexNeighbors } from "@hello-terrain/hex";
 import * as THREE from "three/webgpu";
 import { CRUST_KM_PER_HEIGHT, LAND_METRES, SEDIMENT_METRES } from "../constants";
-import { CAUSE_COLLISION, CAUSE_UNDER_CONTINENT } from "../crust";
+import { CAUSE_COLLISION, CAUSE_UNDER_CONTINENT, CAUSE_UNDER_SEA_FLOOR } from "../crust";
 import { DEFAULT_PARAMS, createPlateSim } from "../index";
 import type { PlateSimParams } from "../types";
 
@@ -42,6 +42,9 @@ const ACCEPT: [string, number, number, number, boolean?][] = [
   ["oldest sea floor, Myr", 0, 300, 19],
   ["rock kept, %", 97, 103, 20],
 ];
+
+/** Squeeze over a slab is 0.7 at the trench and fades inland: above this is within about 50 km of it. */
+const TRENCH_MARK = 0.6;
 
 export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
   const LEVEL = options.level ?? 9;
@@ -142,6 +145,12 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
         const plate = new Int16Array(N).fill(-2);
         const cont = new Uint8Array(N);
         const elev = new Float32Array(N);
+        // Whether a slab is going under this cell right at the plate's edge.
+        const overSlab = new Uint8Array(N);
+        // Squeeze passed inland from a slab, wherever there is any.
+        const fromSlab = new Float32Array(N);
+        const thick = new Float32Array(N);
+        const beside = new Int32Array(N * 6).fill(-1);
         const slots: number[] = [];
         let crustSum = 0,
           landSed = 0,
@@ -153,7 +162,7 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           shallow = 0,
           oldest = 0;
         // Land above 3 km by what holds it up: nothing now, a collision, a slab under the continent, anything else.
-        const arc = { cells: 0, height: 0, crust: 0, highest: 0, high: 0 };
+        const arc = { cells: 0, height: 0, highest: 0, high: 0, drowned: 0, deep: 0 };
         const highBy = [0, 0, 0, 0];
         const highCrust = [0, 0, 0, 0];
         const highSqueeze = [0, 0, 0, 0];
@@ -163,6 +172,11 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           plate[s] = c.plate;
           cont[s] = c.continent ? 1 : 0;
           elev[s] = c.elevation;
+          thick[s] = c.crustKm;
+          if (c.cause === CAUSE_UNDER_CONTINENT || c.cause === CAUSE_UNDER_SEA_FLOOR) {
+            fromSlab[s] = c.squeeze;
+            if (c.squeeze > TRENCH_MARK) overSlab[s] = 1;
+          }
           slots.push(s);
           rock += c.crustKm / CRUST_KM_PER_HEIGHT + c.sediment / SEDIMENT_METRES;
           crustSum += c.crustKm / CRUST_KM_PER_HEIGHT;
@@ -175,26 +189,13 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
             if (c.elevation > -200) shallow++;
           }
           if (!c.continent) oldest = Math.max(oldest, c.age);
-          // The margin over a slab, where its arc should stand.
-          if (
-            c.continent &&
-            c.cause === CAUSE_UNDER_CONTINENT &&
-            c.squeeze > 0.3 &&
-            c.squeeze < 0.5
-          ) {
-            arc.cells++;
-            arc.height += c.elevation;
-            arc.crust += c.crustKm;
-            arc.highest = Math.max(arc.highest, c.elevation);
-            if (c.elevation > 1500) arc.high++;
-          }
           if (c.elevation > 3000) {
             const kind =
               c.squeeze < 0.05
                 ? 0
                 : c.cause === CAUSE_COLLISION
                   ? 1
-                  : c.cause === CAUSE_UNDER_CONTINENT
+                  : c.cause === CAUSE_UNDER_CONTINENT || c.cause === CAUSE_UNDER_SEA_FLOOR
                     ? 2
                     : 3;
             highBy[kind]++;
@@ -239,6 +240,7 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
             hexCanonical(out[m * 2], out[m * 2 + 1], LEVEL, can);
             const t = can[0] + n + (can[1] + n) * width;
             if (plate[t] === -2) continue;
+            beside[s * 6 + m] = t;
             if (plate[t] !== plate[s]) other++;
             else {
               const a = find(s),
@@ -302,6 +304,111 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
             `        of the starting rock: crust ${pc(crustSum)}%, sediment on continents ${pc(landSed)}%, on sea floor ${pc(seaSed)}%, volcanic ${pc(volc)}%; accounts: collisions ${pc(acc.crust)}%, rivers ${pc(acc.rivers)}%, arcs ${pc(acc.arcs)}%; plates merged so far: ${planet.status().welds}; mantle drift under the plates med/max cm/yr: ${(dr[Math.floor(dr.length / 2)] ?? 0).toFixed(1)}/${(dr[dr.length - 1] ?? 0).toFixed(1)}`,
           );
         }
+        // Trenches: the edge cells of a plate that has a slab going under
+        // it, and how far each is, across its own plate, from continent.
+        {
+          const far = new Int32Array(N).fill(-1);
+          const queue = new Int32Array(cells);
+          let head = 0,
+            tail = 0;
+          // A continent proper: island arcs are thick crust too, and stand at every trench.
+          const proper = (s: number) => cont[s] === 1 && (ccomp.get(cfind(s)) ?? 0) > cells * 0.001;
+          for (const s of slots) {
+            if (!proper(s)) continue;
+            far[s] = 0;
+            queue[tail++] = s;
+            // The margin over a slab, where its arc should stand.
+            if (fromSlab[s] > 0.3 && fromSlab[s] < 0.5) {
+              arc.cells++;
+              arc.height += elev[s];
+              arc.highest = Math.max(arc.highest, elev[s]);
+              if (elev[s] > 1500) arc.high++;
+              if (elev[s] < -2000) arc.deep++;
+              else if (elev[s] < -400) arc.drowned++;
+            }
+          }
+          while (head < tail) {
+            const s = queue[head++];
+            for (let m = 0; m < 6; m++) {
+              const t = beside[s * 6 + m];
+              if (t < 0 || far[t] >= 0 || plate[t] !== plate[s]) continue;
+              far[t] = far[s] + 1;
+              queue[tail++] = t;
+            }
+          }
+          const reach: number[] = [];
+          let trench = 0,
+            margin = 0,
+            none = 0;
+          for (const s of slots) {
+            if (!overSlab[s]) continue;
+            let edge_ = false;
+            for (let m = 0; m < 6; m++) {
+              const t = beside[s * 6 + m];
+              if (t >= 0 && plate[t] !== plate[s]) edge_ = true;
+            }
+            if (!edge_) continue;
+            trench++;
+            if (far[s] === 0) margin++;
+            if (far[s] < 0) none++;
+            else reach.push(far[s] * snap.cellKm);
+          }
+          reach.sort((a, b) => a - b);
+          // What lies inland of a trench that has continent at it, ring by ring.
+          {
+            const RINGS = [50, 100, 150, 200, 300, 400];
+            const inland = new Int32Array(N).fill(-1);
+            let h = 0,
+              t = 0;
+            for (const s of slots) {
+              if (!overSlab[s] || far[s] !== 0) continue;
+              let edge_ = false;
+              for (let m = 0; m < 6; m++) {
+                const u = beside[s * 6 + m];
+                if (u >= 0 && plate[u] !== plate[s]) edge_ = true;
+              }
+              if (!edge_) continue;
+              inland[s] = 0;
+              queue[t++] = s;
+            }
+            const rings = RINGS.map(() => ({ n: 0, cont: 0, h: 0, km: 0, sq: 0 }));
+            const most = RINGS[RINGS.length - 1] / snap.cellKm;
+            while (h < t) {
+              const s = queue[h++];
+              const ring = rings[RINGS.findIndex((km) => inland[s] * snap.cellKm < km)];
+              if (ring) {
+                ring.n++;
+                ring.cont += cont[s];
+                ring.h += elev[s];
+                ring.km += thick[s];
+                ring.sq += fromSlab[s];
+              }
+              if (inland[s] >= most) continue;
+              for (let m = 0; m < 6; m++) {
+                const u = beside[s * 6 + m];
+                if (u < 0 || inland[u] >= 0 || plate[u] !== plate[s]) continue;
+                inland[u] = inland[s] + 1;
+                queue[t++] = u;
+              }
+            }
+            say(
+              `        inland of trenches with continent at them (to km: continent %, height m, crust km, slab squeeze): ${rings
+                .map(
+                  (r, k) =>
+                    `${RINGS[k]}: ${((100 * r.cont) / Math.max(r.n, 1)).toFixed(0)}%, ${(r.h / Math.max(r.n, 1)).toFixed(0)}, ${(r.km / Math.max(r.n, 1)).toFixed(0)}, ${(r.sq / Math.max(r.n, 1)).toFixed(2)}`,
+                )
+                .join("; ")}`,
+            );
+          }
+          say(
+            `        continent in the arc's band over a slab: ${((100 * arc.cells) / Math.max(hs.length, 1)).toFixed(2)}% of land, mean ${(arc.height / Math.max(arc.cells, 1)).toFixed(0)} m, highest ${arc.highest.toFixed(0)} m, above 1,500 m ${((100 * arc.high) / Math.max(arc.cells, 1)).toFixed(0)}%, 400 to 2,000 m under water ${((100 * arc.drowned) / Math.max(arc.cells, 1)).toFixed(0)}%, deeper ${((100 * arc.deep) / Math.max(arc.cells, 1)).toFixed(0)}%`,
+          );
+          const within = (km: number) =>
+            ((100 * reach.filter((d) => d <= km).length) / Math.max(trench, 1)).toFixed(1);
+          say(
+            `        trenches: ${((trench * snap.cellKm) / 1000).toFixed(1)} thousand km; continent on the plate above at the trench ${((100 * margin) / Math.max(trench, 1)).toFixed(1)}%, within 100 km ${within(100)}%, 300 km ${within(300)}%, 1,000 km ${within(1000)}%; none on that plate ${((100 * none) / Math.max(trench, 1)).toFixed(0)}%; median ${(reach[Math.floor(reach.length / 2)] ?? 0).toFixed(0)} km`,
+          );
+        }
         const cells_ = row.split("|").map((cell_) => Number.parseFloat(cell_));
         if (T >= END / 2) late.push(cells_);
         say(
@@ -315,9 +422,7 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
               (name, k) =>
                 `${name} ${((100 * highBy[k]) / Math.max(hs.length, 1)).toFixed(2)} (${(highCrust[k] / Math.max(highBy[k], 1)).toFixed(0)}, ${(highSqueeze[k] / Math.max(highBy[k], 1)).toFixed(2)})`,
             )
-            .join(
-              "; ",
-            )}. Continent in the arc's band over a slab: ${((100 * arc.cells) / Math.max(hs.length, 1)).toFixed(2)}% of land, mean ${(arc.height / Math.max(arc.cells, 1)).toFixed(0)} m, highest ${arc.highest.toFixed(0)} m, above 1,500 m ${((100 * arc.high) / Math.max(arc.cells, 1)).toFixed(0)}%, crust ${(arc.crust / Math.max(arc.cells, 1)).toFixed(0)} km`,
+            .join("; ")}`,
         );
         if (T + EVERY > END) {
           for (const [name, low, high, column, swings] of ACCEPT) {

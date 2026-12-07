@@ -32,7 +32,7 @@ export function fillGap(world: World, slot: Node, center: Node, home: Node, arri
       const rest = packRest(position, arrival.nearestCover.x, home);
       world.rest.write[1].element(slot).assign(rest);
       world.crust.write[1].element(slot).assign(arrival.nearestCrust);
-      world.tag.write[1].element(slot).assign(vec4(0, 0, 0, arrival.nearestCover.y));
+      world.tag.write[1].element(slot).assign(vec4(arrival.nearestTag.xyz, arrival.nearestCover.y));
       countCrust(world, max(home, 1), rockOf(arrival.nearestCrust, rest), COUNTER_CRUST_MOVED);
       countSeaSediment(world, max(home, 1), arrival.nearestCrust, rest, COUNTER_SEA_SEDIMENT_MOVED);
     },

@@ -50,6 +50,8 @@ export type Arrival = {
   nearestCrust: Node;
   /** The sediment and the volcanic rock on it. */
   nearestCover: Node;
+  /** Its tag: what is squeezing it and from where. Squeeze copied without it would spread as if nothing caused it. */
+  nearestTag: Node;
   /** How head-on the plates are closing here: 1 to -1 (`systems/faults.ts`). */
   headOn: Node;
   /** Every parcel looked at, for working out which way a boundary faces. */
@@ -94,6 +96,7 @@ export function findArrivals(
   const nearestGap = float(1e9).toVar();
   const nearestCrust = vec4(0).toVar();
   const nearestCover = vec2(0).toVar();
+  const nearestTag = vec4(0).toVar();
   const seen: Seen[] = [];
 
   // Where plates close, one goes under the other. Where they slide past or
@@ -155,6 +158,7 @@ export function findArrivals(
         nearestGap.assign(patchGap);
         nearestCrust.assign(crust);
         nearestCover.assign(vec2(rest.z, tag.w));
+        nearestTag.assign(settledTag(tag));
       });
       If(gap.lessThan(world.reach * world.reach), () => {
         // What stays is what floats highest. Continent always rides over
@@ -237,6 +241,7 @@ export function findArrivals(
     nearestGap,
     nearestCrust,
     nearestCover,
+    nearestTag,
     headOn,
     seen,
   };
