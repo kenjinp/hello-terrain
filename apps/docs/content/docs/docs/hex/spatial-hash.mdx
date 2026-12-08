@@ -1,0 +1,160 @@
+---
+title: Spatial Hash
+description: Index a million sized items by hex cell and fetch only the nearby ones from any shader stage
+---
+
+A shader cannot loop over a million objects per vertex. The spatial hash files objects by hex cell on the CPU so that a vertex or pixel reads only the handful near it.
+
+It is built for **items with a size**: craters, lights, decals, footprints, rocks. Each item is a point on the sphere plus a *reach* — the angle beyond which it no longer affects anything.
+
+## Build
+
+```ts
+import { buildHexGrid } from "@hello-terrain/hex";
+
+// 4 floats per item: unit direction, then reach in radians.
+const items = new Float32Array(count * 4);
+for (let n = 0; n < count; n++) {
+  items[n * 4 + 0] = x;
+  items[n * 4 + 1] = y;
+  items[n * 4 + 2] = z;
+  items[n * 4 + 3] = influenceRadiusInMetres / sphereRadiusInMetres;
+}
+
+const grid = buildHexGrid(items, { maxLevel: 16 });
+```
+
+Building is three linear passes with no sorting. A million items take a few hundred milliseconds.
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `maxLevel` | 20 | Finest level items may be stored at. Use 16 (`HEX_MAX_LEVEL_F32`) when the grid will be queried on the GPU. |
+| `loadFactor` | 0.5 | Target fill of the hash table. Lower means more memory and fewer probes. |
+
+## How items are filed
+
+Each item is stored **once**, in the cell containing its centre, at the **finest level whose cells are still big enough** for a [triad query](/docs/hex/how-it-works#triads) to be guaranteed to find it — that is, the finest level where `hexTriadReach(level) ≥ reach`.
+
+The effect is that big items live in big cells and small items in small cells. Each level holds items within one octave of size, and a point query reads three cells per level regardless of how many items exist.
+
+Items too large for even level 0 (a reach above about 0.31 radians, or 18°) are kept in a short *global* list that every query visits.
+
+## Query on the GPU
+
+```ts
+import { createHexGridNodes } from "@hello-terrain/hex/tsl";
+import { Fn, If, dot, float, normalize, positionWorld } from "three/tsl";
+
+const gridNodes = createHexGridNodes(grid);
+
+const nearbyCount = Fn(() => {
+  const direction = normalize(positionWorld).toVar();
+  const count = float(0).toVar();
+
+  gridNodes.forEachNear(direction, (item, index) => {
+    // item = vec4(x, y, z, reach); index = position in the sorted item list
+    const offset = item.xyz.sub(direction).toVar();
+    If(dot(offset, offset).lessThan(item.w.mul(item.w)), () => {
+      count.addAssign(1);
+    });
+  });
+
+  return count;
+})();
+```
+
+`forEachNear` emits the loops for you: the global items, then for each populated level the three triad cells and the items in each. Your callback is inlined into the shader. It must be called inside a `Fn`.
+
+**The callback receives a superset.** It sees every item in the three cells, not only the ones that reach the point, so always test the real distance as above. For small angles the straight-line distance between unit vectors equals the angle, which is why the example compares against `reach` directly.
+
+**Skip levels you cannot use.** Pass `finestLevel` to stop early:
+
+```ts
+gridNodes.forEachNear(direction, visit, { finestLevel: int(tileLevel).add(2) });
+```
+
+Items below a certain size are often irrelevant — smaller than a pixel, or than the spacing of the mesh being displaced. Skipping their levels skips their lookups entirely. The [Million-Crater Moon](/examples/crater-moon) example ties `finestLevel` to the terrain tile's level, which keeps its cost flat from orbit to the surface.
+
+### Extra per-item data
+
+Items carry four floats. To attach more — a colour, a type, a rotation — keep your own array and index it with the callback's `index`.
+
+`buildHexGrid` sorts items by cell, so `index` refers to the sorted order. `grid.order[index]` gives the item's position in the array you passed in. Either reorder your data once on the CPU to match, or upload `grid.order` and look through it.
+
+### What gets uploaded
+
+`createHexGridNodes` creates two read-only storage buffers:
+
+| Buffer | Size | Contents |
+|--------|------|----------|
+| Table | 16 bytes × capacity | Open-addressing hash table: `i`, `j`, level and count, start index |
+| Items | 16 bytes × count | `x, y, z, reach`, sorted so each cell's items are contiguous |
+
+Capacity is the smallest power of two that keeps the table at most half full. For a million items that is 2,097,152 slots: 33.6 MB of table and 16 MB of items.
+
+A lookup hashes the cell with `hexHash`, probes the table linearly, and reads the cell's item range. The longest probe sequence in the table is recorded at build time and bounds the loop.
+
+To query one cell yourself, use `gridNodes.lookup(cell, level)`, which returns `ivec2(start, count)`.
+
+## Query on the CPU
+
+```ts
+import { hexGridForEachNear, hexGridLookup } from "@hello-terrain/hex";
+
+hexGridForEachNear(grid, x, y, z, (index) => {
+  const o = index * 4;
+  const reach = grid.items[o + 3];
+  // grid.items[o..o+2] is the direction; grid.order[index] is the source index
+});
+```
+
+Same rules as on the GPU: it is a superset, so test the distance. A sixth argument limits the finest level visited.
+
+`hexGridLookup(grid, i, j, level, out)` returns one cell's start index and writes its item count to `out[0]`, or returns −1 for an empty cell.
+
+## The grid object
+
+| Field | Meaning |
+|-------|---------|
+| `items` | Sorted item data, 4 floats each |
+| `order` | For each sorted item, its index in the source array |
+| `table`, `capacity`, `mask` | The hash table and its size |
+| `maxProbe` | Longest probe sequence; bounds every lookup |
+| `count`, `globalCount` | Total items, and how many are in the global list (stored first) |
+| `minLevel`, `maxLevel` | Coarsest and finest populated level |
+| `levelCounts` | Items per level |
+| `cellCount`, `maxCellCount` | Occupied cells, and the largest number of items in one cell |
+
+`maxCellCount` is the number to watch. A query visits every item in three cells per level, so a few very crowded cells cost more than many sparse ones. Crowding happens when many items of similar size pile up in one place.
+
+## Content without data
+
+The hash grid stores things. You can also skip storage and let the cells *be* the content: derive an item from each cell's hash.
+
+```ts
+import {
+  hexHash,
+  hexResolution,
+  hexTriadUV,
+  octDecode,
+  octEncode,
+} from "@hello-terrain/hex/tsl";
+import { float, uint, vec2 } from "three/tsl";
+
+const uv = octEncode(direction).toVar();
+const { a, b, c } = hexTriadUV(uv, level);
+
+// For each of the three cells:
+const hash = hexHash(cell, level).toVar();
+const jitter = vec2(float(hash.bitAnd(uint(0xffff))), float(hash.shiftRight(uint(16))))
+  .div(65536)
+  .sub(0.5)
+  .mul(2 / 3);
+const centre = octDecode(vec2(cell).add(jitter).div(float(hexResolution(level))));
+```
+
+Each cell gets one item at a stable pseudo-random position. A jitter of up to a third of a lattice step in each coordinate always stays inside the cell, so the triad guarantee still holds as long as the item's reach is at most `hexTriadReach(level)`.
+
+Repeat over a range of levels and you get items at every scale, everywhere, from no data at all. The Moon example uses this for every crater smaller than its stored catalogue.
+
+One detail: near the outer edge of the square, `cell + jitter` can land just outside `[-1, 1]`. Fold it back before decoding — if `|u| > 1`, replace `u` with `sign(u) · (2 − |u|)` and negate `v`, and the same with the roles swapped.

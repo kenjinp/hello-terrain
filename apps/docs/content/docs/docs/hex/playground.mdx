@@ -1,0 +1,115 @@
+---
+title: Playground
+description: Hover a cell to see its neighbours, ancestors and children drawn live by the shader
+---
+
+import HexPlaygroundScene from "@/examples/HexPlaygroundScene"
+
+<div className="h-[640px] rounded overflow-hidden">
+<HexPlaygroundScene />
+</div>
+
+Hover the sphere to inspect a cell, click to pin it, and drag to rotate. Pick a tool in the top-left panel; the level, the reach of each tool and the `jitter cells` slider are in the controls panel.
+
+## The tools
+
+**Neighbours** colours the cells around the selected one by how many steps away they are. The rings are found by walking `hexNeighbors` outwards from the cell, so they cross the poles and the octant seams the same way the grid does. Try it on a pole, or on one of the square cells on the equator: the first ring there has four cells instead of six.
+
+**Ancestors** shows the cell's parent, grandparent and so on down to level 0, each one level coarser. It follows `hexParent`. Raise the level and watch the chain grow.
+
+**Children** shows the cell's children, their children and so on, each one level finer, following `hexChildren`. Push the depth up and you will see that the descendants of a hexagon do not fill that hexagon: they form a triangle of the same area. See [below](#what-the-children-tool-shows).
+
+**Inside** shows the finer cells that lie in the selected cell by geometry instead of by family tree: every cell of the next few levels whose centre is in the selected cell or on its border. Switch between Children and Inside on a pinned cell to see the difference.
+
+## Jittered cells
+
+The `jitter cells` slider in the controls panel breaks up the regular grid. At 0 you see the true cells. Raise it and every cell is drawn around a randomly nudged centre instead, so the honeycomb turns into an irregular, organic mosaic.
+
+This is a drawing trick, not a different grid. Each cell keeps its id, its neighbours, its parent and its children, and every tool works exactly as before: the rings are still rings, and the HUD shows the same numbers. Only the outline of each cell changes. Hovering follows the jittered outlines, so the cell under the pointer is the one you see.
+
+It is useful whenever cells are shown to people rather than computed with: territories on a map, biome patches, cracked ground, a stylised planet. The regular lattice, and with it the seams and the stretching, stops being visible.
+
+See [How jitter is drawn](#how-jitter-is-drawn) for the method.
+
+## The panel
+
+For the selected cell the panel lists, straight from the CPU library:
+
+| Row | Function |
+|-----|----------|
+| `(i, j)` and level | `hexLocate` on the direction under the pointer |
+| key | `hexKey`: a unique number for the cell |
+| hash | `hexHash`: the same 32 bits the shader computes |
+| shape | `hexIsSingular`: hexagon, or one of the six squares |
+| centre | `hexCenter`, shown as latitude and longitude |
+| size on Earth | `hexSpacing` and `hexCellArea` at Earth's radius |
+| parent, ancestors | `hexParent`, repeated up to level 0 |
+| children | `hexChildren` |
+| neighbours | `hexNeighbors` |
+
+## How it is drawn
+
+The two halves of the library do separate jobs here and only meet in one small table.
+
+**On the CPU**, each time the selection changes:
+
+1. `hexLocate` turns the direction under the pointer into a cell.
+2. The active tool builds a list of cells to highlight, each with a number for the gradient: rings from `hexNeighbors`, the chain from `hexParent`, the tree from `hexChildren`, or, for Inside, the finer cells whose centre `hexLocate`s back to the selected cell.
+3. Those cells go into a 4,096-slot hash table keyed by `hexHash(i, j, level)`.
+
+**In the fragment shader**, for every pixel:
+
+1. `octEncode` maps the pixel's position on the sphere to the square, once.
+2. `hexLocateUV` finds the pixel's cell at the grid level, and `hexBorderUV` draws the grid lines. (With jitter on, this step is the nearest-site search described below.)
+3. For each level present in the table, `hexLocateUV` finds the pixel's cell at that level, `hexHash` hashes it, and the table says whether it is highlighted and with what value.
+
+The shader is never told which pixels to colour. It works out its own cell and its own hash, and they match the CPU's — the property the [spatial hash](/docs/hex/spatial-hash) relies on.
+
+The whole thing is one sphere mesh with one material; the source is `apps/docs/src/examples/hex/hexPlayground.ts`.
+
+## How jitter is drawn
+
+Each cell gets a *site*: its lattice point moved by a small offset taken from `hexHash`, so the offset is stable and identical on the CPU and the GPU.
+
+```ts
+// Up to ±0.20 of a lattice step in each coordinate at full jitter.
+const hash = hexHash(cell, level);
+const offset = vec2(float(hash.bitAnd(uint(0xffff))), float(hash.shiftRight(uint(16))))
+  .div(65536)
+  .sub(0.5)
+  .mul(0.4 * amount);
+const site = octDecode(vec2(cell).add(offset).div(float(hexResolution(level))));
+```
+
+A pixel then belongs to the cell whose site is nearest, which turns the cells into the Voronoi regions of the jittered sites. Only six candidates need checking: the three corners of the lattice triangle the pixel is in (its [triad](/docs/hex/how-it-works#triads)) and the far corner of each of the three triangles next to it.
+
+The border is where the nearest and second-nearest sites are equally close, so the distance to that halfway line gives the outline directly, at a constant width on screen.
+
+Two details matter:
+
+- **Keep the offset small.** The six-candidate search is only correct while the offset is small enough that no farther site can be the nearest. That limit is measured, not derived. Against an exhaustive search on points weighted towards poles and seams, ±0.20 of a step gave no misses in 6 million points, ±0.225 gave 3 in 6 million, and ±0.25 a few per 400,000. The playground uses ±0.20. A miss is a sliver of pixels drawn as the neighbouring cell; a larger offset needs a wider search.
+- **Pick with the same function.** The playground has a CPU version of the same nearest-site search (`locateJittered` in `hexPlayground.ts`) and uses it for hovering. If you draw jittered cells but pick with plain `hexLocate`, clicks near a border select the neighbour.
+
+Near the outer edge of the square, `cell + offset` can leave `[-1, 1]` and must be folded back before decoding; the [spatial hash page](/docs/hex/spatial-hash#content-without-data) describes the fold.
+
+## What the children tool shows
+
+A hexagon cannot be cut into four smaller hexagons, so no hexagonal hierarchy nests exactly. In this grid each cell owns its centre child and three of the six cells on its border, 120° apart — always the same three directions at every level.
+
+Repeating that over several levels pushes the descendants outwards along those three directions. The result is a triangle with the same area as the original hexagon:
+
+- about 70% of a cell's deep descendants lie inside the hexagon it is drawn as;
+- the farthest descendant is about one cell spacing from the centre, against 0.58 for the hexagon's own corners.
+
+So `hexParent` and `hexChildren` give a consistent tree — every cell has one parent, and the children of a level cover the next level exactly once — but a cell's descendants are not the same set as "the fine cells inside this hexagon". When you need the latter, use `hexLocate` at the coarser level instead. That is what the Inside tool does.
+
+The two sets trade off differently:
+
+| | Children (`hexChildren`) | Inside (`hexLocate` on centres) |
+|---|---|---|
+| Shape | Triangle, same area as the cell | The cell's own hexagon |
+| Each fine cell belongs to | Exactly one coarse cell | One coarse cell, or two when its centre is on a border |
+| Cells per level | Exactly 4× the level above | About 4×, plus the cells on the border |
+| Good for | Trees, aggregation, anything that must not double-count | "What is in this region" |
+
+Inside still shows fine cells poking over the outline: a cell centred on the border is half out by construction. They shrink with every level, so the deeper you go the closer the fill follows the hexagon.

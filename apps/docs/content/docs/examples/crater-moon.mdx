@@ -1,0 +1,96 @@
+---
+title: Million-Crater Moon
+description: Benchmark — the Moon at real scale, cratered from basins to boulder-sized pits through the hex grid
+---
+
+import CraterMoonScene from "@/examples/CraterMoonScene"
+
+<div className="h-[600px] rounded overflow-hidden">
+<CraterMoonScene />
+</div>
+
+## Overview
+
+A benchmark for [`@hello-terrain/hex`](/docs/hex): the Moon at real scale (radius **1,737.4 km**), cratered at every scale from basins 400 km across down to pits a few metres across. Zoom from orbit to the surface anywhere and there are craters of the right size waiting.
+
+They come from two sources, both driven by the hex grid:
+
+- **The catalogue: one million stored craters**, each with its own position and size, from 200 km down to 850 m in radius. A vertex cannot test a million craters, so they are filed in a multi-resolution hexagonal spatial hash — big craters in big cells, small craters in small ones — and the elevation compute pass asks one question per vertex: *which craters can reach this point?* The answer costs three cell lookups per populated level.
+- **The fill: craters generated from the cells themselves.** Covering the Moon with craters down to a few metres would take tens of billions of them, far more than can be stored. So below the catalogue's smallest size, every hex cell of every finer level *is* a couple of craters: position, size and age come from `hexHash(cell, level)`. Nothing is stored, and the same three cells per level are all a vertex has to look at.
+
+Use the `view` control to jump from orbit to the surface at the awkward parts of the grid — both poles, an equatorial square cell and an octant seam. They look no different from the open plain.
+
+Turn on `show hex cells` to draw the grid itself. That overlay runs the library **per pixel in the fragment shader**: each fragment maps its position to a cell, tints it by the cell hash and outlines the cell border, with no textures involved.
+
+## How a vertex finds its craters
+
+```ts
+import { buildHexGrid } from "@hello-terrain/hex";
+import { createHexGridNodes } from "@hello-terrain/hex/tsl";
+
+// CPU, once: [x, y, z, reach] per crater. `reach` is the angle (radians)
+// beyond which the crater no longer changes the terrain.
+const grid = buildHexGrid(craters, { maxLevel: 16 });
+const gridNodes = createHexGridNodes(grid);
+
+// GPU, per vertex, inside the elevation function:
+const elevation = ({ worldPosition, tileLevel }) => {
+  const direction = normalize(worldPosition).toVar();
+  const height = float(0).toVar();
+  gridNodes.forEachNear(
+    direction,
+    (crater) => {
+      // crater = vec4(x, y, z, reach); add its profile to `height`
+    },
+    { finestLevel: int(tileLevel).add(levelOffset) },
+  );
+  return height;
+};
+```
+
+Two things keep the cost flat from orbit to the surface:
+
+- **Size-matched cells.** A crater is stored once, at the finest level whose cells are still large enough that the three cells around any point (`hexTriad`) are guaranteed to include every crater reaching that point. No crater is ever duplicated and no neighbour ring is walked.
+- **Level culling.** A tile only reads the grid levels whose craters its mesh can represent. A tile seen from orbit skips the fine levels entirely; craters fade in as they grow from 1.5 to 4 vertices across.
+
+## Craters from cells
+
+The fill needs no data at all, only the grid:
+
+```ts
+import { hexHash, hexTriadUV, octDecode, octEncode } from "@hello-terrain/hex/tsl";
+
+const uv = octEncode(direction).toVar();
+Loop({ start: firstFillLevel, end: lastFillLevel, name: "level" }, ({ level }) => {
+  const { a, b, c } = hexTriadUV(uv, level); // the three cells around this vertex
+  // for each cell:
+  const hash = hexHash(cell, level);
+  // centre = octDecode((cell + jitter(hash)) / 2^level), radius and age from more hash bits
+});
+```
+
+Each level holds craters one octave smaller than the level above, with sizes following the same power law as the catalogue, so the two blend into one population. Fill craters use the same profile and the same overlap rules as catalogued ones.
+
+## Overlapping craters
+
+Every crater has an age, and a younger crater overwrites what an older one left inside its rim. A vertex gathers the craters covering it (up to 12, largest first) and resolves them against each other:
+
+- A young crater cutting an older one of similar size removes the old rim and floor where they overlap, leaving a clean bowl beside a truncated neighbour.
+- A large young crater erases the small old craters it lands on.
+- A small young crater does not erase the basin it sits in; it is a pit in that basin's floor.
+- Ejecta thins out past the rim, so it softens what it buries instead of deleting it.
+
+The result does not depend on the order the grid returns the craters in, so neighbouring vertices always agree.
+
+## Things to try
+
+- **`count`, `min radius`, `size exponent`** — re-scatter the catalogue. The panel in the corner shows the grid that results: levels in use, occupied cells, the largest bucket, and how long scattering and indexing took. The fill automatically starts at the level just below `min radius`.
+- **`craters per cell`** — the fill density. Set it to 0 to see the catalogue alone, and how quickly a million craters runs out as you descend.
+- **`in dense fields`** — concentrate part of the catalogue into tight clusters at the five `view` locations, to stress the hash grid with crowded cells.
+- **`crater detail bias`** — read more or fewer grid levels than the automatic choice, trading detail for compute time.
+- **`hex level`** with the overlay on — step through the hierarchy. Each level halves the cell spacing; the six square cells stay put at every level.
+
+## Limits
+
+- **float32 precision.** World positions near 1.7e6 m resolve about 0.125 m, so `maxLevel` defaults to 15 (~1.4 m between vertices) and the fill stops at grid level 16, where craters are 3–7 m in radius. The very smallest get only a few vertices each.
+- **The fill is not catalogued.** Fill craters exist only in the shader; they are not in the CPU-side grid and cannot be enumerated.

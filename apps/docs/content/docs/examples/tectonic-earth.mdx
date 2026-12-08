@@ -1,0 +1,85 @@
+---
+title: Tectonic Earth
+description: An Earth-sized planet whose terrain is made by live plate tectonics, from orbit down to walking on the ground
+---
+
+import TectonicEarthScene from "@/examples/TectonicEarthScene"
+
+<div className="h-[640px] rounded overflow-hidden">
+<TectonicEarthScene />
+</div>
+
+## Overview
+
+This is the [Plate Tectonics](/examples/plate-tectonics) simulation with ground under it. The planet has Earth's radius (6,371 km). Let the plates run for as long as you like, then stop them: the planet as it stands at that moment becomes terrain, and you can come down from orbit to eye height anywhere on it.
+
+- **While the plates are moving** you see the simulation's map, with the same views as the Plate Tectonics page.
+- **Press Stop** and the terrain is built from the simulation's state. Fly down, walk around.
+- **Press Resume** and the plates carry on from where they were. Stop again later and the same place will have changed.
+
+| Camera | Controls |
+|---|---|
+| **Orbit** | Drag to turn, scroll to zoom. Slows down as you approach the ground. |
+| **Fly** | Click to grab the mouse. WASD to move, Space and C for up and down, Q and E to roll, Shift to boost. Speed scales with altitude. |
+| **Walk** | Click to grab the mouse. WASD to walk, Shift to run. You are set down on the ground below wherever the camera was. |
+
+Fly and walk are available once the plates are stopped. `V` switches cameras. **new planet** starts over with another world.
+
+## Two things at two scales
+
+- **The simulation decides what is where.** It says where the sea is and how deep, where the continents are, and where the plates have squeezed ranges up and how high. At the default level its cells are about 44 km apart.
+- **Noise decides what it looks like up close.** Seventeen octaves, from swells 1,600 km long down to bumps 24 m across. How much noise a place gets depends on what the simulation says about it.
+
+### From the simulation to a height
+
+Every vertex of the terrain asks the simulation about its position, and gets back four smooth numbers:
+
+```ts
+const crust = sim.sampleCrust(direction); // { elevation, land, squeeze, age }
+```
+
+The simulation's elevation is used as it stands, on the same scale as its elevation view: untouched continent is a couple of hundred metres up, the highest ranges near 6 km, the deepest sea floor near 7 km down. That gives the height of each 40 km or so of ground. Noise then adds what is finer than a cell.
+
+The terrain's own compute pass reads the simulation's buffers directly. Nothing is copied or baked, and it costs the terrain one extra storage buffer.
+
+### Rugged where the plates have been at work
+
+A place is rugged if the ground is high, or is being squeezed right now:
+
+```ts
+const rugged = clamp(smoothstep(0.12, 0.6, elevation) + 0.6 * squeeze, 0, 1.3) * land;
+```
+
+`rugged` scales a ridged noise whose largest features are 50 km across. The simulation's height is treated as the average: ridges stand above it and valleys cut below it by the same amount overall, so the ranges keep the height the plates gave them. The same value roughens the hills. A collision belt comes out high and jagged; a quiet continental interior is low rolling country; the sea floor is nearly smooth.
+
+Swells and hills are also scaled to the height of the ground they sit on, never more than about three quarters of it. Without that, low plains would be pocked with lakes and shallow shelves with islands.
+
+### Hiding the cells
+
+A regular grid shows through anything blended from it. Two things prevent that.
+
+- **Jittered centres.** `sampleCrust` blends the six cells around a point, weighting each by distance to its centre after that centre has been nudged by up to a fifth of a cell, in a direction taken from `hexHash`. The regions of influence are irregular polygons, not hexagons.
+- **A bent lookup.** Before looking anything up, the position itself is displaced by low-frequency noise, so coastlines wander by about a cell.
+
+### From space to the ground
+
+A tile seen from orbit has vertices hundreds of kilometres apart. It cannot represent a 5 km ridge, and trying would give noise that shimmers. So each tile only adds the octaves it can draw: an octave fades in as its features grow from two to four vertices across. As you descend, tiles split, and the next octaves appear.
+
+Ridge noise is never negative, so an octave that is left out is replaced by its average value. Otherwise distant tiles would sit lower than near ones and the ground would step at every tile edge.
+
+Far from the camera the mesh is too coarse to draw a coastline, so the colour is worked out per pixel there from the broad octaves, and blends into the mesh's real height within 400 km.
+
+## Colour
+
+The plate simulation has no climate, so the colours are a stand-in: temperature from latitude and height (6.5 °C colder per kilometre climbed), and moisture in the usual belts (wet at the equator, dry in the subtropics, wet again in the mid-latitudes) with some noise. Ranges rise through forest into bare rock and snow. Steep slopes are rock. Warm coasts have beaches.
+
+The sea is part of the terrain mesh, flattened to a surface, and coloured by the depth of the sea floor.
+
+## Limits
+
+- **The terrain is a snapshot.** It is built when you stop the plates and does not change until you stop them again. Rebuilding it continuously while the plates move would mean recomputing every visible tile each frame.
+- **Finest detail is about 14 m** between vertices at the default `maxLevel` of 14. At Earth's radius, 32-bit floats resolve about half a metre, so going much finer shows as jitter. Walking is at eye height over fairly coarse ground.
+- **Tiles need a budget.** Near the ground this planet uses about 1,100 quadtree nodes. `maxNodes` defaults to 2,048; set it lower than the planet needs and the tiles refined last stay coarse, which close up looks like ground going missing.
+- **No erosion at this scale.** The simulation wears ranges down over millions of years, but there are no river valleys.
+- **No climate.** Colours do not know about rain shadows or ocean currents.
+- **Walking on water.** The walk camera stands on the sea surface.

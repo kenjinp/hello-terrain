@@ -60,11 +60,7 @@ export function useThirdPersonCamera({
   useEffect(() => {
     const clampedRadius = MathUtils.clamp(radius, minRadius, maxRadius);
     desiredRadiusRef.current = clampedRadius;
-    currentRadiusRef.current = MathUtils.clamp(
-      currentRadiusRef.current,
-      minRadius,
-      maxRadius,
-    );
+    currentRadiusRef.current = MathUtils.clamp(currentRadiusRef.current, minRadius, maxRadius);
   }, [maxRadius, minRadius, radius]);
 
   useEffect(() => {
@@ -75,11 +71,7 @@ export function useThirdPersonCamera({
     const onMouseMove = (event: MouseEvent) => {
       if (document.pointerLockElement !== element) return;
       thetaRef.current -= event.movementX * sensitivityX;
-      phiRef.current = MathUtils.clamp(
-        phiRef.current + event.movementY * sensitivityY,
-        -85,
-        85,
-      );
+      phiRef.current = MathUtils.clamp(phiRef.current + event.movementY * sensitivityY, -85, 85);
     };
 
     const onPointerLockChange = () => {
@@ -174,9 +166,7 @@ export function useThirdPersonCamera({
 
     scratch.resolvedCameraPosition.copy(scratch.desiredCameraPosition);
 
-    scratch.cameraDirection
-      .copy(scratch.desiredCameraPosition)
-      .sub(smoothedTargetRef.current);
+    scratch.cameraDirection.copy(scratch.desiredCameraPosition).sub(smoothedTargetRef.current);
     const desiredDistance = scratch.cameraDirection.length();
     if (desiredDistance > 1e-6) {
       scratch.cameraDirection.divideScalar(desiredDistance);
@@ -222,10 +212,8 @@ export function useThirdPersonCamera({
     }
 
     const followHorizontalBlend = 1 - Math.exp(-8 * Math.min(dt, 1 / 20));
-    const verticalDelta =
-      scratch.resolvedCameraPosition.y - smoothedCameraPositionRef.current.y;
-    const followVerticalBlend =
-      1 - Math.exp(-(verticalDelta > 0 ? 10 : 4) * Math.min(dt, 1 / 20));
+    const verticalDelta = scratch.resolvedCameraPosition.y - smoothedCameraPositionRef.current.y;
+    const followVerticalBlend = 1 - Math.exp(-(verticalDelta > 0 ? 10 : 4) * Math.min(dt, 1 / 20));
     smoothedCameraPositionRef.current.x = MathUtils.lerp(
       smoothedCameraPositionRef.current.x,
       scratch.resolvedCameraPosition.x,
@@ -244,10 +232,7 @@ export function useThirdPersonCamera({
     camera.position.copy(smoothedCameraPositionRef.current);
     camera.lookAt(smoothedTargetRef.current);
 
-    viewVectorRef.current
-      .copy(smoothedTargetRef.current)
-      .sub(camera.position)
-      .setY(0);
+    viewVectorRef.current.copy(smoothedTargetRef.current).sub(camera.position).setY(0);
     if (viewVectorRef.current.lengthSq() > 1e-6) {
       viewVectorRef.current.normalize();
     } else {

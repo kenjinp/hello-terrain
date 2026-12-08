@@ -62,6 +62,9 @@ importers:
       '@codesandbox/sandpack-react':
         specifier: ^2.20.0
         version: 2.20.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@hello-terrain/hex':
+        specifier: workspace:*
+        version: link:../../packages/hex
       '@hello-terrain/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -208,6 +211,36 @@ importers:
       typescript:
         specifier: ^5.0.0
         version: 5.9.3
+
+  packages/hex:
+    devDependencies:
+      '@config/oxfmt':
+        specifier: workspace:*
+        version: link:../../.config/oxfmt
+      '@config/oxlint':
+        specifier: workspace:*
+        version: link:../../.config/oxlint
+      '@config/typescript':
+        specifier: workspace:*
+        version: link:../../.config/typescript
+      '@types/node':
+        specifier: 24.3.0
+        version: 24.3.0
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.182.0
+      mitata:
+        specifier: ^1.0.34
+        version: 1.0.34
+      three:
+        specifier: 'catalog:'
+        version: 0.186.1
+      unbuild:
+        specifier: ^3.5.0
+        version: 3.6.1(typescript@5.9.3)
+      vitest:
+        specifier: ^4.0.16
+        version: 4.0.17(@opentelemetry/api@1.9.0)(@types/node@24.3.0)(jiti@2.6.1)(jsdom@26.1.0)(lightningcss@1.30.2)
 
   packages/react:
     dependencies:

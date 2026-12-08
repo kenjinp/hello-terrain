@@ -2,10 +2,7 @@
 
 import { ExamplesCanvas } from "@/components/ExamplesCanvas";
 import { FpsDebug } from "@/components/FpsDebug";
-import {
-  tileColorsLevaControl,
-  tileInstanceColorNode,
-} from "@/examples/terrain/tileInstanceColor";
+import { tileColorsLevaControl, tileInstanceColorNode } from "@/examples/terrain/tileInstanceColor";
 import { RunTimingBars } from "@/components/RunTimingBars";
 import { TerrainTileDebug } from "@/components/TerrainTileDebug";
 import {
@@ -71,9 +68,7 @@ type HoverOverlayInfo = HoverInfo & {
 const CAMERA_HYSTERESIS = 0.05;
 
 const randomGradient = Fn(([p]: [any]) => {
-  const angle = fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)).mul(
-    Math.PI * 2,
-  );
+  const angle = fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)).mul(Math.PI * 2);
   return vec2(cos(angle), sin(angle));
 });
 
@@ -123,9 +118,7 @@ function TerrainRaycastHoverSceneImpl({
 }) {
   const meshRef = useRef<TerrainMesh | null>(null);
   const materialRef = useRef<THREE.MeshBasicNodeMaterial | null>(null);
-  const lastPositionNodeRef = useRef<THREE.TSL.ShaderCallNodeInternal | null>(
-    null,
-  );
+  const lastPositionNodeRef = useRef<THREE.TSL.ShaderCallNodeInternal | null>(null);
   const lastCameraRef = useRef(new THREE.Vector3());
   const hoverRef = useRef<HoverInfo | null>(null);
   const terrainQueryRef = useRef<TerrainQuery | null>(null);
@@ -176,12 +169,7 @@ function TerrainRaycastHoverSceneImpl({
     g.set(elevationScale, () => controls.elevationScale);
     g.set(maxLevel, () => controls.maxLevel);
     g.set(innerTileSegments, () => controls.innerTileSegments);
-  }, [
-    g,
-    controls.elevationScale,
-    controls.maxLevel,
-    controls.innerTileSegments,
-  ]);
+  }, [g, controls.elevationScale, controls.maxLevel, controls.innerTileSegments]);
 
   useEffect(() => {
     const elevation: ElevationCallback = ({ worldPosition }) => {
@@ -201,9 +189,7 @@ function TerrainRaycastHoverSceneImpl({
         const diff = max(dot(normalWorld, lightDir), float(0));
         const litBase = baseColor.mul(ambient.add(diff.mul(float(0.68))));
         const dist = positionWorld.sub(uHoverCenter).length();
-        const mask = float(1).sub(
-          smoothstep(uHoverRadius.mul(float(0.35)), uHoverRadius, dist),
-        );
+        const mask = float(1).sub(smoothstep(uHoverRadius.mul(float(0.35)), uHoverRadius, dist));
         const mixed = mix(litBase, paintColor, mask.mul(float(0.75)));
         return vec4(mixed, float(1));
       })(),
@@ -240,11 +226,7 @@ function TerrainRaycastHoverSceneImpl({
 
     const positionNode = g.peek(positionNodeTask);
     const material = materialRef.current;
-    if (
-      material &&
-      positionNode &&
-      positionNode !== lastPositionNodeRef.current
-    ) {
+    if (material && positionNode && positionNode !== lastPositionNodeRef.current) {
       material.positionNode = positionNode;
       material.needsUpdate = true;
       lastPositionNodeRef.current = positionNode;
@@ -364,11 +346,7 @@ export default function TerrainRaycastHoverScene() {
         >
           <ambientLight intensity={0.25} />
           <directionalLight intensity={1.1} position={[1, 1, 1]} />
-          <TerrainRaycastHoverSceneImpl
-            g={g}
-            store={store}
-            onHoverChange={onHoverChange}
-          />
+          <TerrainRaycastHoverSceneImpl g={g} store={store} onHoverChange={onHoverChange} />
           <OrbitControls makeDefault target={[0, 4, 0]} />
         </Canvas>
         <div
