@@ -4,6 +4,7 @@ import { ExamplesCanvas, useExamplesCanvas } from "@/components/ExamplesCanvas";
 import {
   DEFAULT_PARAMS,
   PLATE_SIM_FEATURES,
+  PLATE_SIM_ROCKS,
   PLATE_SIM_VIEWS,
   createPlateSim,
   mercatorDirection,
@@ -34,6 +35,15 @@ const VIEW_NOTES: Record<PlateSimView, string> = {
   volcanism:
     "volcanic rock: violet where old, orange to white where erupting, hotspots ringed cyan",
   mantle: "heat under the plates: orange where it is warm and rising, blue where cold and sinking",
+  lithology: "the rock at the top of each column, read off what the column holds",
+};
+
+/** The views that are drawn in named colours, and the names. */
+const LEGENDS: Partial<
+  Record<PlateSimView, readonly { name: string; color: string; note: string }[]>
+> = {
+  features: PLATE_SIM_FEATURES,
+  lithology: PLATE_SIM_ROCKS,
 };
 
 function Hud({
@@ -106,9 +116,9 @@ function Hud({
         </div>
         <p className="mt-1 leading-4 text-white/55">{VIEW_NOTES[view]}</p>
       </div>
-      {view === "features" && (
+      {LEGENDS[view] && (
         <div className={`${surface} pointer-events-none select-none px-2 py-1.5 leading-4`}>
-          {PLATE_SIM_FEATURES.map((feature) => (
+          {LEGENDS[view]?.map((feature) => (
             <div key={feature.name} className="flex items-start gap-2 py-0.5">
               <span
                 className="mt-0.5 h-3 w-3 shrink-0 rounded-sm border border-white/20"
@@ -176,6 +186,15 @@ function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
   ];
   const squeeze: [string, string] = ["squeeze", `${Math.round(tile.squeeze * 100)}%`];
   const cause: [string, string] = ["from", tile.cause ?? "nothing"];
+  const thickness: [string, string] = ["crust thickness", `${Math.round(tile.crustKm)} km`];
+  const sediment: [string, string] = [
+    "sediment",
+    tile.sedimentMetres < 1 ? "none" : metres(tile.sedimentMetres),
+  ];
+  const pile: [string, string] = [
+    "volcanic rock",
+    tile.volcanicPileMetres < 1 ? "none" : `${Math.round(tile.volcanicPileMetres)} m`,
+  ];
   const feature: [string, string] = [
     "feature",
     tile.feature ?? (land ? "quiet continent" : "quiet sea floor"),
@@ -197,12 +216,13 @@ function tileRows(tile: TileInfo, view: PlateSimView): [string, string][] {
       return [feature, squeeze, cause, kind];
     case "mantle":
       return [plate, speed, kind];
+    case "lithology":
+      return land || tile.crustKm >= 15
+        ? [kind, thickness, sediment, pile, age]
+        : [kind, sediment, pile, age];
     case "volcanism":
       return [
-        [
-          "volcanic rock",
-          tile.volcanicPileMetres < 1 ? "none" : `${Math.round(tile.volcanicPileMetres)} m`,
-        ],
+        pile,
         ["activity", tile.erupting ? "erupting" : tile.volcanicPileMetres < 1 ? "none" : "extinct"],
         ["over a hotspot", tile.hotspot ? "yes" : "no"],
         kind,

@@ -463,6 +463,7 @@ export function mountAudit(container: HTMLElement, options: AuditOptions = {}) {
           await photo("plates", `seed ${seed}, ${T} Myr, plates`);
           await photo("elevation", `seed ${seed}, ${T} Myr, height`);
           await photo("mantle", `seed ${seed}, ${T} Myr, mantle heat`);
+          await photo("lithology", `seed ${seed}, ${T} Myr, rock types`);
         }
         await new Promise((r) => setTimeout(r, 0));
       }

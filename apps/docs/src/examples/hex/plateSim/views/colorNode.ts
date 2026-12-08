@@ -19,6 +19,7 @@ import { PLATE_SIM_VIEWS, type PlateSimView } from "../types";
 import type { Mantle } from "../systems/mantle";
 import type { World } from "../world";
 import { featuresColor } from "./features";
+import { lithologyColor } from "./lithology";
 import {
   ageColor,
   crustColor,
@@ -99,6 +100,7 @@ export function createColorNode(
       land: landColor(sample),
       volcanism: volcanismColor(world, sample),
       mantle: mantleColor(sample, mantle.heatAt(direction)),
+      lithology: lithologyColor(world, sample),
     };
     const color = vec3(0).toVar();
     PLATE_SIM_VIEWS.forEach((name, index) => {

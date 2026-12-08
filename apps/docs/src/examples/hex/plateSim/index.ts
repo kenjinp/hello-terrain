@@ -36,7 +36,7 @@ import { sampleCrust } from "./views/crustSampler";
 import { createWorld } from "./world";
 
 export { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, PLATE_SIM_MAX_RATE } from "./constants";
-export { DEFAULT_PARAMS, PLATE_SIM_FEATURES, PLATE_SIM_VIEWS } from "./types";
+export { DEFAULT_PARAMS, PLATE_SIM_FEATURES, PLATE_SIM_ROCKS, PLATE_SIM_VIEWS } from "./types";
 export { LAND_METRES, SEA_METRES } from "./constants";
 export { MERCATOR_MAX_LATITUDE, mercatorDirection } from "./views/colorNode";
 export type {
