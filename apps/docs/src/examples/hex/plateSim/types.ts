@@ -51,6 +51,7 @@ export const PLATE_SIM_VIEWS = [
   "land",
   "volcanism",
   "mantle",
+  "lithology",
 ] as const;
 export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
 
@@ -71,6 +72,36 @@ export const PLATE_SIM_FEATURES = [
   },
   { name: "old volcano", color: "#8d6aa8", note: "volcanic rock no longer being added to" },
   { name: "active volcano", color: "#ff5fb0", note: "volcanic rock piling up right now" },
+] as const;
+
+/**
+ * Rocks of the lithology view, for drawing a legend. The order is the
+ * order they are drawn in, later over earlier (`views/lithology.ts`).
+ */
+export const PLATE_SIM_ROCKS = [
+  { name: "basalt", color: "#3f3d52", note: "sea floor" },
+  { name: "oceanic sediment", color: "#5d8fbf", note: "sea floor under 1,000 m or more of mud" },
+  { name: "granite", color: "#f0b2c4", note: "ordinary continent" },
+  {
+    name: "gneiss",
+    color: "#a995ad",
+    note: "shield: continent more than 1,000 million years old",
+  },
+  { name: "granodiorite", color: "#d46a8c", note: "the root of an arc: continent over a slab" },
+  {
+    name: "metamorphic",
+    color: "#4f9d69",
+    note: "crust over 45 km thick, or pressed hard in a collision",
+  },
+  { name: "sandstone", color: "#ecd55f", note: "dry continent under 1,000 m or more of sediment" },
+  { name: "shale", color: "#8c9a6b", note: "drowned continent under 1,000 m or more of sediment" },
+  { name: "andesite", color: "#9a6bea", note: "volcanic rock over a slab or on thick crust" },
+  { name: "hotspot basalt", color: "#a8452f", note: "volcanic rock a plume built on sea floor" },
+  {
+    name: "carbonate",
+    color: "#bfe8e0",
+    note: "sea shallower than 200 m within 35° of the equator",
+  },
 ] as const;
 
 export type PlateSimOptions = {

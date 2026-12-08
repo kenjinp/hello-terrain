@@ -558,6 +558,8 @@ const VIEW_NAMES: Record<string, string> = {
   features: "features",
   land: "land",
   volcanism: "volcanic rock",
+  mantle: "mantle heat",
+  lithology: "rock types",
 };
 
 /** Put the feature tests on a page. */
