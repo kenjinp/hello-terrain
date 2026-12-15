@@ -48,3 +48,6 @@ jobs:
 
       - name: Run tests
         run: pnpm test
+
+      - name: Generate Next.js route types
+        run: pnpm --filter @hello-terrain/docs exec next typegen
