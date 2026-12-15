@@ -1,6 +1,8 @@
 name: Test
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -51,3 +53,9 @@ jobs:
 
       - name: Generate Next.js route types
         run: pnpm --filter @hello-terrain/docs exec next typegen
+
+      - name: Typecheck workspace
+        run: pnpm typecheck
+
+      - name: Run lint
+        run: pnpm lint
