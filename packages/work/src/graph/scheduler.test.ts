@@ -107,3 +107,64 @@ it('waits for siblings of a failed task before starting the next run', async () 
     expect((await queued).status).toBe('ok');
     expect(order).toEqual(['finished', 'next']);
 });
+
+it.each(['unknown', 'dirty', 'running'])(
+    'discovers a conditional %s task after compilation',
+    async (mode) => {
+        const g = graph();
+        const enabled = param(false);
+        const input = param(1);
+        let calls = 0;
+        const branch = task(async (get) => {
+            const value = get(input);
+            calls++;
+            return value;
+        });
+        const selected = task((get) => (get(enabled) ? get(branch) : 0));
+        const leaf = task((get) => get(selected));
+        g.add(leaf);
+        if (mode !== 'unknown') g.add(branch);
+        await g.run();
+        expect(g.get(leaf)).toBe(0);
+        g.set(input, 2).set(enabled, true);
+        const report = await g.run(mode === 'running' ? {} : { targets: [leaf] });
+        expect(report.status).toBe('ok');
+        expect(g.get(leaf)).toBe(2);
+        expect(calls).toBe(mode === 'unknown' ? 1 : 2);
+        g.set(input, 3);
+        await g.run({ targets: [leaf] });
+        expect(g.get(leaf)).toBe(3);
+        g.set(enabled, false);
+        await g.run({ targets: [leaf] });
+        g.set(input, 4);
+        expect((await g.run({ targets: [leaf] })).taskCount).toBe(0);
+        expect(g.get(leaf)).toBe(0);
+    }
+);
+
+it('refreshes volatility when a conditional read selects an already computed task', async () => {
+    const g = graph();
+    const enabled = param(false);
+    let calls = 0;
+    const source = task(() => ++calls).cache('none');
+    let finished: Promise<void>;
+    const selected = task(async (get) => {
+        if (!get(enabled)) return 0;
+        await finished;
+        return get(source);
+    });
+    g.add(source).add(selected);
+    await g.run();
+    finished = new Promise<void>((resolve) => {
+        const unsubscribe = g.on('task:finish', (event) => {
+            if (event.taskId !== source.id) return;
+            unsubscribe();
+            resolve();
+        });
+    });
+    g.set(enabled, true);
+    await g.run();
+    expect(g.get(selected)).toBe(2);
+    await g.run({ targets: [selected] });
+    expect(g.get(selected)).toBe(3);
+});
