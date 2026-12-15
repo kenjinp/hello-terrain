@@ -7,14 +7,18 @@ import { renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useTerrainRunner } from "../src/useTerrainRunner";
 
-vi.mock("@react-three/fiber", () => ({ useFrame: vi.fn() }));
+const invalidateCanvas = vi.fn();
+vi.mock("@react-three/fiber", () => ({ useFrame: vi.fn(), useThree: () => invalidateCanvas }));
 
 function frame(x: number) {
   const callback = vi.mocked(useFrame).mock.calls.at(-1)![0]!;
-  callback({
-    gl: { backend: {} },
-    camera: { position: { x, y: 0, z: 0 } },
-  } as unknown as Parameters<typeof callback>[0], 0);
+  callback(
+    {
+      gl: { backend: {} },
+      camera: { position: { x, y: 0, z: 0 } },
+    } as unknown as Parameters<typeof callback>[0],
+    0,
+  );
 }
 
 it("isolates camera positions and keeps the LOD cache callback off the update param", async () => {
@@ -71,6 +75,54 @@ it("refreshes inline camera callbacks without aborting or overlapping a run", as
   frame(0);
   await run.mock.results[1]!.value;
   expect(graph.get(readX)).toBe(2);
+  unmount();
+  graph.dispose();
+});
+
+it("ignores an in-flight failure when the runner was stopped externally", async () => {
+  const onError = vi.fn();
+  const extra = task((_, work) =>
+    work(async () => {
+      await Promise.resolve();
+      throw new Error("too late");
+    }),
+  );
+  const graph = terrainGraph().add(extra);
+  const targets = [extra];
+  const { result, unmount } = renderHook(() => useTerrainRunner({ graph, targets, onError }));
+  frame(0);
+  await result.current.stopCurrentRun();
+  expect(onError).not.toHaveBeenCalled();
+  unmount();
+  graph.dispose();
+});
+
+it("schedules demand frames at the requested priority and coalesces invalidations", async () => {
+  const graph = terrainGraph();
+  const targets = [terrainTasks.quadtreeUpdate];
+  const run = vi.spyOn(graph, "run");
+  const { result, unmount } = renderHook(() =>
+    useTerrainRunner({ graph, targets, priority: -1, frameloop: "demand" }),
+  );
+  expect(vi.mocked(useFrame).mock.calls.at(-1)![1]).toBe(-1);
+  expect(invalidateCanvas).toHaveBeenCalled();
+  frame(1);
+  invalidateCanvas.mockClear();
+  await run.mock.results[0]!.value;
+  expect(invalidateCanvas).toHaveBeenCalledOnce();
+  frame(2);
+  expect(run).toHaveBeenCalledOnce();
+  invalidateCanvas.mockClear();
+  result.current.invalidate();
+  result.current.invalidate();
+  expect(invalidateCanvas).toHaveBeenCalled();
+  frame(2);
+  await run.mock.results[1]!.value;
+  frame(2);
+  expect(run).toHaveBeenCalledTimes(2);
+  graph.reset(quadtreeUpdate);
+  frame(3);
+  await run.mock.results[2]!.value;
   unmount();
   graph.dispose();
 });

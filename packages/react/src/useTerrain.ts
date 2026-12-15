@@ -24,6 +24,7 @@ function useStableTasks(tasks: readonly TerrainTask[] = []) {
 export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
   const runtime = useMemo<TerrainRuntime>(
     () => ({
+      mesh: null,
       query: null,
       surfaceQuery: null,
       sphereQuery: null,
@@ -85,7 +86,14 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
       syncTerrainNodesTask,
     ] satisfies readonly TerrainTask[];
   }, [userTasks, syncTerrainNodesTask, syncTerrainRuntimeTask]);
-  const stopTerrainRunner = useTerrainRunner({
+  const {
+    stopCurrentRun: stopTerrainRunner,
+    error,
+    invalidate,
+  } = useTerrainRunner({
+    priority: options.priority,
+    frameloop: options.frameloop,
+    onError: options.onError,
     graph,
     targets: runnerTargets,
     getCameraOrigin: options.getCameraOrigin,
@@ -130,11 +138,16 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
     () => ({
       graph,
       tasks: terrainTasks,
+      get mesh() {
+        return runtime.mesh;
+      },
       runtime,
       ready,
+      error,
+      invalidate,
       topology,
       ...terrainNodes,
     }),
-    [graph, ready, runtime, topology, terrainNodes],
+    [graph, ready, error, invalidate, runtime, topology, terrainNodes],
   );
 }

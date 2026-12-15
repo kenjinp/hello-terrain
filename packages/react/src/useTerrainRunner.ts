@@ -1,6 +1,6 @@
 import { quadtreeUpdate, type TerrainGraph } from "@hello-terrain/three";
-import { useFrame, type RootState } from "@react-three/fiber";
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useFrame, useThree, type RootState } from "@react-three/fiber";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import type { TerrainOptions, TerrainTask, TerrainVector3Like } from "./types";
@@ -14,6 +14,9 @@ export interface UseTerrainRunnerParams {
   targets?: readonly TerrainTask[];
   getCameraOrigin?: TerrainOptions["getCameraOrigin"];
   cameraHysteresis?: number;
+  priority?: number;
+  frameloop?: TerrainOptions["frameloop"];
+  onError?: TerrainOptions["onError"];
 }
 
 function toVector3Like(
@@ -23,25 +26,21 @@ function toVector3Like(
   return getCameraOrigin?.(state) ?? state.camera.position;
 }
 
-function getTerrainRunnerErrorKey(error: unknown) {
-  if (error instanceof Error) {
-    return `${error.name}:${error.message}`;
-  }
-  return String(error);
-}
-
 function isWebGpuRenderer(renderer: unknown): renderer is WebGPURenderer {
-  return (
-    typeof renderer === "object" && renderer !== null && "backend" in renderer
-  );
+  return typeof renderer === "object" && renderer !== null && "backend" in renderer;
 }
 
 export function useTerrainRunner({
   graph,
   targets,
   getCameraOrigin,
+  priority = 0,
+  frameloop = "always",
+  onError,
   cameraHysteresis = 0.05,
 }: UseTerrainRunnerParams) {
+  const invalidateCanvas = useThree((state) => state.invalidate);
+  const requested = useRef(true);
   const graphRef = useRef(graph);
   const targetsRef = useRef(targets);
   const getCameraOriginRef = useRef(getCameraOrigin);
@@ -51,21 +50,31 @@ export function useTerrainRunner({
   const generationRef = useRef(0);
   const runAbortControllerRef = useRef<AbortController | null>(null);
   const runPromiseRef = useRef<Promise<void> | null>(null);
-  const lastErrorKeyRef = useRef<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const onErrorRef = useRef(onError);
+  const revision = useRef(0);
+  const failedRevision = useRef<number | null>(null);
+  const invalidRenderer = useRef(false);
 
-  const reportError = useCallback(
-    (error: Error | unknown, errorKey?: string) => {
-      const nextErrorKey = errorKey ?? getTerrainRunnerErrorKey(error);
-      if (lastErrorKeyRef.current === nextErrorKey) return;
-      lastErrorKeyRef.current = nextErrorKey;
-      console.error(error);
-    },
-    [],
-  );
+  useLayoutEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
-  const clearError = useCallback(() => {
-    lastErrorKeyRef.current = null;
-  }, []);
+  const invalidate = useCallback(() => {
+    requested.current = true;
+    invalidateCanvas();
+  }, [invalidateCanvas]);
+
+  useLayoutEffect(() => {
+    if (frameloop === "demand") invalidate();
+  }, [graph, frameloop, invalidate]);
+
+  function reportError(cause: unknown, task?: string) {
+    const failure = cause instanceof Error ? cause : new Error(String(cause), { cause });
+    setError(failure);
+    if (onErrorRef.current) onErrorRef.current(failure, { task });
+    else console.error(failure);
+  }
 
   const stopCurrentRun = useCallback(async () => {
     const activeController = runAbortControllerRef.current;
@@ -90,7 +99,7 @@ export function useTerrainRunner({
 
       if (
         !lastOrigin ||
-        lastOrigin.distanceToSquared(nextOrigin) >= hysteresisSq
+        (!lastOrigin.equals(nextOrigin) && lastOrigin.distanceToSquared(nextOrigin) >= hysteresisSq)
       ) {
         const { x, y, z } = nextOrigin;
         // The first updater can receive the shared param default.
@@ -132,62 +141,100 @@ export function useTerrainRunner({
     lastCameraOriginRef.current = null;
     runningRef.current = false;
     generationRef.current += 1;
-    clearError();
+    setError(null);
+    invalidRenderer.current = false;
+    failedRevision.current = null;
+
     return () => {
       generationRef.current += 1;
       runningRef.current = false;
       void stopCurrentRun();
     };
-  }, [clearError, graph, stopCurrentRun, targets]);
+  }, [graph, stopCurrentRun, targets]);
+
+  useLayoutEffect(
+    () =>
+      graph.on("param:set", () => {
+        revision.current++;
+        if (frameloop === "demand") invalidate();
+      }),
+    [graph, frameloop, invalidate],
+  );
 
   useFrame((state) => {
-    if (runningRef.current) return;
+    if (runningRef.current || (frameloop === "demand" && !requested.current)) return;
+    requested.current = false;
 
     // R3F 10 exposes the renderer as `state.renderer` and deprecates
     // `state.gl` (reading it in WebGPU mode logs a notice); R3F 8/9 only
     // have `state.gl`. Written to typecheck against either version's types.
     const renderer = ("renderer" in state ? state.renderer : undefined) ?? state.gl;
     if (!isWebGpuRenderer(renderer)) {
-      reportError(
-        new Error(WEBGPU_RENDERER_ERROR),
-        `renderer:${WEBGPU_RENDERER_ERROR}`,
-      );
+      if (!invalidRenderer.current) {
+        invalidRenderer.current = true;
+        reportError(new Error(WEBGPU_RENDERER_ERROR));
+      }
       return;
     }
+    if (invalidRenderer.current) {
+      invalidRenderer.current = false;
+      revision.current++;
+    }
+
+    const activeGraph = graphRef.current;
+    try {
+      updateCameraOrigin(state, activeGraph);
+      // The camera write belongs to this run, not a pending demand run.
+      requested.current = false;
+    } catch (cause) {
+      if (failedRevision.current !== revision.current) {
+        failedRevision.current = revision.current;
+        reportError(cause);
+      }
+      return;
+    }
+    const inputRevision = revision.current;
+    if (failedRevision.current === inputRevision) return;
 
     const activeGeneration = generationRef.current;
     const activeRunController = new AbortController();
     runningRef.current = true;
     runAbortControllerRef.current = activeRunController;
 
-    const runPromise = (async () => {
+    runPromiseRef.current = (async () => {
+      // A task failure can also cancel sibling tasks. Preserve the first
+      // cause for our run, even when work reports the run as cancelled.
+      const failures = new Map<string, { error: unknown; taskId: string }>();
+      const unsubscribe = activeGraph.on("task:error", (event) => {
+        if (!failures.has(event.runId)) failures.set(event.runId, event);
+      });
+      let task: string | undefined;
       try {
-        const activeGraph = graphRef.current;
-        const activeTargets = targetsRef.current;
-        updateCameraOrigin(state, activeGraph);
-
         const report = await activeGraph.run({
-          targets: activeTargets,
+          targets: targetsRef.current,
           signal: activeRunController.signal,
-          resources: {
-            renderer,
-          },
+          resources: { renderer },
         });
-        if (report.status === "error") {
-          reportError(new Error(GRAPH_RUN_ERROR), `graph:${GRAPH_RUN_ERROR}`);
-          return;
-        }
-        clearError();
-      } catch (error) {
         if (activeRunController.signal.aborted) return;
-        reportError(error);
+        const failure = failures.get(report.runId);
+        if (failure) {
+          task = failure.taskId;
+          throw failure.error;
+        }
+        if (report.status !== "ok") throw new Error(GRAPH_RUN_ERROR);
+        failedRevision.current = null;
+        setError(null);
+      } catch (cause) {
+        if (activeRunController.signal.aborted) return;
+        failedRevision.current = inputRevision;
+        reportError(cause, task);
       } finally {
+        unsubscribe();
         finishRun(activeRunController, activeGeneration);
+        if (!activeRunController.signal.aborted && frameloop === "demand") invalidateCanvas();
       }
     })();
+  }, priority);
 
-    runPromiseRef.current = runPromise;
-  });
-
-  return stopCurrentRun;
+  return { stopCurrentRun, error, invalidate };
 }

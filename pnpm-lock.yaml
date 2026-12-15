@@ -220,11 +220,8 @@ importers:
       react:
         specifier: 'catalog:'
         version: 19.2.3
-      react-dom:
-        specifier: 'catalog:'
-        version: 19.2.3(react@19.2.3)
       three:
-        specifier: 'catalog:'
+        specifier: '>=0.183 <0.200'
         version: 0.186.1
     devDependencies:
       '@config/oxfmt':
@@ -257,6 +254,9 @@ importers:
       jsdom:
         specifier: ^26.0.0
         version: 26.1.0
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.3(react@19.2.3)
       unbuild:
         specifier: ^3.5.0
         version: 3.6.1(typescript@5.9.3)

@@ -1,11 +1,20 @@
 import { TerrainMesh, terrainTasks } from "@hello-terrain/three";
 import { useFrame } from "@react-three/fiber";
-import { cloneElement, isValidElement, useEffect, useState } from "react";
+import {
+  cloneElement,
+  forwardRef,
+  useImperativeHandle,
+  useLayoutEffect,
+  type ForwardedRef,
+  isValidElement,
+  useEffect,
+  useState,
+} from "react";
 import { TerrainProvider } from "./TerrainContext";
 import type {
   TerrainHandle,
-  TerrainPrimitiveProps,
   TerrainProps,
+  TerrainPropsWithHandle,
   TerrainPropsWithoutHandle,
   TerrainRenderProps,
 } from "./types";
@@ -78,20 +87,26 @@ function attachTerrainMaterial(
   return cloneElement(node, { attach: "material", key: nextKey });
 }
 
+type MeshRefProps = { meshRef: ForwardedRef<TerrainMesh> };
+
 function TerrainWithHandle({
+  meshRef,
   terrain,
   children,
   innerTileSegments,
   maxNodes,
   ...primitiveProps
-}: {
-  terrain: TerrainHandle;
-  children: TerrainRenderProps["children"];
-  innerTileSegments?: number;
-  maxNodes?: number;
-} & TerrainPrimitiveProps) {
+}: TerrainPropsWithHandle & MeshRefProps) {
   const flipWinding = terrain.topology?.projection?.faceOutward ?? false;
   const mesh = useTerrainMesh(innerTileSegments, maxNodes, flipWinding);
+  const { runtime } = terrain;
+  useLayoutEffect(() => {
+    runtime.mesh = mesh;
+    return () => {
+      if (runtime.mesh === mesh) runtime.mesh = null;
+    };
+  }, [runtime, mesh]);
+  useImperativeHandle(meshRef, () => mesh, [mesh]);
   const { visible: primitiveVisible = true, ...restPrimitiveProps } = primitiveProps;
 
   useFrame(() => {
@@ -118,7 +133,7 @@ function TerrainWithHandle({
   );
 }
 
-function InternalTerrain(props: TerrainPropsWithoutHandle) {
+function InternalTerrain(props: TerrainPropsWithoutHandle & MeshRefProps) {
   const {
     children,
     rootSize,
@@ -133,6 +148,10 @@ function InternalTerrain(props: TerrainPropsWithoutHandle) {
     terrainFieldFilter,
     getCameraOrigin,
     cameraHysteresis,
+    lod,
+    priority,
+    frameloop,
+    onError,
     tasks,
     maxNodes,
     ...primitiveProps
@@ -151,6 +170,10 @@ function InternalTerrain(props: TerrainPropsWithoutHandle) {
     terrainFieldFilter,
     getCameraOrigin,
     cameraHysteresis,
+    lod,
+    priority,
+    frameloop,
+    onError,
     tasks,
     maxNodes,
   });
@@ -167,66 +190,7 @@ function InternalTerrain(props: TerrainPropsWithoutHandle) {
   );
 }
 
-export function Terrain(props: TerrainProps) {
-  const { terrain: providedTerrain, children } = props;
-
-  if (providedTerrain) {
-    const {
-      terrain: _terrain,
-      children: _children,
-      innerTileSegments,
-      maxNodes,
-      ...primitiveProps
-    } = props;
-    return (
-      <TerrainWithHandle
-        terrain={providedTerrain}
-        innerTileSegments={innerTileSegments}
-        maxNodes={maxNodes}
-        {...primitiveProps}
-      >
-        {children}
-      </TerrainWithHandle>
-    );
-  }
-
-  const {
-    rootSize,
-    origin,
-    maxLevel,
-    innerTileSegments,
-    skirtScale,
-    elevationScale,
-    radius,
-    elevation,
-    topology,
-    terrainFieldFilter,
-    getCameraOrigin,
-    cameraHysteresis,
-    tasks,
-    maxNodes,
-    ...primitiveProps
-  } = props;
-
-  return (
-    <InternalTerrain
-      rootSize={rootSize}
-      origin={origin}
-      maxLevel={maxLevel}
-      innerTileSegments={innerTileSegments}
-      skirtScale={skirtScale}
-      elevationScale={elevationScale}
-      radius={radius}
-      elevation={elevation}
-      topology={topology}
-      terrainFieldFilter={terrainFieldFilter}
-      getCameraOrigin={getCameraOrigin}
-      cameraHysteresis={cameraHysteresis}
-      tasks={tasks}
-      maxNodes={maxNodes}
-      {...primitiveProps}
-    >
-      {children}
-    </InternalTerrain>
-  );
-}
+export const Terrain = forwardRef<TerrainMesh, TerrainProps>(function Terrain(props, ref) {
+  if (props.terrain) return <TerrainWithHandle {...props} meshRef={ref} />;
+  return <InternalTerrain {...props} meshRef={ref} />;
+});

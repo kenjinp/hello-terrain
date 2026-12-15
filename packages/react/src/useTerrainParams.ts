@@ -5,11 +5,13 @@ import {
   maxLevel,
   maxNodes,
   origin,
+  quadtreeUpdate,
   radius,
   rootSize,
   skirtScale,
   terrainFieldFilter,
   topology,
+  type LodCriteria,
   type TerrainGraph,
 } from "@hello-terrain/three";
 import type { ParamRef } from "@hello-terrain/work";
@@ -35,10 +37,29 @@ function useParam<T>(graph: TerrainGraph, ref: ParamRef<T>, value: T | undefined
 export function useTerrainParams(graph: TerrainGraph, options: TerrainOptions) {
   const hasOrigin = options.origin !== undefined;
   const { x = 0, y = 0, z = 0 } = options.origin ?? {};
-  const position = useMemo(
-    () => (hasOrigin ? { x, y, z } : undefined),
-    [hasOrigin, x, y, z],
-  );
+  const position = useMemo(() => (hasOrigin ? { x, y, z } : undefined), [hasOrigin, x, y, z]);
+
+  // The runner owns cameraOrigin on this same param. Replace only the
+  // criteria, comparing scalar inputs so inline options don't dirty the graph.
+  const previous = useRef<{ graph: TerrainGraph; lod: LodCriteria } | null>(null);
+  const lod = options.lod;
+  useLayoutEffect(() => {
+    const last = previous.current?.graph === graph ? previous.current.lod : undefined;
+    if (lod?.mode === "screen") {
+      if (
+        last?.mode === "screen" &&
+        last.projectionFactor === lod.projectionFactor &&
+        last.targetPixels === lod.targetPixels
+      )
+        return;
+    } else if (lod) {
+      if (last && last.mode !== "screen" && last.distanceFactor === lod.distanceFactor) return;
+    } else if (!last) return;
+
+    const criteria = lod ?? quadtreeUpdate.get();
+    graph.set(quadtreeUpdate, ({ cameraOrigin }) => ({ ...criteria, cameraOrigin }));
+    previous.current = lod ? { graph, lod } : null;
+  }, [graph, lod]);
 
   useParam(graph, rootSize, options.rootSize);
   useParam(graph, origin, position);
