@@ -24,6 +24,7 @@ type TerrainHandle = {
   tasks: TerrainTasks;
   runtime: TerrainRuntime;
   ready: boolean;
+  error: Error | null;
   positionNode: ShaderCallNodeInternal | null;
 };
 ```
@@ -46,6 +47,19 @@ Imperative runtime helpers that update with the graph:
 ### `ready`
 
 Signals that the terrain nodes needed for rendering are available. Before `ready` is `true`, the terrain mesh stays hidden and render-prop materials do not mount.
+
+### `error` and `onError`
+
+Pass `onError` to `useTerrain` or to a standalone `<Terrain>`. The callback receives the original error and the failing task ID when available. Without a callback the runner logs the error. Non-Error throws are wrapped with the thrown value as `cause`.
+
+```tsx
+const terrain = useTerrain({
+  onError: (error, { task }) => console.error(task, error),
+});
+if (terrain.error) throw terrain.error; // Optional React error boundary
+```
+
+A failed run pauses until a graph parameter changes, including camera movement beyond the hysteresis threshold. A successful run or graph replacement clears `error`. Stopping the runner during cleanup does not report an error.
 
 ### `positionNode`
 

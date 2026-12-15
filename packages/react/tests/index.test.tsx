@@ -79,6 +79,7 @@ function createTerrainHandle(overrides: Partial<TerrainHandle> = {}): TerrainHan
       raycast: null,
     },
     ready: true,
+    error: null,
     positionNode: null,
     ...overrides,
   };

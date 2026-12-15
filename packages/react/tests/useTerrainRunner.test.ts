@@ -11,10 +11,13 @@ vi.mock("@react-three/fiber", () => ({ useFrame: vi.fn() }));
 
 function frame(x: number) {
   const callback = vi.mocked(useFrame).mock.calls.at(-1)![0]!;
-  callback({
-    gl: { backend: {} },
-    camera: { position: { x, y: 0, z: 0 } },
-  } as unknown as Parameters<typeof callback>[0], 0);
+  callback(
+    {
+      gl: { backend: {} },
+      camera: { position: { x, y: 0, z: 0 } },
+    } as unknown as Parameters<typeof callback>[0],
+    0,
+  );
 }
 
 it("isolates camera positions and keeps the LOD cache callback off the update param", async () => {
@@ -71,6 +74,24 @@ it("refreshes inline camera callbacks without aborting or overlapping a run", as
   frame(0);
   await run.mock.results[1]!.value;
   expect(graph.get(readX)).toBe(2);
+  unmount();
+  graph.dispose();
+});
+
+it("ignores an in-flight failure when the runner was stopped externally", async () => {
+  const onError = vi.fn();
+  const extra = task((_, work) =>
+    work(async () => {
+      await Promise.resolve();
+      throw new Error("too late");
+    }),
+  );
+  const graph = terrainGraph().add(extra);
+  const targets = [extra];
+  const { result, unmount } = renderHook(() => useTerrainRunner({ graph, targets, onError }));
+  frame(0);
+  await result.current.stopCurrentRun();
+  expect(onError).not.toHaveBeenCalled();
   unmount();
   graph.dispose();
 });

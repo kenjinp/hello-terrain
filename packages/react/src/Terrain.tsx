@@ -133,6 +133,7 @@ function InternalTerrain(props: TerrainPropsWithoutHandle) {
     terrainFieldFilter,
     getCameraOrigin,
     cameraHysteresis,
+    onError,
     tasks,
     maxNodes,
     ...primitiveProps
@@ -151,6 +152,7 @@ function InternalTerrain(props: TerrainPropsWithoutHandle) {
     terrainFieldFilter,
     getCameraOrigin,
     cameraHysteresis,
+    onError,
     tasks,
     maxNodes,
   });
@@ -203,6 +205,7 @@ export function Terrain(props: TerrainProps) {
     terrainFieldFilter,
     getCameraOrigin,
     cameraHysteresis,
+    onError,
     tasks,
     maxNodes,
     ...primitiveProps
@@ -222,6 +225,7 @@ export function Terrain(props: TerrainProps) {
       terrainFieldFilter={terrainFieldFilter}
       getCameraOrigin={getCameraOrigin}
       cameraHysteresis={cameraHysteresis}
+      onError={onError}
       tasks={tasks}
       maxNodes={maxNodes}
       {...primitiveProps}

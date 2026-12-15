@@ -40,10 +40,12 @@ export interface TerrainHandle extends TerrainNodes {
   tasks: TerrainTasks;
   runtime: TerrainRuntime;
   ready: boolean;
+  error: Error | null;
   topology?: Topology | null;
 }
 
 export interface TerrainOptions {
+  onError?: (error: Error, context: { task?: string }) => void;
   rootSize?: number;
   origin?: TerrainVector3Like;
   maxLevel?: number;
@@ -60,7 +62,7 @@ export interface TerrainOptions {
   tasks?: readonly TerrainTask[];
 }
 
-export type TerrainPrimitiveProps = Omit<ThreeElements["primitive"], "object" | "children">;
+export type TerrainPrimitiveProps = Omit<ThreeElements["primitive"], "object" | "children" | "onError">;
 
 export type TerrainRenderProps = {
   children: (nodes: TerrainNodes) => ReactNode;
