@@ -13,140 +13,42 @@ import {
   type TerrainGraph,
 } from "@hello-terrain/three";
 import type { ParamRef } from "@hello-terrain/work";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import type { TerrainOptions } from "./types";
 
-function resetOrSet<T>(
-  graph: TerrainGraph,
-  ownedParamIds: Set<string>,
-  ref: ParamRef<T>,
-  value: T | undefined,
-  setValue: () => T,
-) {
-  if (value === undefined) {
-    if (ownedParamIds.has(ref.id)) {
-      graph.reset(ref);
-      ownedParamIds.delete(ref.id);
+function useParam<T>(graph: TerrainGraph, ref: ParamRef<T>, value: T | undefined) {
+  const last = useRef<{ graph: TerrainGraph; value: T } | null>(null);
+
+  useLayoutEffect(() => {
+    if (value === undefined) {
+      if (last.current?.graph === graph) graph.reset(ref);
+      last.current = null;
+      return;
     }
-    return;
-  }
-  graph.set(ref, setValue);
-  ownedParamIds.add(ref.id);
+    if (last.current?.graph === graph && Object.is(last.current.value, value)) return;
+    // Wrap function values like elevation so the graph doesn't invoke them as updaters.
+    graph.set(ref, () => value);
+    last.current = { graph, value };
+  }, [graph, ref, value]);
 }
 
 export function useTerrainParams(graph: TerrainGraph, options: TerrainOptions) {
-  const ownedParamIdsRef = useRef<Set<string>>(new Set());
-  const {
-    rootSize: nextRootSize,
-    origin: nextOrigin,
-    maxLevel: nextMaxLevel,
-    maxNodes: nextMaxNodes,
-    innerTileSegments: nextInnerTileSegments,
-    skirtScale: nextSkirtScale,
-    elevationScale: nextElevationScale,
-    radius: nextRadius,
-    elevation,
-    topology: nextTopology,
-    terrainFieldFilter: nextTerrainFieldFilter,
-  } = options;
+  const hasOrigin = options.origin !== undefined;
+  const { x = 0, y = 0, z = 0 } = options.origin ?? {};
+  const position = useMemo(
+    () => (hasOrigin ? { x, y, z } : undefined),
+    [hasOrigin, x, y, z],
+  );
 
-  useLayoutEffect(() => {
-    ownedParamIdsRef.current.clear();
-  }, [graph]);
-
-  useLayoutEffect(() => {
-    const ownedParamIds = ownedParamIdsRef.current;
-
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      rootSize,
-      nextRootSize,
-      () => nextRootSize as number,
-    );
-    resetOrSet(graph, ownedParamIds, origin, nextOrigin, () => ({
-      x: nextOrigin?.x ?? 0,
-      y: nextOrigin?.y ?? 0,
-      z: nextOrigin?.z ?? 0,
-    }));
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      maxLevel,
-      nextMaxLevel,
-      () => nextMaxLevel as number,
-    );
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      maxNodes,
-      nextMaxNodes,
-      () => nextMaxNodes as number,
-    );
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      innerTileSegments,
-      nextInnerTileSegments,
-      () => nextInnerTileSegments as number,
-    );
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      skirtScale,
-      nextSkirtScale,
-      () => nextSkirtScale as number,
-    );
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      elevationScale,
-      nextElevationScale,
-      () => nextElevationScale as number,
-    );
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      radius,
-      nextRadius,
-      () => nextRadius as number,
-    );
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      topology,
-      nextTopology,
-      () => nextTopology as Exclude<TerrainOptions["topology"], undefined>,
-    );
-    resetOrSet(
-      graph,
-      ownedParamIds,
-      terrainFieldFilter,
-      nextTerrainFieldFilter,
-      () => nextTerrainFieldFilter as "nearest" | "linear",
-    );
-
-    if (elevation === undefined) {
-      if (ownedParamIds.has(elevationFn.id)) {
-        graph.reset(elevationFn);
-        ownedParamIds.delete(elevationFn.id);
-      }
-    } else {
-      graph.set(elevationFn, () => elevation);
-      ownedParamIds.add(elevationFn.id);
-    }
-  }, [
-    graph,
-    nextRootSize,
-    nextOrigin,
-    nextMaxLevel,
-    nextMaxNodes,
-    nextInnerTileSegments,
-    nextSkirtScale,
-    nextElevationScale,
-    nextRadius,
-    elevation,
-    nextTopology,
-    nextTerrainFieldFilter,
-  ]);
+  useParam(graph, rootSize, options.rootSize);
+  useParam(graph, origin, position);
+  useParam(graph, maxLevel, options.maxLevel);
+  useParam(graph, maxNodes, options.maxNodes);
+  useParam(graph, innerTileSegments, options.innerTileSegments);
+  useParam(graph, skirtScale, options.skirtScale);
+  useParam(graph, elevationScale, options.elevationScale);
+  useParam(graph, radius, options.radius);
+  useParam(graph, topology, options.topology);
+  useParam(graph, terrainFieldFilter, options.terrainFieldFilter);
+  useParam(graph, elevationFn, options.elevation);
 }
