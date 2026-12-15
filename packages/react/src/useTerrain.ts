@@ -110,6 +110,8 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
 
   useLayoutEffect(() => {
     runtime.query = null;
+    runtime.surfaceQuery = null;
+    runtime.sphereQuery = null;
     runtime.raycast = null;
     const nextTerrainNodes = {
       positionNode: null,
