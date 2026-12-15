@@ -58,3 +58,52 @@ it('stops cache:none propagation at a cache:once result', async () => {
     expect((await g.run()).taskCount).toBe(1);
     expect(g.get(leaf)).toBe(1);
 });
+
+it('queues overlapping runs and rechecks the cache before executing', async () => {
+    const g = graph();
+    let calls = 0;
+    const source = task(async () => ++calls);
+    g.add(source);
+    const first = g.run();
+    const second = g.run();
+    expect(g.running).toBe(true);
+    const reports = await Promise.all([first, second]);
+    expect(g.running).toBe(false);
+    expect(calls).toBe(1);
+    expect(reports.map((report) => report.taskCount)).toEqual([1, 0]);
+});
+
+it('queues a run started by a synchronous listener with its own targets', async () => {
+    const g = graph();
+    const order: number[] = [];
+    const first = task(() => order.push(1));
+    const second = task(() => order.push(2));
+    g.add(first).add(second);
+    let queued: ReturnType<typeof g.run> | undefined;
+    const unsubscribe = g.on('run:start', () => {
+        unsubscribe();
+        queued = g.run({ targets: [second] });
+    });
+    await g.run({ targets: [first] });
+    await queued;
+    expect(order).toEqual([1, 2]);
+});
+
+it('waits for siblings of a failed task before starting the next run', async () => {
+    const g = graph();
+    const order: string[] = [];
+    const fail = task(() => {
+        throw new Error('failed');
+    });
+    const sibling = task(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        order.push('finished');
+    });
+    const next = task(() => order.push('next'));
+    g.add(sibling).add(fail).add(next);
+    const first = g.run({ targets: [sibling, fail] });
+    const queued = g.run({ targets: [next] });
+    expect((await first).status).toBe('error');
+    expect((await queued).status).toBe('ok');
+    expect(order).toEqual(['finished', 'next']);
+});

@@ -8,7 +8,6 @@ export type TaskNodeRuntime<L extends Lane, Res> = {
   state: TaskState;
   version: number;
   depsKnown: boolean;
-  deps: Set<string>;
   lastDepVersions: Map<string, number>;
   /** Run id in which this task last computed successfully (for within-run dependency reads). */
   lastComputedRunId?: string;

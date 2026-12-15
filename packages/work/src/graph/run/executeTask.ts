@@ -31,8 +31,7 @@ function createWork<L extends Lane, Res>(
 function commitDeps<L extends Lane, Res>(
   state: RunState<L, Res>,
   taskId: string,
-  n: TaskNodeRuntime<L, Res>,
-  nextDeps: Set<string>,
+  nextDeps: Map<string, number>,
 ) {
   const prevDeps = state.dagGetIncomingIds(taskId);
   let changed = false;
@@ -51,7 +50,7 @@ function commitDeps<L extends Lane, Res>(
 
   // Add new edges
   if (prevDeps) {
-    for (const depId of nextDeps) {
+    for (const depId of nextDeps.keys()) {
       if (!prevDeps.has(depId)) {
         changed = true;
         state.dagAddEdgeId(depId, taskId);
@@ -59,10 +58,9 @@ function commitDeps<L extends Lane, Res>(
     }
   } else if (nextDeps.size > 0) {
     changed = true;
-    for (const depId of nextDeps) state.dagAddEdgeId(depId, taskId);
+    for (const depId of nextDeps.keys()) state.dagAddEdgeId(depId, taskId);
   }
 
-  // n.deps is treated as a reusable scratch set; do not overwrite it.
   if (changed) state.markStructureChanged();
 }
 
@@ -72,11 +70,12 @@ function finalizeSuccess<L extends Lane, Res>(
   taskId: string,
   n: TaskNodeRuntime<L, Res>,
   output: unknown,
-  dependenciesSeen: Set<string>,
+  versionsSeen: Map<string, number>,
   taskStartedAt: number,
 ) {
   n.depsKnown = true;
-  commitDeps(state, taskId, n, dependenciesSeen);
+  commitDeps(state, taskId, versionsSeen);
+  n.lastDepVersions = versionsSeen;
 
   n.value = output;
   n.error = undefined;
@@ -158,17 +157,14 @@ export async function executeTaskDiscovery<L extends Lane, Res>(
   while (true) {
     if (ctx.signal.aborted) throw ctx.signal.reason ?? new deps.CancelledError();
 
-    const dependenciesSeen = n.deps;
-    dependenciesSeen.clear();
-    n.lastDepVersions.clear();
+    const versionsSeen = new Map<string, number>();
     const workCalled = { value: false };
     const get = createGetForDiscovery({
       deps,
       state,
       ctx,
       taskId,
-      dependenciesSeen,
-      versionsSeen: n.lastDepVersions,
+      versionsSeen,
       workCalled,
     });
     const work = createWork(n, workCalled);
@@ -190,7 +186,7 @@ export async function executeTaskDiscovery<L extends Lane, Res>(
       };
 
       const output = await n.ref[TASK_DEF].compute(get as any, work as any, taskCtx);
-      finalizeSuccess(state, ctx, taskId, n, output, dependenciesSeen, taskStartedAt);
+      finalizeSuccess(state, ctx, taskId, n, output, versionsSeen, taskStartedAt);
       return;
     } catch (error) {
       if (error instanceof deps.MissingTaskValueError) {
@@ -226,17 +222,14 @@ export async function executeTaskCompiled<L extends Lane, Res>(
   try {
     if (ctx.signal.aborted) throw ctx.signal.reason ?? new deps.CancelledError();
 
-    const dependenciesSeen = n.deps;
-    dependenciesSeen.clear();
-    n.lastDepVersions.clear();
+    const versionsSeen = new Map<string, number>();
     const workCalled = { value: false };
     const get = createGetForCompiled({
       deps,
       state,
       ctx,
       taskId,
-      dependenciesSeen,
-      versionsSeen: n.lastDepVersions,
+      versionsSeen,
       workCalled,
     });
     const work = createWork(n, workCalled);
@@ -253,7 +246,7 @@ export async function executeTaskCompiled<L extends Lane, Res>(
     };
 
     const output = await n.ref[TASK_DEF].compute(get as any, work as any, taskCtx);
-    finalizeSuccess(state, ctx, taskId, n, output, dependenciesSeen, taskStartedAt);
+    finalizeSuccess(state, ctx, taskId, n, output, versionsSeen, taskStartedAt);
 
     const dependents = state.dagGetAdjacenciesIds(taskId);
     if (dependents) for (const dependentId of dependents) onUnblockDependent(dependentId);

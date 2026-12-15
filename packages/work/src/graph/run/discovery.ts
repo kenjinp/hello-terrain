@@ -47,6 +47,10 @@ export async function runDiscovery<L extends Lane, Res>(
     }
   };
 
-  await Promise.all(targets.map((t) => computeTask(t.id, new Set())));
+  // A failed target must not let the next run start while its siblings still write results.
+  const results = await Promise.allSettled(targets.map((t) => computeTask(t.id, new Set())));
+  for (const result of results) {
+    if (result.status === "rejected") throw result.reason;
+  }
 }
 

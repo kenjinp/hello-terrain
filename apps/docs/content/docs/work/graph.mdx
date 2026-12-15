@@ -56,6 +56,9 @@ g.add(myTask);
 ### run(options?)
 
 Executes the graph, computing all registered tasks (or specified targets) with dependency resolution.
+Overlapping calls on the same graph run in order. Each checks the cache when it starts.
+`g.running` is true while any call is active or queued. Awaiting another run of the same
+graph inside a task would deadlock.
 
 ```ts
 const report = await g.run();

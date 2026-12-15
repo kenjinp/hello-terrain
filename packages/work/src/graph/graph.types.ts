@@ -112,6 +112,9 @@ export type RunOptions<L extends string, Res> = {
 } & (unknown extends Res ? { resources?: Res } : { resources: Res });
 
 export interface Graph<L extends Lane = Lane, Res = unknown> {
+  /** True while this graph has active or queued runs. */
+  readonly running: boolean;
+
   on(cb: GraphEventCallback): Unsubscribe;
   on<S extends GraphEventSelector>(
     selector: S,

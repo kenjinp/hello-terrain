@@ -21,7 +21,6 @@ type TaskNodeRuntime<L extends Lane, Res> = {
   state: TaskState;
   version: number;
   depsKnown: boolean;
-  deps: Set<string>;
   lastDepVersions: Map<string, number>;
   /** Run id in which this task last computed successfully (for within-run dependency reads). */
   lastComputedRunId?: string;
@@ -183,7 +182,6 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
       state: "idle",
       version: 0,
       depsKnown: false,
-      deps: new Set(),
       lastDepVersions: new Map(),
       value: undefined,
       error: undefined,
@@ -295,8 +293,23 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
     UnknownTaskError,
   });
 
+  let tail: Promise<void> | undefined;
+
   async function run(options?: RunOptions<L, Res>): Promise<RunReport> {
-    return runImpl(state as any, options);
+    // Reserve a place before run:start can synchronously enqueue another run.
+    const previous = tail;
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    tail = current;
+    if (previous) await previous;
+    try {
+      return await runImpl(state as any, options);
+    } finally {
+      if (tail === current) tail = undefined;
+      release();
+    }
   }
 
   function dispose() {
@@ -372,6 +385,9 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
   // expose methods
   api = {
     on,
+    get running() {
+      return tail !== undefined;
+    },
     run,
     dispose,
     inspect,
