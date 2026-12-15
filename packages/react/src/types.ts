@@ -1,5 +1,6 @@
 import type {
   ElevationCallback,
+  LodCriteria,
   TerrainGraph,
   TerrainQuery,
   TerrainRaycast,
@@ -41,10 +42,14 @@ export interface TerrainHandle extends TerrainNodes {
   runtime: TerrainRuntime;
   ready: boolean;
   error: Error | null;
+  invalidate: () => void;
   topology?: Topology | null;
 }
 
 export interface TerrainOptions {
+  lod?: LodCriteria;
+  priority?: number;
+  frameloop?: "always" | "demand";
   onError?: (error: Error, context: { task?: string }) => void;
   rootSize?: number;
   origin?: TerrainVector3Like;

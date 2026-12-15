@@ -85,7 +85,13 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
       syncTerrainNodesTask,
     ] satisfies readonly TerrainTask[];
   }, [userTasks, syncTerrainNodesTask, syncTerrainRuntimeTask]);
-  const { stopCurrentRun: stopTerrainRunner, error } = useTerrainRunner({
+  const {
+    stopCurrentRun: stopTerrainRunner,
+    error,
+    invalidate,
+  } = useTerrainRunner({
+    priority: options.priority,
+    frameloop: options.frameloop,
     onError: options.onError,
     graph,
     targets: runnerTargets,
@@ -134,9 +140,10 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
       runtime,
       ready,
       error,
+      invalidate,
       topology,
       ...terrainNodes,
     }),
-    [graph, ready, error, runtime, topology, terrainNodes],
+    [graph, ready, error, invalidate, runtime, topology, terrainNodes],
   );
 }

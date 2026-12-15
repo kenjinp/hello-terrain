@@ -25,6 +25,7 @@ type TerrainHandle = {
   runtime: TerrainRuntime;
   ready: boolean;
   error: Error | null;
+  invalidate: () => void;
   positionNode: ShaderCallNodeInternal | null;
 };
 ```
@@ -86,6 +87,24 @@ function Scene() {
   );
 }
 ```
+
+## LOD and frame scheduling
+
+Set these options on `useTerrain` or pass them directly to a standalone `<Terrain>`.
+
+```tsx
+const terrain = useTerrain({
+  lod: { mode: "distance", distanceFactor: 1.65 },
+  priority: -1,
+  frameloop: "demand",
+});
+```
+
+Distance LOD defaults to a factor of 1.5. For screen-space LOD use `lod={{ mode: "screen", projectionFactor, targetPixels: 32 }}`, where `projectionFactor` is the viewport height in pixels divided by `2 * Math.tan(fovY / 2)` with the vertical field of view in radians.
+
+`priority` sets the R3F frame callback priority (default 0). Negative values start the graph earlier. Positive priorities take over R3F rendering. Graph work is asynchronous, so even an early callback can finish after the current render.
+
+The default `frameloop="always"` checks for work each R3F frame. In `"demand"` mode, mounting and parameter changes schedule runs. Call `terrain.invalidate()` after moving the camera to request one run. Requests coalesce and the runner requests a render when work finishes so a demand-driven Canvas can display the result.
 
 ## Following A Custom Origin
 

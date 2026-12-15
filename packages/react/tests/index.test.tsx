@@ -80,6 +80,7 @@ function createTerrainHandle(overrides: Partial<TerrainHandle> = {}): TerrainHan
     },
     ready: true,
     error: null,
+    invalidate: vi.fn(),
     positionNode: null,
     ...overrides,
   };

@@ -133,6 +133,9 @@ function InternalTerrain(props: TerrainPropsWithoutHandle) {
     terrainFieldFilter,
     getCameraOrigin,
     cameraHysteresis,
+    lod,
+    priority,
+    frameloop,
     onError,
     tasks,
     maxNodes,
@@ -152,6 +155,9 @@ function InternalTerrain(props: TerrainPropsWithoutHandle) {
     terrainFieldFilter,
     getCameraOrigin,
     cameraHysteresis,
+    lod,
+    priority,
+    frameloop,
     onError,
     tasks,
     maxNodes,
@@ -192,45 +198,5 @@ export function Terrain(props: TerrainProps) {
     );
   }
 
-  const {
-    rootSize,
-    origin,
-    maxLevel,
-    innerTileSegments,
-    skirtScale,
-    elevationScale,
-    radius,
-    elevation,
-    topology,
-    terrainFieldFilter,
-    getCameraOrigin,
-    cameraHysteresis,
-    onError,
-    tasks,
-    maxNodes,
-    ...primitiveProps
-  } = props;
-
-  return (
-    <InternalTerrain
-      rootSize={rootSize}
-      origin={origin}
-      maxLevel={maxLevel}
-      innerTileSegments={innerTileSegments}
-      skirtScale={skirtScale}
-      elevationScale={elevationScale}
-      radius={radius}
-      elevation={elevation}
-      topology={topology}
-      terrainFieldFilter={terrainFieldFilter}
-      getCameraOrigin={getCameraOrigin}
-      cameraHysteresis={cameraHysteresis}
-      onError={onError}
-      tasks={tasks}
-      maxNodes={maxNodes}
-      {...primitiveProps}
-    >
-      {children}
-    </InternalTerrain>
-  );
+  return <InternalTerrain {...props} />;
 }

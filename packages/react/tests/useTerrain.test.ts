@@ -9,7 +9,8 @@ import type { WebGPURenderer } from "three/webgpu";
 import { createSyncTerrainRuntimeTask } from "../src/runtimeTasks";
 import { useTerrain } from "../src/useTerrain";
 
-vi.mock("@react-three/fiber", () => ({ useFrame: vi.fn() }));
+const invalidateCanvas = vi.fn();
+vi.mock("@react-three/fiber", () => ({ useFrame: vi.fn(), useThree: () => invalidateCanvas }));
 
 it("retains the graph for inline task arrays and applies real task changes", () => {
   const extra = task((_, work) => work(() => 42));

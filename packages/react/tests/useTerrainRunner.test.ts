@@ -7,7 +7,8 @@ import { renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useTerrainRunner } from "../src/useTerrainRunner";
 
-vi.mock("@react-three/fiber", () => ({ useFrame: vi.fn() }));
+const invalidateCanvas = vi.fn();
+vi.mock("@react-three/fiber", () => ({ useFrame: vi.fn(), useThree: () => invalidateCanvas }));
 
 function frame(x: number) {
   const callback = vi.mocked(useFrame).mock.calls.at(-1)![0]!;
@@ -92,6 +93,36 @@ it("ignores an in-flight failure when the runner was stopped externally", async 
   frame(0);
   await result.current.stopCurrentRun();
   expect(onError).not.toHaveBeenCalled();
+  unmount();
+  graph.dispose();
+});
+
+it("schedules demand frames at the requested priority and coalesces invalidations", async () => {
+  const graph = terrainGraph();
+  const targets = [terrainTasks.quadtreeUpdate];
+  const run = vi.spyOn(graph, "run");
+  const { result, unmount } = renderHook(() =>
+    useTerrainRunner({ graph, targets, priority: -1, frameloop: "demand" }),
+  );
+  expect(vi.mocked(useFrame).mock.calls.at(-1)![1]).toBe(-1);
+  expect(invalidateCanvas).toHaveBeenCalled();
+  frame(1);
+  invalidateCanvas.mockClear();
+  await run.mock.results[0]!.value;
+  expect(invalidateCanvas).toHaveBeenCalledOnce();
+  frame(2);
+  expect(run).toHaveBeenCalledOnce();
+  invalidateCanvas.mockClear();
+  result.current.invalidate();
+  result.current.invalidate();
+  expect(invalidateCanvas).toHaveBeenCalled();
+  frame(2);
+  await run.mock.results[1]!.value;
+  frame(2);
+  expect(run).toHaveBeenCalledTimes(2);
+  graph.reset(quadtreeUpdate);
+  frame(3);
+  await run.mock.results[2]!.value;
   unmount();
   graph.dispose();
 });

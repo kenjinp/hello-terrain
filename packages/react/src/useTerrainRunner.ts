@@ -1,5 +1,5 @@
 import { quadtreeUpdate, type TerrainGraph } from "@hello-terrain/three";
-import { useFrame, type RootState } from "@react-three/fiber";
+import { useFrame, useThree, type RootState } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
@@ -14,6 +14,8 @@ export interface UseTerrainRunnerParams {
   targets?: readonly TerrainTask[];
   getCameraOrigin?: TerrainOptions["getCameraOrigin"];
   cameraHysteresis?: number;
+  priority?: number;
+  frameloop?: TerrainOptions["frameloop"];
   onError?: TerrainOptions["onError"];
 }
 
@@ -32,9 +34,13 @@ export function useTerrainRunner({
   graph,
   targets,
   getCameraOrigin,
+  priority = 0,
+  frameloop = "always",
   onError,
   cameraHysteresis = 0.05,
 }: UseTerrainRunnerParams) {
+  const invalidateCanvas = useThree((state) => state.invalidate);
+  const requested = useRef(true);
   const graphRef = useRef(graph);
   const targetsRef = useRef(targets);
   const getCameraOriginRef = useRef(getCameraOrigin);
@@ -53,6 +59,15 @@ export function useTerrainRunner({
   useLayoutEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
+
+  const invalidate = useCallback(() => {
+    requested.current = true;
+    invalidateCanvas();
+  }, [invalidateCanvas]);
+
+  useLayoutEffect(() => {
+    if (frameloop === "demand") invalidate();
+  }, [graph, frameloop, invalidate]);
 
   function reportError(cause: unknown, task?: string) {
     const failure = cause instanceof Error ? cause : new Error(String(cause), { cause });
@@ -129,19 +144,26 @@ export function useTerrainRunner({
     setError(null);
     invalidRenderer.current = false;
     failedRevision.current = null;
-    const unsubscribe = graph.on("param:set", () => {
-      revision.current++;
-    });
+
     return () => {
-      unsubscribe();
       generationRef.current += 1;
       runningRef.current = false;
       void stopCurrentRun();
     };
   }, [graph, stopCurrentRun, targets]);
 
+  useLayoutEffect(
+    () =>
+      graph.on("param:set", () => {
+        revision.current++;
+        if (frameloop === "demand") invalidate();
+      }),
+    [graph, frameloop, invalidate],
+  );
+
   useFrame((state) => {
-    if (runningRef.current) return;
+    if (runningRef.current || (frameloop === "demand" && !requested.current)) return;
+    requested.current = false;
 
     // R3F 10 exposes the renderer as `state.renderer` and deprecates
     // `state.gl` (reading it in WebGPU mode logs a notice); R3F 8/9 only
@@ -162,6 +184,8 @@ export function useTerrainRunner({
     const activeGraph = graphRef.current;
     try {
       updateCameraOrigin(state, activeGraph);
+      // The camera write belongs to this run, not a pending demand run.
+      requested.current = false;
     } catch (cause) {
       if (failedRevision.current !== revision.current) {
         failedRevision.current = revision.current;
@@ -207,9 +231,10 @@ export function useTerrainRunner({
       } finally {
         unsubscribe();
         finishRun(activeRunController, activeGeneration);
+        if (!activeRunController.signal.aborted && frameloop === "demand") invalidateCanvas();
       }
     })();
-  });
+  }, priority);
 
-  return { stopCurrentRun, error };
+  return { stopCurrentRun, error, invalidate };
 }
