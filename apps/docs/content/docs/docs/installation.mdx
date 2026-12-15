@@ -11,13 +11,13 @@ Hello Terrain requires [three.js](https://threejs.org/) as a peer dependency. Ma
 
 | Package | Supported range |
 |---------|-----------------|
-| `three` | `>=0.183.0` |
+| `three` | `>=0.183.0` (also `<0.200` for `@hello-terrain/react`) |
 | `@react-three/fiber` (for `@hello-terrain/react`) | 8, 9, or 10 (including the 10 alpha) |
-| `react` / `react-dom` | 18 or 19 |
+| `react` | 18 or 19 |
 
 three.js `0.183.0` is the minimum because earlier releases drop the array layer when sampling array textures in WGSL, which breaks the `array-texture` terrain-field backend (used when `maxNodes` fits within the device's `maxTextureArrayLayers`, 256 by default).
 
-React Three Fiber 10 itself requires three.js `0.185.0` or newer.
+React Three Fiber 10 itself requires three.js `0.185.0` or newer. Web apps also install `react-dom` matching their React version. It is no longer a peer of `@hello-terrain/react`.
 
 ## Packages
 
