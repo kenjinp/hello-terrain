@@ -78,16 +78,23 @@ function finalizeSuccess<L extends Lane, Res>(
   n.depsKnown = true;
   commitDeps(state, taskId, n, dependenciesSeen);
 
-  n.lastDepVersions.clear();
-  for (const depId of dependenciesSeen) n.lastDepVersions.set(depId, state.currentVersion(depId));
-
   n.value = output;
   n.error = undefined;
   n.state = "ready";
   n.version += 1;
   (n as any).lastComputedRunId = ctx.runId;
   ctx.taskCount += 1;
+  // During discovery the new edges may not have existed when set() propagated.
+  // Keep consumers of a stale result dirty as well, even for a leaf-only run.
   state.dirtyTasks.delete(taskId);
+  if (taskCache(n) !== "once") {
+    for (const [id, version] of n.lastDepVersions) {
+      if (state.currentVersion(id) !== version || state.dirtyTasks.has(id)) {
+        state.dirtyTasks.add(taskId);
+        break;
+      }
+    }
+  }
 
   const finishedAt = ctx.nowMs();
   if (state.shouldEmit("task:finish")) {
@@ -153,6 +160,7 @@ export async function executeTaskDiscovery<L extends Lane, Res>(
 
     const dependenciesSeen = n.deps;
     dependenciesSeen.clear();
+    n.lastDepVersions.clear();
     const workCalled = { value: false };
     const get = createGetForDiscovery({
       deps,
@@ -160,6 +168,7 @@ export async function executeTaskDiscovery<L extends Lane, Res>(
       ctx,
       taskId,
       dependenciesSeen,
+      versionsSeen: n.lastDepVersions,
       workCalled,
     });
     const work = createWork(n, workCalled);
@@ -219,6 +228,7 @@ export async function executeTaskCompiled<L extends Lane, Res>(
 
     const dependenciesSeen = n.deps;
     dependenciesSeen.clear();
+    n.lastDepVersions.clear();
     const workCalled = { value: false };
     const get = createGetForCompiled({
       deps,
@@ -226,6 +236,7 @@ export async function executeTaskCompiled<L extends Lane, Res>(
       ctx,
       taskId,
       dependenciesSeen,
+      versionsSeen: n.lastDepVersions,
       workCalled,
     });
     const work = createWork(n, workCalled);
