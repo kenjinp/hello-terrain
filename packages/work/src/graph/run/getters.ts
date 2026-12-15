@@ -12,6 +12,8 @@ type GetFactoryArgs<L extends Lane, Res> = {
   ctx: RunContext<L, Res>;
   taskId: string;
   dependenciesSeen: Set<string>;
+  /** Stamp the first read, since a param may change while the task awaits. */
+  versionsSeen: Map<string, number>;
   workCalled: WorkCalledRef;
 };
 
@@ -22,7 +24,7 @@ function ensureValidRef(taskId: string, ref: any) {
 }
 
 export function createGetForDiscovery<L extends Lane, Res>(args: GetFactoryArgs<L, Res>): Getter {
-  const { deps, state, taskId, dependenciesSeen, workCalled, ctx } = args;
+  const { deps, state, taskId, dependenciesSeen, versionsSeen, workCalled, ctx } = args;
 
   return <T>(refAny: any): T => {
     if (workCalled.value) {
@@ -37,6 +39,7 @@ export function createGetForDiscovery<L extends Lane, Res>(args: GetFactoryArgs<
     if (deps.isParam(refAny)) {
       const ref = refAny as ParamRef<any>;
       const node = state.ensureParamRegistered(ref);
+      if (!versionsSeen.has(ref.id)) versionsSeen.set(ref.id, node.version);
       return (node.bound ? node.bound.value : ref.get()) as T;
     }
 
@@ -54,6 +57,7 @@ export function createGetForDiscovery<L extends Lane, Res>(args: GetFactoryArgs<
         ((cache !== "none" && !state.isTaskDirty(upstream as TaskNodeRuntime<L, Res>)) ||
           computedThisRun)
       ) {
+        if (!versionsSeen.has(ref.id)) versionsSeen.set(ref.id, upstream.version);
         return upstream.value as T;
       }
 
@@ -65,7 +69,7 @@ export function createGetForDiscovery<L extends Lane, Res>(args: GetFactoryArgs<
 }
 
 export function createGetForCompiled<L extends Lane, Res>(args: GetFactoryArgs<L, Res>): Getter {
-  const { deps, state, taskId, dependenciesSeen, workCalled } = args;
+  const { deps, state, taskId, dependenciesSeen, versionsSeen, workCalled } = args;
 
   return <T>(refAny: any): T => {
     if (workCalled.value) {
@@ -80,6 +84,7 @@ export function createGetForCompiled<L extends Lane, Res>(args: GetFactoryArgs<L
     if (deps.isParam(refAny)) {
       const ref = refAny as ParamRef<any>;
       const node = state.ensureParamRegistered(ref);
+      if (!versionsSeen.has(ref.id)) versionsSeen.set(ref.id, node.version);
       return (node.bound ? node.bound.value : ref.get()) as T;
     }
 
@@ -88,6 +93,7 @@ export function createGetForCompiled<L extends Lane, Res>(args: GetFactoryArgs<L
       const upstream = state.tasksMap.get(ref.id);
       if (!upstream) throw new deps.UnknownTaskError(ref.id);
       if (upstream.state !== "ready") throw new deps.NoComputedValueError(ref.id);
+      if (!versionsSeen.has(ref.id)) versionsSeen.set(ref.id, upstream.version);
       return upstream.value as T;
     }
 
