@@ -42,6 +42,7 @@ type GraphState<L extends Lane, Res> = {
   readonly paramsMap: Map<string, ParamNodeRuntime>;
   readonly allTaskRefNodes: readonly TaskRef<any>[];
   readonly dirtyTasks: Set<string>;
+  haveInputsChanged(task: TaskNodeRuntime<L, Res>): boolean;
   readonly emit: ReturnType<typeof events>["emit"];
   readonly shouldEmit: ReturnType<typeof events>["hasListeners"];
 
@@ -132,6 +133,18 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
     if (cache === "once") return task.state !== "ready";
     if (task.state !== "ready") return true;
     if (dirtyTasks.has(task.ref.id)) return true;
+    return haveInputsChanged(task);
+  }
+
+  /**
+   * Whether any direct dependency has a different version from the one this
+   * task last computed against. Unlike `isTaskDirty` this ignores the dirty
+   * set, which marks everything downstream of a changed param whether or not
+   * the change survives the tasks in between. Only meaningful once the task's
+   * upstream tasks are up to date.
+   */
+  function haveInputsChanged(task: TaskNodeRuntime<L, Res>): boolean {
+    if (task.state !== "ready") return true;
 
     // Direct dep version compare (no recursion).
     const deps = d.getIncomingIds(task.ref.id);
@@ -210,11 +223,15 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
       node.bound = { value: initial, initial };
     }
 
-    // Apply the update.
-    node.bound.value =
-      typeof valueOrCb === "function"
-        ? (valueOrCb as ParamSetCallback<T>)(node.bound.value)
-        : valueOrCb;
+    // Apply the update. Setting the value a param already has changes nothing.
+    // An updater callback always counts as a change: it is free to mutate the
+    // previous value in place and hand the same object back.
+    const isUpdater = typeof valueOrCb === "function";
+    const nextValue = isUpdater
+      ? (valueOrCb as ParamSetCallback<T>)(node.bound.value)
+      : valueOrCb;
+    if (!isUpdater && Object.is(nextValue, node.bound.value)) return api;
+    node.bound.value = nextValue;
     node.version += 1;
     propagateDirty(paramRef.id);
 
@@ -252,6 +269,7 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
     paramsMap,
     allTaskRefNodes,
     dirtyTasks,
+    haveInputsChanged,
     emit,
     shouldEmit: hasListeners,
     markStructureChanged,

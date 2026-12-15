@@ -17,4 +17,7 @@ export const gpuSpatialIndexUploadTask = task((get, work) => {
     uploadGpuSpatialIndex(gpuSpatialIndex, quadtreeConfig.state.leafIndex);
     return gpuSpatialIndex;
   });
-}).displayName("gpuSpatialIndexUploadTask");
+})
+  .displayName("gpuSpatialIndexUploadTask")
+  // Uploads into, and returns, the same index object every run.
+  .equals(false);
