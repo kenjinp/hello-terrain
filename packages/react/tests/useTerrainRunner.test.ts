@@ -48,3 +48,29 @@ it("isolates camera positions and keeps the LOD cache callback off the update pa
     runner.graph.dispose();
   }
 });
+
+it("refreshes inline camera callbacks without aborting or overlapping a run", async () => {
+  const readX = task((get, work) => {
+    const { cameraOrigin } = get(quadtreeUpdate);
+    return work(() => cameraOrigin.x);
+  });
+  const graph = terrainGraph().add(readX);
+  const targets = [readX];
+  const run = vi.spyOn(graph, "run");
+  const { rerender, unmount } = renderHook(
+    (x) => useTerrainRunner({ graph, targets, getCameraOrigin: () => ({ x, y: 0, z: 0 }) }),
+    { initialProps: 1 },
+  );
+  frame(0);
+  rerender(2);
+  expect(run.mock.calls[0]![0].signal?.aborted).toBe(false);
+  frame(0);
+  expect(run).toHaveBeenCalledTimes(1);
+  await run.mock.results[0]!.value;
+  expect(graph.get(readX)).toBe(1);
+  frame(0);
+  await run.mock.results[1]!.value;
+  expect(graph.get(readX)).toBe(2);
+  unmount();
+  graph.dispose();
+});

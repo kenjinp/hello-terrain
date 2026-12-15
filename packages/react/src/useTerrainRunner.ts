@@ -122,10 +122,13 @@ export function useTerrainRunner({
   );
 
   useLayoutEffect(() => {
+    getCameraOriginRef.current = getCameraOrigin;
+  }, [getCameraOrigin]);
+
+  useLayoutEffect(() => {
     void stopCurrentRun();
     graphRef.current = graph;
     targetsRef.current = targets;
-    getCameraOriginRef.current = getCameraOrigin;
     lastCameraOriginRef.current = null;
     runningRef.current = false;
     generationRef.current += 1;
@@ -135,7 +138,7 @@ export function useTerrainRunner({
       runningRef.current = false;
       void stopCurrentRun();
     };
-  }, [clearError, getCameraOrigin, graph, stopCurrentRun, targets]);
+  }, [clearError, graph, stopCurrentRun, targets]);
 
   useFrame((state) => {
     if (runningRef.current) return;

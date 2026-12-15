@@ -11,6 +11,16 @@ import type {
 import { useTerrainParams } from "./useTerrainParams";
 import { useTerrainRunner } from "./useTerrainRunner";
 
+// Keep both the graph and its runner targets stable for inline arrays. A real
+// change still replaces the graph so removed tasks don't stay registered.
+function useStableTasks(tasks: readonly TerrainTask[] = []) {
+  const [snapshot, setSnapshot] = useState(() => [...tasks]);
+  if (tasks.length !== snapshot.length || tasks.some((task, i) => task !== snapshot[i])) {
+    setSnapshot([...tasks]);
+  }
+  return snapshot;
+}
+
 export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
   const runtime = useMemo<TerrainRuntime>(
     () => ({
@@ -52,10 +62,11 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
     () => createSyncTerrainNodesTask(getTerrainNodes, emitTerrainNodes, getReady, emitReady),
     [emitReady, emitTerrainNodes, getReady, getTerrainNodes],
   );
+  const userTasks = useStableTasks(options.tasks);
   const graph = useMemo(() => {
     const nextGraph = terrainGraph();
 
-    for (const task of options.tasks ?? []) {
+    for (const task of userTasks) {
       nextGraph.add(task);
     }
 
@@ -63,9 +74,8 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
     nextGraph.add(syncTerrainNodesTask);
 
     return nextGraph;
-  }, [options.tasks, syncTerrainNodesTask, syncTerrainRuntimeTask]);
+  }, [userTasks, syncTerrainNodesTask, syncTerrainRuntimeTask]);
   const runnerTargets = useMemo(() => {
-    const userTasks = options.tasks ?? [];
     return [
       ...userTasks,
       terrainTasks.executeCompute,
@@ -74,7 +84,7 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
       syncTerrainRuntimeTask,
       syncTerrainNodesTask,
     ] satisfies readonly TerrainTask[];
-  }, [options.tasks, syncTerrainNodesTask, syncTerrainRuntimeTask]);
+  }, [userTasks, syncTerrainNodesTask, syncTerrainRuntimeTask]);
   const stopTerrainRunner = useTerrainRunner({
     graph,
     targets: runnerTargets,
