@@ -25,3 +25,36 @@ it('keeps a param update made after get() during discovery and compiled runs', a
     }
     expect((await run()).taskCount).toBe(0);
 });
+
+it.each(['leaf', 'default', 'listener'])(
+    'propagates cache:none through a chain (%s)',
+    async (mode) => {
+        const g = graph();
+        let calls = 0;
+        const source = task(() => ++calls).cache('none');
+        const middle = task((get) => get(source));
+        const leaf = task((get) => get(middle));
+        g.add(leaf);
+        const hits: string[] = [];
+        if (mode === 'listener') g.on('task:cacheHit', (event) => hits.push(event.taskId));
+
+        for (let i = 1; i <= 7; i++) {
+            const report = await g.run(mode === 'default' ? {} : { targets: [leaf] });
+            expect(g.get(leaf)).toBe(i);
+            expect(report.taskCount).toBe(3);
+            expect(hits).toEqual([]);
+        }
+    }
+);
+
+it('stops cache:none propagation at a cache:once result', async () => {
+    const g = graph();
+    let calls = 0;
+    const source = task(() => ++calls).cache('none');
+    const frozen = task((get) => get(source)).cache('once');
+    const leaf = task((get) => get(frozen));
+    g.add(leaf);
+    await g.run();
+    expect((await g.run()).taskCount).toBe(1);
+    expect(g.get(leaf)).toBe(1);
+});
