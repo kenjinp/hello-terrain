@@ -1,7 +1,7 @@
 import type { TaskContext } from "../../tasks/task.types";
 import { TASK_DEF } from "../../tasks/task.types";
 import type { CacheStrategy, Lane } from "../../types";
-import { createGetForCompiled, createGetForDiscovery } from "./getters";
+import { createGet } from "./getters";
 import type { RunContext, RunDeps, RunState, TaskNodeRuntime } from "./types";
 
 function taskLane<L extends Lane, Res>(n: TaskNodeRuntime<L, Res>): L {
@@ -81,7 +81,7 @@ function finalizeSuccess<L extends Lane, Res>(
   n.error = undefined;
   n.state = "ready";
   n.version += 1;
-  (n as any).lastComputedRunId = ctx.runId;
+  n.lastComputedRunId = ctx.runId;
   ctx.taskCount += 1;
   // During discovery the new edges may not have existed when set() propagated.
   // Keep consumers of a stale result dirty as well, even for a leaf-only run.
@@ -159,7 +159,7 @@ export async function executeTaskDiscovery<L extends Lane, Res>(
 
     const versionsSeen = new Map<string, number>();
     const workCalled = { value: false };
-    const get = createGetForDiscovery({
+    const get = createGet({
       deps,
       state,
       ctx,
@@ -212,6 +212,7 @@ export async function executeTaskCompiled<L extends Lane, Res>(
   ctx: RunContext<L, Res>,
   n: TaskNodeRuntime<L, Res>,
   onUnblockDependent: (dependentId: string) => void,
+  onMissing: () => void,
 ): Promise<void> {
   const taskId = n.ref.id;
   const lane = taskLane(n);
@@ -224,7 +225,7 @@ export async function executeTaskCompiled<L extends Lane, Res>(
 
     const versionsSeen = new Map<string, number>();
     const workCalled = { value: false };
-    const get = createGetForCompiled({
+    const get = createGet({
       deps,
       state,
       ctx,
@@ -251,6 +252,11 @@ export async function executeTaskCompiled<L extends Lane, Res>(
     const dependents = state.dagGetAdjacenciesIds(taskId);
     if (dependents) for (const dependentId of dependents) onUnblockDependent(dependentId);
   } catch (error) {
+    if (error instanceof deps.MissingTaskValueError) {
+      // Leave dependents blocked until discovery can resolve the new edge.
+      onMissing();
+      return;
+    }
     finalizeError(deps, state, ctx, taskId, n, error, taskStartedAt, true);
   } finally {
     release?.();

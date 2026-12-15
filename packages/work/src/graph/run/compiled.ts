@@ -1,6 +1,7 @@
 import type { TaskRef } from "../../tasks/task.types";
 import { TASK_DEF } from "../../tasks/task.types";
 import type { CacheStrategy, Lane } from "../../types";
+import { runDiscovery } from "./discovery";
 import { executeTaskCompiled } from "./executeTask";
 import type { RunContext, RunDeps, RunState, TaskNodeRuntime } from "./types";
 
@@ -128,8 +129,13 @@ export async function runCompiled<L extends Lane, Res>(
     }
   };
 
+  let needsDiscovery = false;
+  const onMissing = () => {
+    needsDiscovery = true;
+  };
+
   const launch = (n: TaskNodeRuntime<L, Res>) => {
-    const p = executeTaskCompiled(deps, state, ctx, n, unblockDependent);
+    const p = executeTaskCompiled(deps, state, ctx, n, unblockDependent, onMissing);
     inFlight.add(p);
     p.finally(() => inFlight.delete(p));
   };
@@ -149,4 +155,13 @@ export async function runCompiled<L extends Lane, Res>(
   }
 
   await Promise.allSettled(inFlight);
+
+  if (needsDiscovery && !ctx.signal.aborted) {
+    // A new dependency may itself be running in the compiled plan. Drain that
+    // work first, then discover only the blocked tasks, sharing this run's values.
+    const remaining = mustRun.filter((n) => n.lastComputedRunId !== ctx.runId);
+    await runDiscovery(deps, state, ctx, remaining.map((n) => n.ref));
+  }
+  // Even a ready conditional dependency can change which targets are volatile.
+  state.compileTopologyIfNeeded();
 }
