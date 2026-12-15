@@ -47,6 +47,7 @@ it("clears every runtime query when replacing a sphere graph", async () => {
   rerender(false);
   expect(result.current.graph).not.toBe(graph);
   expect(result.current.runtime).toEqual({
+    mesh: null,
     query: null,
     surfaceQuery: null,
     sphereQuery: null,

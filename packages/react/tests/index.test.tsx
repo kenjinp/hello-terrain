@@ -73,11 +73,13 @@ function createTerrainHandle(overrides: Partial<TerrainHandle> = {}): TerrainHan
     } as unknown as TerrainHandle["graph"],
     tasks: {} as TerrainHandle["tasks"],
     runtime: {
+      mesh: null,
       query: null,
       surfaceQuery: null,
       sphereQuery: null,
       raycast: null,
     },
+    mesh: null,
     ready: true,
     error: null,
     invalidate: vi.fn(),

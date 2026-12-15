@@ -24,6 +24,7 @@ function useStableTasks(tasks: readonly TerrainTask[] = []) {
 export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
   const runtime = useMemo<TerrainRuntime>(
     () => ({
+      mesh: null,
       query: null,
       surfaceQuery: null,
       sphereQuery: null,
@@ -137,6 +138,9 @@ export function useTerrain(options: TerrainOptions = {}): TerrainHandle {
     () => ({
       graph,
       tasks: terrainTasks,
+      get mesh() {
+        return runtime.mesh;
+      },
       runtime,
       ready,
       error,

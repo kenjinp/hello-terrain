@@ -21,6 +21,7 @@ Use it when you want to:
 ```tsx
 type TerrainHandle = {
   graph: TerrainGraph;
+  readonly mesh: TerrainMesh | null;
   tasks: TerrainTasks;
   runtime: TerrainRuntime;
   ready: boolean;
@@ -33,6 +34,20 @@ type TerrainHandle = {
 ### `graph`
 
 The underlying `@hello-terrain/work` graph instance. This is mainly useful for advanced integrations, inspection, and tooling.
+
+### `mesh` and the component ref
+
+`terrain.mesh` reads the mounted `TerrainMesh` from `runtime.mesh`. It is `null` before attachment and after unmount. Like other runtime fields, it does not trigger a render. Read it inside an effect, event handler, or frame callback. For a specific instance, pass a ref to `<Terrain>` with or without a handle.
+
+```tsx
+const mesh = useRef<TerrainMesh>(null);
+
+return (
+  <Terrain ref={mesh} terrain={terrain}>
+    {({ positionNode }) => <meshStandardNodeMaterial positionNode={positionNode} />}
+  </Terrain>
+);
+```
 
 ### `tasks`
 

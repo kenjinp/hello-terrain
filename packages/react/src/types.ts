@@ -2,6 +2,7 @@ import type {
   ElevationCallback,
   LodCriteria,
   TerrainGraph,
+  TerrainMesh,
   TerrainQuery,
   TerrainRaycast,
   TerrainSphereQuery,
@@ -28,6 +29,7 @@ export interface TerrainNodes {
 }
 
 export interface TerrainRuntime {
+  mesh: TerrainMesh | null;
   query: TerrainQuery | null;
   /** Generic closed-surface query; `null` on flat surfaces. */
   surfaceQuery: TerrainSurfaceQuery | null;
@@ -37,6 +39,7 @@ export interface TerrainRuntime {
 }
 
 export interface TerrainHandle extends TerrainNodes {
+  readonly mesh: TerrainMesh | null;
   graph: TerrainGraph;
   tasks: TerrainTasks;
   runtime: TerrainRuntime;
@@ -67,7 +70,18 @@ export interface TerrainOptions {
   tasks?: readonly TerrainTask[];
 }
 
-export type TerrainPrimitiveProps = Omit<ThreeElements["primitive"], "object" | "children" | "onError">;
+// React's PropsWithoutRef would erase the render prop and options if
+// primitive's catch-all string index reached forwardRef.
+type Primitive = ThreeElements["primitive"];
+export type TerrainPrimitiveProps = {
+  [K in keyof Primitive as string extends K
+    ? never
+    : number extends K
+      ? never
+      : K extends "object" | "children" | "onError" | "ref"
+        ? never
+        : K]: Primitive[K];
+};
 
 export type TerrainRenderProps = {
   children: (nodes: TerrainNodes) => ReactNode;
