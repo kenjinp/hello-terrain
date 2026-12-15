@@ -11,7 +11,6 @@ type GetFactoryArgs<L extends Lane, Res> = {
   state: RunState<L, Res>;
   ctx: RunContext<L, Res>;
   taskId: string;
-  dependenciesSeen: Set<string>;
   /** Stamp the first read, since a param may change while the task awaits. */
   versionsSeen: Map<string, number>;
   workCalled: WorkCalledRef;
@@ -24,7 +23,7 @@ function ensureValidRef(taskId: string, ref: any) {
 }
 
 export function createGetForDiscovery<L extends Lane, Res>(args: GetFactoryArgs<L, Res>): Getter {
-  const { deps, state, taskId, dependenciesSeen, versionsSeen, workCalled, ctx } = args;
+  const { deps, state, taskId, versionsSeen, workCalled, ctx } = args;
 
   return <T>(refAny: any): T => {
     if (workCalled.value) {
@@ -34,7 +33,6 @@ export function createGetForDiscovery<L extends Lane, Res>(args: GetFactoryArgs<
     }
 
     ensureValidRef(taskId, refAny);
-    dependenciesSeen.add(refAny.id);
 
     if (deps.isParam(refAny)) {
       const ref = refAny as ParamRef<any>;
@@ -69,7 +67,7 @@ export function createGetForDiscovery<L extends Lane, Res>(args: GetFactoryArgs<
 }
 
 export function createGetForCompiled<L extends Lane, Res>(args: GetFactoryArgs<L, Res>): Getter {
-  const { deps, state, taskId, dependenciesSeen, versionsSeen, workCalled } = args;
+  const { deps, state, taskId, versionsSeen, workCalled } = args;
 
   return <T>(refAny: any): T => {
     if (workCalled.value) {
@@ -79,7 +77,6 @@ export function createGetForCompiled<L extends Lane, Res>(args: GetFactoryArgs<L
     }
 
     ensureValidRef(taskId, refAny);
-    dependenciesSeen.add(refAny.id);
 
     if (deps.isParam(refAny)) {
       const ref = refAny as ParamRef<any>;
