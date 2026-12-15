@@ -11,9 +11,5 @@
 	},
 	"[jsonc]": {
 		"editor.defaultFormatter": "vscode.json-language-features"
-	},
-	"cursor.terminal.allowedCommands": [
-		"beans",
-		"beans *"
-	]
+	}
 }
