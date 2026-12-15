@@ -78,10 +78,28 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
   // Tasks marked dirty by upstream changes.
   const dirtyTasks = new Set<string>();
 
+  // Shared by both clean-target fast paths and the compiled scheduler.
+  const volatileTasks = new Set<string>();
+
   const compileTopologyIfNeeded = () => {
     if (compiledVersion === structureVersion) return;
     compileCount += 1;
     topoOrder = d.topologicalSortIds().filter((id) => tasksMap.has(id));
+    volatileTasks.clear();
+    for (const id of topoOrder) {
+      const cache = tasksMap.get(id)!.ref[TASK_DEF].options.cache;
+      if (cache === "once") continue;
+      if (cache === "none") {
+        volatileTasks.add(id);
+        continue;
+      }
+      for (const depId of d.getIncomingIds(id) ?? []) {
+        if (volatileTasks.has(depId)) {
+          volatileTasks.add(id);
+          break;
+        }
+      }
+    }
     compiledVersion = structureVersion;
   };
 
@@ -131,16 +149,12 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
     if (cache === "none") return true;
     if (cache === "once") return task.state !== "ready";
     if (task.state !== "ready") return true;
-    if (dirtyTasks.has(task.ref.id)) return true;
+    if (volatileTasks.has(task.ref.id) || dirtyTasks.has(task.ref.id)) return true;
 
     // Direct dep version compare (no recursion).
     const deps = d.getIncomingIds(task.ref.id);
     if (!deps) return false;
     for (const depId of deps) {
-      // If we depend on a cache:none task, we must re-run because the upstream value is not stable across runs.
-      const upstreamTask = tasksMap.get(depId);
-      if (upstreamTask && upstreamTask.ref[TASK_DEF].options.cache === "none") return true;
-
       const previous = task.lastDepVersions.get(depId) ?? -1;
       const cur = currentVersion(depId);
       if (previous !== cur) return true;
@@ -296,6 +310,7 @@ export function graph<Res = unknown, L extends Lane = Lane>(): Graph<L, Res> {
     paramsMap.clear();
     tasksMap.clear();
     dirtyTasks.clear();
+    volatileTasks.clear();
     allTaskRefNodes.length = 0;
     topoOrder.length = 0;
     d = dag<ParamRef<any> | TaskRef<any>>();
