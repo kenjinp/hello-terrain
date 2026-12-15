@@ -1,6 +1,8 @@
 import type {
   ElevationCallback,
+  LodCriteria,
   TerrainGraph,
+  TerrainMesh,
   TerrainQuery,
   TerrainRaycast,
   TerrainSphereQuery,
@@ -11,8 +13,7 @@ import type {
 import type { Task } from "@hello-terrain/work";
 import type { RootState, ThreeElements } from "@react-three/fiber";
 import type { ReactNode } from "react";
-import type { ShaderCallNodeInternal } from "three/src/nodes/TSL.js";
-import type { WebGPURenderer } from "three/webgpu";
+import type { Node, WebGPURenderer } from "three/webgpu";
 
 export type TerrainVector3Like = {
   x: number;
@@ -23,10 +24,11 @@ export type TerrainVector3Like = {
 export type TerrainTask = Task<unknown, string, { renderer: WebGPURenderer }>;
 
 export interface TerrainNodes {
-  positionNode: ShaderCallNodeInternal | null;
+  positionNode: Node | null;
 }
 
 export interface TerrainRuntime {
+  mesh: TerrainMesh | null;
   query: TerrainQuery | null;
   /** Generic closed-surface query; `null` on flat surfaces. */
   surfaceQuery: TerrainSurfaceQuery | null;
@@ -36,14 +38,21 @@ export interface TerrainRuntime {
 }
 
 export interface TerrainHandle extends TerrainNodes {
+  readonly mesh: TerrainMesh | null;
   graph: TerrainGraph;
   tasks: TerrainTasks;
   runtime: TerrainRuntime;
   ready: boolean;
+  error: Error | null;
+  invalidate: () => void;
   topology?: Topology | null;
 }
 
 export interface TerrainOptions {
+  lod?: LodCriteria;
+  priority?: number;
+  frameloop?: "always" | "demand";
+  onError?: (error: Error, context: { task?: string }) => void;
   rootSize?: number;
   origin?: TerrainVector3Like;
   maxLevel?: number;
@@ -60,7 +69,18 @@ export interface TerrainOptions {
   tasks?: readonly TerrainTask[];
 }
 
-export type TerrainPrimitiveProps = Omit<ThreeElements["primitive"], "object" | "children">;
+// React's PropsWithoutRef would erase the render prop and options if
+// primitive's catch-all string index reached forwardRef.
+type Primitive = ThreeElements["primitive"];
+export type TerrainPrimitiveProps = {
+  [K in keyof Primitive as string extends K
+    ? never
+    : number extends K
+      ? never
+      : K extends "object" | "children" | "onError" | "ref"
+        ? never
+        : K]: Primitive[K];
+};
 
 export type TerrainRenderProps = {
   children: (nodes: TerrainNodes) => ReactNode;

@@ -6,6 +6,7 @@ export default defineBuildConfig({
   clean: true,
   rollup: {
     emitCJS: true,
+    output: { banner: '"use client";' },
     esbuild: {
       jsx: "automatic",
     },

@@ -21,16 +21,33 @@ Use it when you want to:
 ```tsx
 type TerrainHandle = {
   graph: TerrainGraph;
+  readonly mesh: TerrainMesh | null;
   tasks: TerrainTasks;
   runtime: TerrainRuntime;
   ready: boolean;
-  positionNode: ShaderCallNodeInternal | null;
+  error: Error | null;
+  invalidate: () => void;
+  positionNode: Node | null;
 };
 ```
 
 ### `graph`
 
 The underlying `@hello-terrain/work` graph instance. This is mainly useful for advanced integrations, inspection, and tooling.
+
+### `mesh` and the component ref
+
+`terrain.mesh` reads the mounted `TerrainMesh` from `runtime.mesh`. It is `null` before attachment and after unmount. Like other runtime fields, it does not trigger a render. Read it inside an effect, event handler, or frame callback. For a specific instance, pass a ref to `<Terrain>` with or without a handle.
+
+```tsx
+const mesh = useRef<TerrainMesh>(null);
+
+return (
+  <Terrain ref={mesh} terrain={terrain}>
+    {({ positionNode }) => <meshStandardNodeMaterial positionNode={positionNode} />}
+  </Terrain>
+);
+```
 
 ### `tasks`
 
@@ -46,6 +63,19 @@ Imperative runtime helpers that update with the graph:
 ### `ready`
 
 Signals that the terrain nodes needed for rendering are available. Before `ready` is `true`, the terrain mesh stays hidden and render-prop materials do not mount.
+
+### `error` and `onError`
+
+Pass `onError` to `useTerrain` or to a standalone `<Terrain>`. The callback receives the original error and the failing task ID when available. Without a callback the runner logs the error. Non-Error throws are wrapped with the thrown value as `cause`.
+
+```tsx
+const terrain = useTerrain({
+  onError: (error, { task }) => console.error(task, error),
+});
+if (terrain.error) throw terrain.error; // Optional React error boundary
+```
+
+A failed run pauses until a graph parameter changes, including camera movement beyond the hysteresis threshold. A successful run or graph replacement clears `error`. Stopping the runner during cleanup does not report an error.
 
 ### `positionNode`
 
@@ -72,6 +102,24 @@ function Scene() {
   );
 }
 ```
+
+## LOD and frame scheduling
+
+Set these options on `useTerrain` or pass them directly to a standalone `<Terrain>`.
+
+```tsx
+const terrain = useTerrain({
+  lod: { mode: "distance", distanceFactor: 1.65 },
+  priority: -1,
+  frameloop: "demand",
+});
+```
+
+Distance LOD defaults to a factor of 1.5. For screen-space LOD use `lod={{ mode: "screen", projectionFactor, targetPixels: 32 }}`, where `projectionFactor` is the viewport height in pixels divided by `2 * Math.tan(fovY / 2)` with the vertical field of view in radians.
+
+`priority` sets the R3F frame callback priority (default 0). Negative values start the graph earlier. Positive priorities take over R3F rendering. Graph work is asynchronous, so even an early callback can finish after the current render.
+
+The default `frameloop="always"` checks for work each R3F frame. In `"demand"` mode, mounting and parameter changes schedule runs. Call `terrain.invalidate()` after moving the camera to request one run. Requests coalesce and the runner requests a render when work finishes so a demand-driven Canvas can display the result.
 
 ## Following A Custom Origin
 
