@@ -1,7 +1,7 @@
 import type { TaskContext } from "../../tasks/task.types";
 import { TASK_DEF } from "../../tasks/task.types";
 import type { CacheStrategy, Lane } from "../../types";
-import { createGetForCompiled, createGetForDiscovery } from "./getters";
+import { createGet } from "./getters";
 import type { RunContext, RunDeps, RunState, TaskNodeRuntime } from "./types";
 
 function taskLane<L extends Lane, Res>(n: TaskNodeRuntime<L, Res>): L {
@@ -31,8 +31,7 @@ function createWork<L extends Lane, Res>(
 function commitDeps<L extends Lane, Res>(
   state: RunState<L, Res>,
   taskId: string,
-  n: TaskNodeRuntime<L, Res>,
-  nextDeps: Set<string>,
+  nextDeps: Map<string, number>,
 ) {
   const prevDeps = state.dagGetIncomingIds(taskId);
   let changed = false;
@@ -51,7 +50,7 @@ function commitDeps<L extends Lane, Res>(
 
   // Add new edges
   if (prevDeps) {
-    for (const depId of nextDeps) {
+    for (const depId of nextDeps.keys()) {
       if (!prevDeps.has(depId)) {
         changed = true;
         state.dagAddEdgeId(depId, taskId);
@@ -59,10 +58,9 @@ function commitDeps<L extends Lane, Res>(
     }
   } else if (nextDeps.size > 0) {
     changed = true;
-    for (const depId of nextDeps) state.dagAddEdgeId(depId, taskId);
+    for (const depId of nextDeps.keys()) state.dagAddEdgeId(depId, taskId);
   }
 
-  // n.deps is treated as a reusable scratch set; do not overwrite it.
   if (changed) state.markStructureChanged();
 }
 
@@ -72,22 +70,30 @@ function finalizeSuccess<L extends Lane, Res>(
   taskId: string,
   n: TaskNodeRuntime<L, Res>,
   output: unknown,
-  dependenciesSeen: Set<string>,
+  versionsSeen: Map<string, number>,
   taskStartedAt: number,
 ) {
   n.depsKnown = true;
-  commitDeps(state, taskId, n, dependenciesSeen);
-
-  n.lastDepVersions.clear();
-  for (const depId of dependenciesSeen) n.lastDepVersions.set(depId, state.currentVersion(depId));
+  commitDeps(state, taskId, versionsSeen);
+  n.lastDepVersions = versionsSeen;
 
   n.value = output;
   n.error = undefined;
   n.state = "ready";
   n.version += 1;
-  (n as any).lastComputedRunId = ctx.runId;
+  n.lastComputedRunId = ctx.runId;
   ctx.taskCount += 1;
+  // During discovery the new edges may not have existed when set() propagated.
+  // Keep consumers of a stale result dirty as well, even for a leaf-only run.
   state.dirtyTasks.delete(taskId);
+  if (taskCache(n) !== "once") {
+    for (const [id, version] of n.lastDepVersions) {
+      if (state.currentVersion(id) !== version || state.dirtyTasks.has(id)) {
+        state.dirtyTasks.add(taskId);
+        break;
+      }
+    }
+  }
 
   const finishedAt = ctx.nowMs();
   if (state.shouldEmit("task:finish")) {
@@ -151,15 +157,14 @@ export async function executeTaskDiscovery<L extends Lane, Res>(
   while (true) {
     if (ctx.signal.aborted) throw ctx.signal.reason ?? new deps.CancelledError();
 
-    const dependenciesSeen = n.deps;
-    dependenciesSeen.clear();
+    const versionsSeen = new Map<string, number>();
     const workCalled = { value: false };
-    const get = createGetForDiscovery({
+    const get = createGet({
       deps,
       state,
       ctx,
       taskId,
-      dependenciesSeen,
+      versionsSeen,
       workCalled,
     });
     const work = createWork(n, workCalled);
@@ -181,7 +186,7 @@ export async function executeTaskDiscovery<L extends Lane, Res>(
       };
 
       const output = await n.ref[TASK_DEF].compute(get as any, work as any, taskCtx);
-      finalizeSuccess(state, ctx, taskId, n, output, dependenciesSeen, taskStartedAt);
+      finalizeSuccess(state, ctx, taskId, n, output, versionsSeen, taskStartedAt);
       return;
     } catch (error) {
       if (error instanceof deps.MissingTaskValueError) {
@@ -207,6 +212,7 @@ export async function executeTaskCompiled<L extends Lane, Res>(
   ctx: RunContext<L, Res>,
   n: TaskNodeRuntime<L, Res>,
   onUnblockDependent: (dependentId: string) => void,
+  onMissing: () => void,
 ): Promise<void> {
   const taskId = n.ref.id;
   const lane = taskLane(n);
@@ -217,15 +223,14 @@ export async function executeTaskCompiled<L extends Lane, Res>(
   try {
     if (ctx.signal.aborted) throw ctx.signal.reason ?? new deps.CancelledError();
 
-    const dependenciesSeen = n.deps;
-    dependenciesSeen.clear();
+    const versionsSeen = new Map<string, number>();
     const workCalled = { value: false };
-    const get = createGetForCompiled({
+    const get = createGet({
       deps,
       state,
       ctx,
       taskId,
-      dependenciesSeen,
+      versionsSeen,
       workCalled,
     });
     const work = createWork(n, workCalled);
@@ -242,11 +247,16 @@ export async function executeTaskCompiled<L extends Lane, Res>(
     };
 
     const output = await n.ref[TASK_DEF].compute(get as any, work as any, taskCtx);
-    finalizeSuccess(state, ctx, taskId, n, output, dependenciesSeen, taskStartedAt);
+    finalizeSuccess(state, ctx, taskId, n, output, versionsSeen, taskStartedAt);
 
     const dependents = state.dagGetAdjacenciesIds(taskId);
     if (dependents) for (const dependentId of dependents) onUnblockDependent(dependentId);
   } catch (error) {
+    if (error instanceof deps.MissingTaskValueError) {
+      // Leave dependents blocked until discovery can resolve the new edge.
+      onMissing();
+      return;
+    }
     finalizeError(deps, state, ctx, taskId, n, error, taskStartedAt, true);
   } finally {
     release?.();
