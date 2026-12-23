@@ -1,0 +1,85 @@
+---
+title: Hex Grid
+description: A table-free hierarchical hexagonal grid on the sphere that runs identically on the CPU and in any shader stage
+---
+
+`@hello-terrain/hex` divides a sphere into hexagonal cells at any resolution and answers the usual questions about them: which cell contains this point, what are its neighbours, what is its parent, what are its children. It is the same idea as [H3](https://h3geo.org/), built so that the whole thing also runs **inside a shader**.
+
+A cell is two integers and a level. Finding one is a square root, a division and a short polynomial; everything after that is integer adds and shifts. There are no lookup textures and no 64-bit ids, so the CPU (TypeScript) and GPU (TSL) versions are the same arithmetic and give the same answers.
+
+<MdxImage src="/assets/hex/cells.svg" alt="The same level-2 cells drawn on the integer lattice and on the sphere" className="rounded-xl w-full" />
+
+The package does not depend on the terrain packages. Try it in the [Playground](/docs/hex/playground), or see it at work in the [Million-Crater Moon](/examples/crater-moon), [Plate Tectonics](/examples/plate-tectonics) and [Tectonic Earth](/examples/tectonic-earth) examples.
+
+## Install
+
+```bash
+pnpm add @hello-terrain/hex
+```
+
+| Entry point | Contents | Needs |
+|-------------|----------|-------|
+| `@hello-terrain/hex` | CPU functions and the spatial hash builder | nothing |
+| `@hello-terrain/hex/tsl` | The same functions as TSL nodes | `three` |
+
+## On the CPU
+
+Functions take a cell as `(i, j, level)` and write their result into an array you provide, so nothing is allocated per call.
+
+```ts
+import { hexLocate, hexNeighbors, hexParent, hexCenter } from "@hello-terrain/hex";
+
+// Which level-12 cell contains this direction?
+const cell = [0, 0];
+hexLocate(x, y, z, 12, cell);
+
+// Its neighbours: 6, or 4 for one of the six square cells.
+const neighbours = new Int32Array(12);
+const count = hexNeighbors(cell[0], cell[1], 12, neighbours);
+
+// Its parent, one level up.
+const parent = [0, 0];
+hexParent(cell[0], cell[1], 12, parent);
+
+// Where the cell is, as a unit direction.
+const centre = [0, 0, 0];
+hexCenter(cell[0], cell[1], 12, centre);
+```
+
+## In a shader
+
+The TSL entry point mirrors the CPU one. Cells are `ivec2(i, j)` with an `int` level, and the functions work in vertex, fragment and compute stages.
+
+```ts
+import { hexBorderUV, hexHash, hexLocateUV, octEncode } from "@hello-terrain/hex/tsl";
+import { Fn, float, int, mix, positionWorld, smoothstep, uint, vec3 } from "three/tsl";
+
+// Colour every pixel by its hex cell and outline the cells.
+material.colorNode = Fn(() => {
+  const level = int(6);
+  const uv = octEncode(positionWorld).toVar();
+  const cell = hexLocateUV(uv, level);
+  const hash = hexHash(cell, level);
+  const tint = float(hash.bitAnd(uint(255))).div(255);
+  const edge = smoothstep(0.9, 0.97, hexBorderUV(uv, level));
+  return mix(vec3(tint), vec3(1, 0.85, 0.2), edge);
+})();
+```
+
+## What you can build with it
+
+- **Spatial lookups in shaders.** File a million things by cell on the CPU, then have each vertex or pixel fetch only what is near it. See [Spatial Hash](/docs/hex/spatial-hash).
+- **Procedural content with no data.** `hexHash(cell, level)` is a stable random number per cell, the same on CPU and GPU. Scatter one rock, crater or tree per cell at every level and you get detail at every scale for free.
+- **Region ids and tiling.** Use cells as stable ids for territories, biomes or streaming regions, with a parent/child hierarchy to move between scales.
+- **Overlays.** Draw the grid, highlight a cell, or shade by distance to a cell border, per pixel.
+
+## Where next
+
+| Page | What it covers |
+|------|----------------|
+| [Playground](/docs/hex/playground) | Hover a cell to see its neighbours, ancestors and children, drawn live by the shader |
+| [Flood Fill](/docs/hex/flood-fill) | A multi-seed flood fill in a compute shader, with a benchmark across levels and seed counts |
+| [How It Works](/docs/hex/how-it-works) | The map from sphere to square, the lattice, neighbours and the hierarchy, with diagrams |
+| [Cells](/docs/hex/cells) | Reference for every cell function, CPU and TSL |
+| [Spatial Hash](/docs/hex/spatial-hash) | Indexing sized items and querying them from a shader |
+| [Precision and Trade-offs](/docs/hex/precision) | Level sizes, float32 limits, cell distortion, and how this differs from H3 |

@@ -1,0 +1,13 @@
+{
+  "title": "Hex Grid",
+  "description": "Hierarchical hexagonal grid on the sphere for CPU and shaders",
+  "pages": [
+    "index",
+    "playground",
+    "flood-fill",
+    "how-it-works",
+    "cells",
+    "spatial-hash",
+    "precision"
+  ]
+}

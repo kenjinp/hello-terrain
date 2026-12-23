@@ -1,22 +1,10 @@
- "use client";
+"use client";
 
 import type { ElevationCallback } from "@hello-terrain/three";
 import { decode } from "fast-png";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import {
-  cos,
-  dot,
-  float,
-  Fn,
-  floor,
-  fract,
-  Loop,
-  mix,
-  sin,
-  texture,
-  vec2,
-} from "three/tsl";
+import { cos, dot, float, Fn, floor, fract, Loop, mix, sin, texture, vec2 } from "three/tsl";
 
 export type TerrainStamp = {
   assetId: TerrainStampAssetId;
@@ -63,17 +51,11 @@ type TerrainStampTextureRecord =
     };
 
 const TERRAIN_STAMPS_COMMIT = "1cd1d727c7c00aa7de1346c0fdae25bcf5e0920a";
-const TERRAIN_STAMPS_CDN_BASE =
-  `https://cdn.jsdelivr.net/gh/Roland09/Terrain-Stamps@${TERRAIN_STAMPS_COMMIT}/Assets/Terrain%20Stamps/`;
+const TERRAIN_STAMPS_CDN_BASE = `https://cdn.jsdelivr.net/gh/Roland09/Terrain-Stamps@${TERRAIN_STAMPS_COMMIT}/Assets/Terrain%20Stamps/`;
 
 function createTerrainStampAsset(
   fileName: string,
-  family:
-    | "hills"
-    | "ridged"
-    | "plateaus"
-    | "plateausTalus"
-    | "terraceSmooth",
+  family: "hills" | "ridged" | "plateaus" | "plateausTalus" | "terraceSmooth",
 ) {
   const encodedFileName = encodeURIComponent(fileName);
 
@@ -98,38 +80,14 @@ export const terrainStampAssets = {
   plateaus010: createTerrainStampAsset("Stamp 010 - Plateaus.png", "plateaus"),
   plateaus011: createTerrainStampAsset("Stamp 011 - Plateaus.png", "plateaus"),
   plateaus012: createTerrainStampAsset("Stamp 012 - Plateaus.png", "plateaus"),
-  plateausTalus013: createTerrainStampAsset(
-    "Stamp 013 - Plateaus, Talus.png",
-    "plateausTalus",
-  ),
-  plateausTalus014: createTerrainStampAsset(
-    "Stamp 014 - Plateaus, Talus.png",
-    "plateausTalus",
-  ),
-  plateausTalus015: createTerrainStampAsset(
-    "Stamp 015 - Plateaus, Talus.png",
-    "plateausTalus",
-  ),
-  plateausTalus016: createTerrainStampAsset(
-    "Stamp 016 - Plateaus, Talus.png",
-    "plateausTalus",
-  ),
-  terrace017: createTerrainStampAsset(
-    "Stamp 017 - Terrace Smooth.png",
-    "terraceSmooth",
-  ),
-  terrace018: createTerrainStampAsset(
-    "Stamp 018 - Terrace Smooth.png",
-    "terraceSmooth",
-  ),
-  terrace019: createTerrainStampAsset(
-    "Stamp 019 - Terrace Smooth.png",
-    "terraceSmooth",
-  ),
-  terrace020: createTerrainStampAsset(
-    "Stamp 020 - Terrace Smooth.png",
-    "terraceSmooth",
-  ),
+  plateausTalus013: createTerrainStampAsset("Stamp 013 - Plateaus, Talus.png", "plateausTalus"),
+  plateausTalus014: createTerrainStampAsset("Stamp 014 - Plateaus, Talus.png", "plateausTalus"),
+  plateausTalus015: createTerrainStampAsset("Stamp 015 - Plateaus, Talus.png", "plateausTalus"),
+  plateausTalus016: createTerrainStampAsset("Stamp 016 - Plateaus, Talus.png", "plateausTalus"),
+  terrace017: createTerrainStampAsset("Stamp 017 - Terrace Smooth.png", "terraceSmooth"),
+  terrace018: createTerrainStampAsset("Stamp 018 - Terrace Smooth.png", "terraceSmooth"),
+  terrace019: createTerrainStampAsset("Stamp 019 - Terrace Smooth.png", "terraceSmooth"),
+  terrace020: createTerrainStampAsset("Stamp 020 - Terrace Smooth.png", "terraceSmooth"),
 } as const;
 
 export type TerrainStampAssetId = keyof typeof terrainStampAssets;
@@ -137,9 +95,7 @@ export type TerrainStampAssetId = keyof typeof terrainStampAssets;
 const terrainStampTextureCache = new Map<TerrainStampAssetId, TerrainStampTextureRecord>();
 
 const randomGradient = Fn(([p]: [any]) => {
-  const angle = fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)).mul(
-    Math.PI * 2,
-  );
+  const angle = fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)).mul(Math.PI * 2);
   return vec2(cos(angle), sin(angle));
 });
 
@@ -189,11 +145,7 @@ function packUint16HeightToRG(data: Uint16Array) {
   return packed;
 }
 
-function createTerrainStampTexture(
-  width: number,
-  height: number,
-  data: Uint16Array,
-) {
+function createTerrainStampTexture(width: number, height: number, data: Uint16Array) {
   const textureData = packUint16HeightToRG(data);
   const stampTexture = new THREE.DataTexture(
     textureData,

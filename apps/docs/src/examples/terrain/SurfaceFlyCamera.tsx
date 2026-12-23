@@ -54,8 +54,7 @@ export const SurfaceFlyCamera: React.FC<SurfaceFlyCameraProps> = ({
 
   const sampleUp = React.useCallback(
     (position: Vector3) => {
-      const sample =
-        terrain?.runtime.surfaceQuery?.sampleTerrainByPosition(position);
+      const sample = terrain?.runtime.surfaceQuery?.sampleTerrainByPosition(position);
       if (sample?.valid) {
         surfaceUp.copy(sample.normal);
         return sample;
@@ -130,10 +129,7 @@ export const SurfaceFlyCamera: React.FC<SurfaceFlyCameraProps> = ({
   const getAltitudeAboveTerrain = React.useCallback(() => {
     const sample = sampleUp(camera.position);
     if (sample?.valid) {
-      return Math.max(
-        camera.position.clone().sub(sample.position).dot(sample.normal),
-        0,
-      );
+      return Math.max(camera.position.clone().sub(sample.position).dot(sample.normal), 0);
     }
     return Math.max(camera.position.distanceTo(center) - worldRadius, 0);
   }, [camera, center, sampleUp, worldRadius]);
@@ -141,14 +137,9 @@ export const SurfaceFlyCamera: React.FC<SurfaceFlyCameraProps> = ({
   const clampToSurface = React.useCallback(() => {
     const sample = sampleUp(camera.position);
     if (sample?.valid) {
-      const signedClearance = camera.position
-        .clone()
-        .sub(sample.position)
-        .dot(sample.normal);
+      const signedClearance = camera.position.clone().sub(sample.position).dot(sample.normal);
       if (signedClearance < surfaceClearance) {
-        camera.position
-          .copy(sample.position)
-          .addScaledVector(sample.normal, surfaceClearance);
+        camera.position.copy(sample.position).addScaledVector(sample.normal, surfaceClearance);
       }
     }
 
@@ -160,14 +151,7 @@ export const SurfaceFlyCamera: React.FC<SurfaceFlyCameraProps> = ({
         .copy(center)
         .addScaledVector(fallbackOffset.divideScalar(distance), maxDistance);
     }
-  }, [
-    camera,
-    center,
-    maxDistanceMultiplier,
-    sampleUp,
-    surfaceClearance,
-    worldRadius,
-  ]);
+  }, [camera, center, maxDistanceMultiplier, sampleUp, surfaceClearance, worldRadius]);
 
   useFrame((_, delta) => {
     const altitude = getAltitudeAboveTerrain();
@@ -183,8 +167,7 @@ export const SurfaceFlyCamera: React.FC<SurfaceFlyCameraProps> = ({
     moveDelta.set(0, 0, 0);
     const k = keys.current;
     if (k.has("KeyW") || k.has("ArrowUp")) moveDelta.addScaledVector(forward, 1);
-    if (k.has("KeyS") || k.has("ArrowDown"))
-      moveDelta.addScaledVector(forward, -1);
+    if (k.has("KeyS") || k.has("ArrowDown")) moveDelta.addScaledVector(forward, -1);
     if (k.has("KeyD") || k.has("ArrowRight")) moveDelta.addScaledVector(right, 1);
     if (k.has("KeyA") || k.has("ArrowLeft")) moveDelta.addScaledVector(right, -1);
     if (k.has("Space")) moveDelta.addScaledVector(surfaceUp, 1);

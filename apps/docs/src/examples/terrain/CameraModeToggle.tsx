@@ -23,10 +23,7 @@ export function CameraModeToggle({
   const { showUI, isFullscreen } = useExamplesCanvas();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const toggle = useCallback(
-    () => onChange(mode === "orbit" ? "fly" : "orbit"),
-    [mode, onChange],
-  );
+  const toggle = useCallback(() => onChange(mode === "orbit" ? "fly" : "orbit"), [mode, onChange]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

@@ -1,0 +1,170 @@
+---
+title: Cells
+description: Reference for locating cells and moving between neighbours, parents and children, on the CPU and in TSL
+---
+
+A cell is `(i, j)` at a `level`, with `i, j ∈ [−N, N]` and `N = 2^level`. Levels run from 0 (6 cells) to `HEX_MAX_LEVEL` (20).
+
+The CPU and TSL entry points expose the same operations with the same names. They differ only in how values are passed:
+
+| | CPU (`@hello-terrain/hex`) | TSL (`@hello-terrain/hex/tsl`) |
+|---|---|---|
+| Cell | `i`, `j` as numbers | `ivec2(i, j)` |
+| Level | number | `int` node or number |
+| Direction | `x`, `y`, `z` as numbers | `vec3` node |
+| Result | written to an `out` array | returned as a node |
+
+## Conventions
+
+**CPU functions never allocate.** Each takes an `out` array (a plain array or any typed array) and returns it. Results that are cells can go into an `Int32Array`; results that are directions or square coordinates need a float array.
+
+**Directions do not need to be normalized.** Any non-zero vector works.
+
+**Results are canonical.** Cells on the folded outer edge of the square have two names; every function returns the canonical one, so two cells are equal exactly when their `(i, j)` are equal. Functions also accept non-canonical input.
+
+**TSL functions that declare variables must be called inside a `Fn`.** That is all of them except the small inline helpers (`hexLocate`, `hexCenter`, `hexCenterUV`, `hexCenterChild`, `hexResolution`).
+
+## Sphere and square
+
+```ts
+octEncode(x, y, z, out)   // direction → (u, v) in [-1, 1]²
+octDecode(u, v, out)      // (u, v) → unit direction
+```
+
+```ts
+const uv = octEncode(direction);   // vec2
+const dir = octDecode(uv);         // vec3
+```
+
+The [equal-area octahedral map](/docs/hex/how-it-works#the-equal-area-octahedral-map). Encode once and reuse `uv` when you query several levels at the same point: the `...UV` variants of the functions below skip the encode.
+
+## Locating
+
+```ts
+hexLocate(x, y, z, level, out)     // cell containing a direction
+hexLocateUV(u, v, level, out)      // cell containing a square coordinate
+hexCenter(i, j, level, out)        // cell centre as a unit direction
+hexCenterUV(i, j, level, out)      // cell centre in the square
+```
+
+```ts
+const cell = hexLocate(direction, level);    // ivec2
+const cell = hexLocateUV(uv, level);         // ivec2
+const centre = hexCenter(cell, level);       // vec3
+const border = hexBorderUV(uv, level);       // float
+```
+
+`hexBorderUV` is TSL-only. It returns 0 at the centre of the cell containing `uv` and 1 on its border, which makes drawing the grid a one-liner:
+
+```ts
+const edge = smoothstep(0.9, 0.97, hexBorderUV(uv, level));
+```
+
+The value is measured on the lattice, so a line drawn this way is somewhat thicker where cells are stretched on the sphere.
+
+## Neighbours
+
+```ts
+hexNeighbor(i, j, level, k, out)   // neighbour in direction k (0–5); returns validity
+hexNeighbors(i, j, level, out)     // all distinct neighbours; returns the count
+```
+
+```ts
+const n = hexNeighbor(cell, level, k);   // ivec3(i, j, valid)
+```
+
+`k` selects one of six directions in order around the cell. `hexNeighbors` writes `(i, j)` pairs into `out` (room for 12 numbers) and returns 6, or 4 for a square cell.
+
+**Square cells.** The six square cells have four neighbours, so two of their six direction slots repeat another slot. `hexNeighbor` still writes a cell for those slots but returns `false` (CPU) or `valid = 0` (TSL). If you sum over neighbours in a shader, multiply by `valid`:
+
+```ts
+for (let k = 0; k < 6; k++) {
+  const n = hexNeighbor(cell, level, int(k)).toVar();
+  total.addAssign(valueOf(n.xy).mul(float(n.z)));
+}
+```
+
+`hexIsSingular(i, j, level)` tells you whether a cell is one of the six.
+
+**Directions are local.** The lattice is mirrored from one quadrant of the square to the next, so direction `k` does not point the same way on the sphere everywhere, and stepping `k` then its opposite `(k + 3) % 6` returns to the start only when no seam is crossed. Neighbour *sets* are always consistent: if B is a neighbour of A, A is a neighbour of B.
+
+## Hierarchy
+
+```ts
+hexParent(i, j, level, out)                    // parent, at level − 1
+hexAncestor(i, j, level, ancestorLevel, out)   // ancestor at any coarser level
+hexChildren(i, j, level, out)                  // all children, at level + 1; returns the count
+hexCenterChild(i, j, out)                      // the child sharing this cell's centre
+```
+
+```ts
+const parent = hexParent(cell, level);           // ivec2
+const centre = hexCenterChild(cell);             // ivec2
+const child = hexChild(cell, level, k);          // ivec3(i, j, valid), k in 0–6
+```
+
+Every cell has four children (three for a square cell) and one parent. `hexChildren` writes `(i, j)` pairs into `out` (room for 8 numbers), centre child first.
+
+In TSL, `hexChild` enumerates seven candidate slots: slot 0 is the centre child and is always valid; slots 1–6 are the centre child's neighbours, valid when their parent is this cell. Loop over all seven and use `valid` as a mask.
+
+`hexParent` and `hexLocate` at the coarser level are two different notions of "the coarse cell for this point". The parent follows the hierarchy; locating follows geometry. They agree for about 70% of a cell's deep descendants and differ for the rest, because hexagons do not nest exactly ([details](/docs/hex/playground#what-the-children-tool-shows)). Use `hexParent` for tree structure and `hexLocate` when you need the cell a point is actually in.
+
+## Triads
+
+```ts
+hexTriad(x, y, z, level, out)     // the 3 cells whose centres surround a direction
+hexTriadUV(u, v, level, out)      // same, from a square coordinate
+hexTriadReach(level)              // largest radius (radians) the triad guarantees
+hexLevelForReach(radius)          // finest level whose reach covers a radius
+```
+
+```ts
+const { a, b, c } = hexTriadUV(uv, level);   // three ivec2
+```
+
+`out` receives three `(i, j)` pairs (6 numbers). The three cells are always distinct, and always include the cell that `hexLocate` would return.
+
+The guarantee: an item whose centre lies in some cell, and whose radius of influence is at most `hexTriadReach(level)`, can only reach a point if its cell is in that point's triad. `hexTriadReach(level)` is `HEX_TRIAD_REACH` (0.2) times `hexSpacing(level)`, as a great-circle angle in radians. Multiply by your sphere's radius for a distance.
+
+## Ids and hashing
+
+```ts
+hexHash(i, j, level)        // 32-bit unsigned hash
+hexKey(i, j, level)         // unique safe integer (49 bits)
+hexFromKey(key, out)        // inverse: writes (i, j, level)
+hexCanonical(i, j, level, out)
+```
+
+```ts
+const hash = hexHash(cell, level);         // uint
+const same = hexCellsEqual(cellA, cellB);  // bool
+```
+
+`hexHash` is bit-identical on the CPU and the GPU. Use it as a per-cell random seed or as a hash-table key that both sides compute the same way.
+
+`hexKey` is CPU-only. It is a unique number per cell, usable as a `Map` key, and it sorts level-first.
+
+WGSL has no 64-bit integers, so there is no single-number cell id on the GPU. Keep cells as `ivec2` plus a level, and use `hexHash` when you need one number.
+
+## Level metrics
+
+CPU-only helpers; all take an optional sphere radius (default 1).
+
+```ts
+hexResolution(level)          // N = 2^level
+hexCellCount(level)           // 4N² + 2
+hexCellArea(level, radius)    // area of a hexagon; pass a third argument `true` for a square cell
+hexSpacing(level, radius)     // nominal distance between neighbouring centres
+```
+
+Every hexagon of a level has exactly the same area. The six square cells have two thirds of it, so the cell count times the hexagon area is slightly more than the sphere.
+
+See [Precision and Trade-offs](/docs/hex/precision#levels) for a table of sizes.
+
+## Constants
+
+| Constant | Value | Meaning |
+|----------|-------|---------|
+| `HEX_MAX_LEVEL` | 20 | Finest level |
+| `HEX_MAX_LEVEL_F32` | 16 | Finest level to use for triad queries on 32-bit float directions (the GPU) |
+| `HEX_TRIAD_REACH` | 0.2 | Triad guarantee as a fraction of `hexSpacing` |

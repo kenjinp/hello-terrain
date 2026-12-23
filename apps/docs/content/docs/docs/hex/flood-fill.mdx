@@ -1,0 +1,87 @@
+---
+title: Flood Fill
+description: A multi-seed flood fill over the hex grid in a WebGPU compute shader, with a benchmark across levels and seed counts
+---
+
+import HexFloodFillScene from "@/examples/HexFloodFillScene"
+
+<div className="h-[640px] rounded overflow-hidden">
+<HexFloodFillScene />
+</div>
+
+Scatter some seeds over the sphere and let each one grow outwards, one ring of cells per step, until every cell belongs to a seed. The result is a set of regions, each made of the cells nearest to one seed — the starting point for tectonic plates, territories, biomes or watersheds.
+
+- **Watch** animates one fill at the level and seed count in the controls panel.
+- **Time it** runs the same fill as fast as it can and reports the time.
+- **Benchmark** sweeps levels 4, 6, 8 and 10 against 1, 10, 100, 1,000 and 10,000 seeds and fills in a table, with the same fill on the CPU alongside for comparison.
+
+## What makes this different from a baked grid
+
+A flood fill needs to know each cell's neighbours. With a baked grid that knowledge is a table: six neighbour indices per cell, uploaded to the GPU. Here the compute shader calls `hexNeighbor`, which is a few integer operations, so there is no table at all.
+
+| Level | Cells | Neighbour table (baked) | This fill, total |
+|------:|------:|------------------------:|-----------------:|
+| 6 | 16,386 | 0.4 MB | 0.2 MB |
+| 8 | 262,146 | 6.0 MB | 3.0 MB |
+| 10 | 4,194,306 | 96.0 MB | 48.0 MB |
+| 11 | 16,777,218 | 384.0 MB | 192.1 MB |
+
+The neighbour table column is 24 bytes per cell and counts only the table; a baked fill needs its owner and frontier buffers on top. The right-hand column is everything this fill allocates. Building the table is also work that never has to happen: there is nothing to precompute when the level changes.
+
+## How it works
+
+The fill is a breadth-first search run as a wave. There are three buffers:
+
+- **Owner**: one 32-bit word per cell, 0 while unclaimed.
+- **Two frontier queues**: the cells claimed in the last step, and the cells being claimed in this one. They swap roles every step.
+- **Frontier sizes**: one counter per step.
+
+Each step runs one compute pass over the current frontier. Every frontier cell looks at its six neighbours and claims the ones that are free:
+
+```ts
+const neighbour = hexNeighbor(cell, level, k);         // no table: arithmetic
+const before = atomicMax(owner.element(target), claim); // claim it
+If(before.equal(0), () => {
+  // first to arrive: put the cell on the next frontier
+  const index = atomicAdd(sizes.element(step.add(1)), 1);
+  nextFrontier.element(index).assign(target);
+});
+```
+
+### Ties are deterministic
+
+Thousands of frontier cells run at once, so two seeds can reach the same cell in the same step. Left alone, whichever thread got there first would win and the regions would differ from run to run.
+
+Instead each owner word stores the step it was claimed in above the seed number. Every claim made in one step carries the same step value, so `atomicMax` between them compares seed numbers only: the higher seed number wins, every time, in whatever order the GPU happens to run. Exactly one claimer sees the cell as empty, so it is queued exactly once.
+
+The stored step is also a distance map for free: it is how many cells away the owning seed is.
+
+In testing, the GPU result matched a plain CPU breadth-first search cell for cell on every case tried, from 258 cells to 262,146.
+
+### No counter is ever reset
+
+Each step reads its frontier size from `sizes[step]` and counts the next frontier into `sizes[step + 1]`. Nothing needs clearing between steps, and at the end the array is the whole history of the fill: its first zero is the step count and its sum is the number of cells filled.
+
+### Sizing each pass without asking the GPU
+
+The frontier size lives on the GPU, and reading it back every step would stall the fill. But a seed's frontier is a ring, and a ring on a hex grid grows by at most six cells per step, so the CPU can compute an upper bound for every step and dispatch that many threads. Threads past the real frontier size exit immediately.
+
+Steps are queued in batches of 48. After each batch the size history is read back once to check whether the fill has finished and to tighten the bound.
+
+## Reading the benchmark
+
+Two things drive the time, and they pull in opposite directions.
+
+- **Steps.** The number of steps is the distance from the farthest cell to its nearest seed. One seed at level 10 needs a few thousand steps; ten thousand seeds need a few dozen. Every step is a separate pass with fixed overhead, so *few seeds at a high level is the slow case for the GPU*, even though each step touches few cells.
+- **Cells per step.** With many seeds the frontier is large and each pass does real parallel work. This is where the GPU pulls ahead.
+
+The CPU column runs the same fill in JavaScript with `hexNeighbors`. Because neighbours are arithmetic there too, the CPU is fast, and it wins comfortably on small grids. Expect the GPU to earn its keep at high levels with many seeds, and when the fill is one stage of a pipeline that is already on the GPU.
+
+A row turns red if the fill did not cover every cell.
+
+## Limits
+
+- **Levels up to 11.** The owner buffer holds `(2N + 1)²` words, which is 64 MB at level 11 and would be 256 MB at level 12, past WebGPU's default 128 MB limit for a storage buffer binding.
+- **Up to 524,287 seeds and 8,190 steps**, from how the owner word is split.
+- **The regions are nearest by steps on the grid**, not by straight-line distance. Borders follow the lattice, so they look faceted up close; that is the nature of a flood fill, not of this grid.
+- **Unweighted.** Every step costs the same. Growth at different speeds, or blocked by obstacles, needs a cost per cell and a different queue discipline.

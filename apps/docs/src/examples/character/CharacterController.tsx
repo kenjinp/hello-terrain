@@ -7,10 +7,7 @@ import { Suspense, useRef } from "react";
 import { Vector3 } from "three";
 
 import { CharacterModel } from "./CharacterModel";
-import {
-  useCharacterController,
-  type CharacterMotionState,
-} from "./useCharacterController";
+import { useCharacterController, type CharacterMotionState } from "./useCharacterController";
 import { useKeyboardInput } from "./useKeyboardInput";
 import { useThirdPersonCamera } from "./useThirdPersonCamera";
 
@@ -47,24 +44,18 @@ export function CharacterController({
   const latestGroundedRef = useRef(false);
   const speedRef = useRef(0);
 
-  const {
-    groupRef,
-    positionRef,
-    velocityRef,
-    turnRateRef,
-    state,
-    isGroundedRef,
-  } = useCharacterController({
-    inputRef,
-    viewVectorRef,
-    terrainRuntime: terrain.runtime,
-    enabled: terrain.ready,
-    initialPosition,
-    onUpdate: (snapshot) => {
-      latestStateRef.current = snapshot.state;
-      latestGroundedRef.current = snapshot.isGrounded;
-    },
-  });
+  const { groupRef, positionRef, velocityRef, turnRateRef, state, isGroundedRef } =
+    useCharacterController({
+      inputRef,
+      viewVectorRef,
+      terrainRuntime: terrain.runtime,
+      enabled: terrain.ready,
+      initialPosition,
+      onUpdate: (snapshot) => {
+        latestStateRef.current = snapshot.state;
+        latestGroundedRef.current = snapshot.isGrounded;
+      },
+    });
 
   const { isPointerLocked } = useThirdPersonCamera({
     targetPositionRef: positionRef,
@@ -96,11 +87,7 @@ export function CharacterController({
 
   return (
     <group ref={groupRef}>
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -0.56, 0]}
-        receiveShadow
-      >
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.56, 0]} receiveShadow>
         <circleGeometry args={[0.35, 20]} />
         <meshBasicMaterial color="#000000" transparent opacity={0.22} />
       </mesh>
