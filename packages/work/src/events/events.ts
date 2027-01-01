@@ -8,6 +8,22 @@ import type {
   Unsubscribe,
 } from "./events.types";
 
+function reportListenerError(err: unknown): void {
+  if (typeof globalThis.reportError === "function") {
+    globalThis.reportError(err);
+  } else {
+    console.error(err);
+  }
+}
+
+function invokeListener(cb: GraphEventCallback, e: GraphEvent): void {
+  try {
+    cb(e);
+  } catch (err) {
+    reportListenerError(err);
+  }
+}
+
 export function events() {
   const listenersAll = new Set<GraphEventCallback>();
   const listenersByType = new Map<GraphEventType, Set<GraphEventCallback>>();
@@ -35,13 +51,13 @@ export function events() {
   };
 
   const emit = (e: GraphEvent) => {
-    for (const cb of listenersAll) cb(e);
+    for (const cb of listenersAll) invokeListener(cb, e);
 
     const exact = listenersByType.get(e.type);
-    if (exact) for (const cb of exact) cb(e);
+    if (exact) for (const cb of exact) invokeListener(cb, e);
 
     const prefixed = listenersByPrefix.get(eventPrefix(e.type));
-    if (prefixed) for (const cb of prefixed) cb(e);
+    if (prefixed) for (const cb of prefixed) invokeListener(cb, e);
   };
 
   function on(cb: GraphEventCallback): Unsubscribe;
