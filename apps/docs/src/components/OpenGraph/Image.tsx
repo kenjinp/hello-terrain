@@ -4,43 +4,25 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ReactNode } from "react";
 
-const [
-  latoRegular,
-  latoBold,
-  lisuBosaRegular,
-  lisuBosaSemiBold,
-  lisuBosaItalic,
-  lisuBosaSemiBoldItalic,
-] = await Promise.all([
-  fetch("https://fonts.gstatic.com/s/lato/v25/S6uyw4BMUTPHjx4wXg.woff2").then((res) =>
-    res.arrayBuffer(),
-  ),
-  fetch("https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh6UVSwiPGQ.woff2").then((res) =>
-    res.arrayBuffer(),
-  ),
-  fetch("https://fonts.gstatic.com/s/lisubosa/v2/3XFoErkv240fsdmJRJQfkEHj.woff2").then((res) =>
-    res.arrayBuffer(),
-  ),
-  fetch("https://fonts.gstatic.com/s/lisubosa/v2/3XFtErkv240fsdmJRJQXT2X2QtzZ.woff2").then((res) =>
-    res.arrayBuffer(),
-  ),
-  fetch("https://fonts.gstatic.com/s/lisubosa/v2/3XFuErkv240fsdmJRJQflXHhZfk.woff2").then((res) =>
-    res.arrayBuffer(),
-  ),
-  fetch("https://fonts.gstatic.com/s/lisubosa/v2/3XFzErkv240fsdmJRJQflXk-Qezb_Pk.woff2").then(
-    (res) => res.arrayBuffer(),
-  ),
-]);
+function font(family: "lato" | "lisu-bosa", weight: number, style = "normal") {
+  const file = `${family}-latin-${weight}-${style}.woff2`;
+  return readFileSync(join(process.cwd(), "node_modules/@fontsource", family, "files", file));
+}
 
 export const fonts = [
-  { name: "Lato", data: latoRegular, weight: 400 as const },
-  { name: "Lato", data: latoBold, weight: 700 as const },
-  { name: "Lisu Bosa", data: lisuBosaRegular, weight: 400 as const },
-  { name: "Lisu Bosa", data: lisuBosaSemiBold, weight: 600 as const },
-  { name: "Lisu Bosa", data: lisuBosaItalic, weight: 400 as const, style: "italic" as const },
+  { name: "Lato", data: font("lato", 400), weight: 400 as const },
+  { name: "Lato", data: font("lato", 700), weight: 700 as const },
+  { name: "Lisu Bosa", data: font("lisu-bosa", 400), weight: 400 as const },
+  { name: "Lisu Bosa", data: font("lisu-bosa", 600), weight: 600 as const },
   {
     name: "Lisu Bosa",
-    data: lisuBosaSemiBoldItalic,
+    data: font("lisu-bosa", 400, "italic"),
+    weight: 400 as const,
+    style: "italic" as const,
+  },
+  {
+    name: "Lisu Bosa",
+    data: font("lisu-bosa", 600, "italic"),
     weight: 600 as const,
     style: "italic" as const,
   },

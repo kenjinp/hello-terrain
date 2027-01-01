@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",
+    "@fontsource/lato": "^5.3.1",
+    "@fontsource/lisu-bosa": "^5.3.1",
     "@hello-terrain/react": "workspace:*",
     "@hello-terrain/three": "workspace:*",
     "@hello-terrain/work": "workspace:*",

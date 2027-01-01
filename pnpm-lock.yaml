@@ -62,6 +62,12 @@ importers:
       '@codesandbox/sandpack-react':
         specifier: ^2.20.0
         version: 2.20.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@fontsource/lato':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/lisu-bosa':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@hello-terrain/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -886,6 +892,12 @@ packages:
 
   '@floating-ui/utils@0.2.10':
     resolution: {integrity: sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ==}
+
+  '@fontsource/lato@5.3.1':
+    resolution: {integrity: sha512-3fCexcl0jgsXaKforqhq4OW8R+Fumi0hJMwQGFfbr6yOBWpKhv8HF5DeLnNMB2LKGbTnh8Mv2jvXIXSsEeZHGg==}
+
+  '@fontsource/lisu-bosa@5.3.1':
+    resolution: {integrity: sha512-jsTf7V5nsm9GssvSNuG35a6mfVO0o4SbsV432aZiA3+ApVdMZ9BYjQi8gmJRtuUuvAGpcqNjLmNJTBHVFpqrYg==}
 
   '@formatjs/intl-localematcher@0.6.2':
     resolution: {integrity: sha512-XOMO2Hupl0wdd172Y06h6kLpBz6Dv+J4okPLl4LPtzbr8f66WbIoy4ev98EBuZ6ZK4h5ydTN6XneT4QVpD7cdA==}
@@ -7062,6 +7074,10 @@ snapshots:
       react-dom: 19.2.3(react@19.2.3)
 
   '@floating-ui/utils@0.2.10': {}
+
+  '@fontsource/lato@5.3.1': {}
+
+  '@fontsource/lisu-bosa@5.3.1': {}
 
   '@formatjs/intl-localematcher@0.6.2':
     dependencies:
