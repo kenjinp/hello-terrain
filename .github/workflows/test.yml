@@ -59,3 +59,10 @@ jobs:
 
       - name: Run lint
         run: pnpm lint
+
+      - name: Verify docs production export
+        if: github.event_name == 'pull_request'
+        working-directory: apps/docs
+        env:
+          NEXT_PUBLIC_SITE_URL: https://hello-terrain.kenny.wtf
+        run: pnpm build

@@ -3,6 +3,19 @@
 @import "fumadocs-ui/css/preset.css";
 @import "react-medium-image-zoom/dist/styles.css";
 @import "../components/MdxImage.css";
+@import "@fontsource/lato/400.css";
+@import "@fontsource/lato/400-italic.css";
+@import "@fontsource/lato/700.css";
+@import "@fontsource/lato/700-italic.css";
+@import "@fontsource/lisu-bosa/400.css";
+@import "@fontsource/lisu-bosa/400-italic.css";
+@import "@fontsource/lisu-bosa/600.css";
+@import "@fontsource/lisu-bosa/600-italic.css";
+
+:root {
+  --font-sans: "Lato", sans-serif;
+  --font-serif: "Lisu Bosa", serif;
+}
 
 /* Example pages: remove top padding and adjust layout */
 .example-layout-container {
@@ -108,4 +121,3 @@ h1 {
 .sp-mobile-preview-wrapper .sp-preview-container {
   background: var(--color-fd-background) !important;
 }
-  
