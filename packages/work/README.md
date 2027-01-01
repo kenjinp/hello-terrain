@@ -32,9 +32,14 @@ calcGraph.get(calcSquare); // 16
 ## Semantics
 
 - **Dependency tracking**: tasks discover dependencies by calling `get(ref)` before `work(...)`.
+- **Overlapping runs** on one graph queue in call order. Each call checks the cache when its
+  turn starts and returns its own report. `g.running` stays true until the queue drains.
+  A task must not await another run of its own graph because that run waits for the task.
 - **Targets must be registered**: tasks passed as `targets` must be registered via `g.add(task)`.
 - **Upstream tasks** referenced by `get(otherTask)` are registered automatically when discovered.
-- **`cache:"none"`**:\n  - the task recomputes on every run\n  - any downstream tasks are treated as dirty every run\n  - within a run, downstream tasks can still depend on values computed earlier in the run
+- **`cache: "none"`** recomputes once per run that requires the task. Direct and transitive
+  memoized dependents recompute with it, sharing that run's value. A `cache: "once"` task
+  keeps its first result and stops this propagation.
 
 ## Lanes and `laneConcurrency`
 
